@@ -406,6 +406,12 @@ export function mergePulseIntoDesk(
     pulseVixLive ? pulse.vix : null,
     baseVixLive ? base.vix : null
   );
+  // Resolve tide call/put premium ONCE (pulse's SSE-overlaid reading, falling back to base's own
+  // full-desk-build reading) so tide_net below can derive from the SAME resolved pair this merge
+  // actually serves on tide_call_premium/tide_put_premium — never a mix of one resolved field
+  // from pulse and the other from base.
+  const resolvedTideCallPremium = pulse.tide_call_premium ?? base.tide_call_premium;
+  const resolvedTidePutPremium = pulse.tide_put_premium ?? base.tide_put_premium;
   return {
     ...base,
     // BUG FIX (Ask Largo standing mandate, 2026-10-25): same "never reassigned, inherited from
@@ -546,6 +552,29 @@ export function mergePulseIntoDesk(
     // current in-process halt store without waiting for the 10s full desk refresh.
     active_halts: pulse.active_halts ?? base.active_halts,
     halt_channel_stale: pulse.halt_channel_stale ?? base.halt_channel_stale,
+    // BUG FIX (2026-11-14, round 542, systematic SPX desk-merge sweep — same bug class as PR
+    // #7938's `lit_dark_ratio`/`dark_pool` pairing): `tide_bias`/`tide_call_premium`/
+    // `tide_put_premium` are listed on `SpxDeskPulse` specifically so `usePulseStream.ts`'s SSE
+    // overlay (`overlayFromStream`, pushed from the server-side `tideStore` on every market-tide
+    // WS frame — see that file's own `tideOverlay` block) can deliver a market tide reading
+    // between full-desk-build cycles, but this function never read any of the three from `pulse`
+    // at all — the `...base` spread silently kept whichever tide reading the SLOWER ~10s full
+    // desk build had resolved, discarding the SSE overlay's fresher push every single merge.
+    // `tide_net` is purely DERIVED from call/put premium (`net: call - put`, the exact formula
+    // the raw WS store itself uses — `uw-socket.ts`'s `market_tide` subscriber) — so once
+    // call/put premium are overlaid from a fresher source here, `tide_net` must be recomputed
+    // against THOSE resolved values rather than carried forward paired with the OLDER base
+    // premiums, the same "derived field tracks its source field" fix already applied to
+    // `lit_dark_ratio`/`dark_pool` (mergeFlowIntoDesk) and `internals_estimated`/tick-trin-add
+    // above. Falls back to `base.tide_net` only when this merge could not resolve BOTH premiums
+    // (pulse carried neither and base itself had none to offer).
+    tide_bias: pulse.tide_bias ?? base.tide_bias,
+    tide_call_premium: resolvedTideCallPremium,
+    tide_put_premium: resolvedTidePutPremium,
+    tide_net:
+      resolvedTideCallPremium != null && resolvedTidePutPremium != null
+        ? resolvedTideCallPremium - resolvedTidePutPremium
+        : base.tide_net,
     // ISSUE-18+20: Recompute above_gamma_flip with current price so price crossings
     // of the gamma flip level are reflected after each pulse — base value would be stale.
     above_gamma_flip: base.gamma_flip != null ? price > base.gamma_flip : base.above_gamma_flip,
