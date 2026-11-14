@@ -20,6 +20,11 @@ type Props = {
   /** Invalidated picks — shown below active slots with Don't buy status. */
   closedPicks?: VectorContractPick[];
   loading: boolean;
+  /** True when the rank fetch itself failed — distinct from a genuinely-empty, successful
+   *  response (see useVectorContractPicks's header comment, round 586 fail-soft sweep). Optional
+   *  so an unmigrated caller keeps today's "no contract cleared the bar" copy on a real failure
+   *  rather than failing to compile — but every live caller now threads it through. */
+  error?: boolean;
   /** Spot + flip for pivot plays — ranks PLYS once spot commits past the flip. */
   spot?: number | null;
   gammaFlip?: number | null;
@@ -148,6 +153,7 @@ export function VectorContractPicksCard({
   picks,
   closedPicks = [],
   loading,
+  error = false,
   spot = null,
   gammaFlip = null,
   replayPaused = false,
@@ -251,6 +257,28 @@ export function VectorContractPicksCard({
               {liveSession
                 ? "Scanning the chain for a contract worth showing…"
                 : "Session closed — resolving the last session's chain scan (can take longer off-hours)…"}
+            </p>
+          </div>
+        </div>
+      );
+    }
+    // BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): `error` (threaded from
+    // useVectorContractPicks via useVectorActionablePicks) means the rank fetch itself failed —
+    // a real outage, never observed by the member as anything other than a stalled "scanning".
+    // Checked BEFORE the confident "no contract cleared the bar" / pivot-wait copy below: those
+    // assert a specific, honest finding about every candidate contract that a failed fetch never
+    // actually produced. Still gated behind `!loading` above — an in-flight retry already has its
+    // own "loading" copy.
+    if (error) {
+      return (
+        <div className={clsx("vp-intel vector-contract-picks-card", className)}>
+          <div className="vp-intel-card">
+            <div className="vp-intel-card-head">
+              <span className="vp-intel-card-code">PLYS</span>
+              <span className="vp-intel-card-title">{ticker} PLAYS · unavailable</span>
+            </div>
+            <p className="vector-contract-picks-empty">
+              Contract rank unavailable right now — retrying automatically…
             </p>
           </div>
         </div>

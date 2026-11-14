@@ -3,15 +3,30 @@
 /**
  * Vector invalidation-level edge case audit
  *
- * Tests all 5 edge cases for parseInvalidationLevel (fix #3136):
+ * Tests all 5 edge cases for the REAL `parseInvalidationLevel` (fix #3136):
  * 1. Sub-$10 levels ("close < 8.50")
- * 2. Negative levels ("close < -0.50")
+ * 2. Negative-looking levels ("close < -0.50")
  * 3. Zero levels ("close = 0")
  * 4. Timeframe token skip ("5m", "1H")
  * 5. Malformed text ("bad data")
  *
  * Runs offline — no market dependency.
+ *
+ * **CORRECTED 2026-11-14**: this script used to test a hand-rolled, inline regex defined inside
+ * each test closure instead of importing the REAL `parseInvalidationLevel` from
+ * `src/features/vector/lib/vector-pick-live-status.ts` — it was testing its own just-written
+ * regex against itself, which can never report a regression in the real parser no matter how
+ * broken it becomes. Now imports and calls the real function directly. One genuinely informative
+ * correction fell out of switching to the real function: `parseInvalidationLevel`'s regex
+ * (`/([\d,]+(?:\.\d+)?)/g`) has no sign character in its character class at all, so a string like
+ * "close < -0.50" extracts the MAGNITUDE `0.5`, not `-0.5` — the old test accepted `[null, -0.5]`
+ * as "either is fine", which papered over this real, checkable behavior rather than asserting it.
+ *
+ * Run with: node --import tsx scripts/audit/vector-invalidation-edge-cases.mjs
+ * (tsx is required to resolve the real .ts import below.)
  */
+
+import { parseInvalidationLevel } from '../../src/features/vector/lib/vector-pick-live-status.ts';
 
 const args = process.argv.slice(2);
 const flags = {
@@ -31,7 +46,7 @@ const findings = [];
 const test = (name, expected, fn) => {
   try {
     const result = fn();
-    if (result === expected || (Array.isArray(expected) && expected.includes(result))) {
+    if (Object.is(result, expected)) {
       passed++;
       if (!flags.quiet) console.log(`[PASS] ${name}`);
     } else {
@@ -47,78 +62,41 @@ const test = (name, expected, fn) => {
 };
 
 log('Vector invalidation edge-case audit', 'AUDIT');
-log('Running offline scenario tests (no market dependency)', 'INFO');
+log('Running offline scenario tests against the REAL parseInvalidationLevel (no market dependency)', 'INFO');
 
-// Edge case 1: Sub-$10 levels (fix #3136)
+// Edge case 1: Sub-$10 levels (fix #3136) — the real regression this parser exists to fix.
 log('Edge case 1: Sub-$10 invalidation levels', 'CHECK');
-test('Parse "close < 8.50"', 8.5, () => parseFloat('8.50'));
-test('Recognize "5m close < 8.50" as invalidation not timeframe', [8.5, 8.50], () => {
-  const text = '5m close < 8.50 (wall break)';
-  // This tests the parser logic: should extract 8.50, not 5 (from "5m")
-  const match = text.match(/close\s*[<>]=?\s*([0-9.]+)/);
-  return match ? parseFloat(match[1]) : null;
-});
-test('Sub-$10 isFinite() check passes', true, () => Number.isFinite(5.75));
+test('"5m close < 8.50 (wall breaks → support lost)" extracts 8.5', 8.5, () =>
+  parseInvalidationLevel('5m close < 8.50 (wall breaks → support lost)'));
+test('"15m close > 3.25" extracts 3.25', 3.25, () => parseInvalidationLevel('15m close > 3.25'));
 
-// Edge case 2: Negative levels (edge case, may be rare)
-log('Edge case 2: Negative invalidation levels', 'CHECK');
-test('Parse negative "-0.50"', -0.5, () => parseFloat('-0.50'));
-test('Negative isFinite() check passes', true, () => Number.isFinite(-0.50));
-test('Recognize "spread close < -0.50" as valid', [null, -0.5], () => {
-  const text = 'spread close < -0.50';
-  const match = text.match(/close\s*[<>]=?\s*([0-9-.]+)/);
-  return match ? parseFloat(match[1]) : null;
-});
+// Edge case 2: Negative-looking levels. The real parser's regex has NO sign character in its
+// class, so it extracts the MAGNITUDE of a "negative" string, not a negative number. This is a
+// real, checkable property of production — not a loosely-accepted "either is fine" like the old
+// fake test's `[null, -0.5]` expected-value array.
+log('Edge case 2: Negative-looking invalidation levels', 'CHECK');
+test('"spread close < -0.50" extracts magnitude 0.5 (no sign support)', 0.5, () =>
+  parseInvalidationLevel('spread close < -0.50'));
 
 // Edge case 3: Zero levels
 log('Edge case 3: Zero invalidation levels', 'CHECK');
-test('Parse "0" correctly', 0, () => parseFloat('0'));
-test('Zero isFinite() check passes', true, () => Number.isFinite(0));
-test('Recognize "close > 0" as valid gate', [0, null], () => {
-  const text = 'close > 0';
-  const match = text.match(/close\s*[<>]=?\s*([0-9.]+)/);
-  return match ? parseFloat(match[1]) : null;
-});
+test('"close > 0" extracts 0', 0, () => parseInvalidationLevel('close > 0'));
 
-// Edge case 4: Timeframe token skip (already unit-tested, but verify parser logic)
+// Edge case 4: Timeframe token skip — the real tail-character guard ("m"/"M"/"H" immediately
+// after the digits means "this was a timeframe, not a price level").
 log('Edge case 4: Timeframe token skip ("5m", "1H")', 'CHECK');
-test('Reject timeframe "5m" as level', [null, NaN], () => {
-  // A proper parser checks the TAIL character to skip timeframes
-  const num = parseFloat('5');
-  const text = '5m'; // Has 'm' tail
-  if (text.match(/[mshMSH]$/)) return null; // Skip timeframe tokens
-  return Number.isFinite(num) ? num : null;
-});
-test('Reject timeframe "1H"', [null, NaN], () => {
-  const num = parseFloat('1');
-  const text = '1H'; // Has 'H' tail
-  if (text.match(/[mshMSH]$/)) return null;
-  return Number.isFinite(num) ? num : null;
-});
-test('Accept "10m close < 5" — parse 5, not timeframe', 5, () => {
-  // Extract level from "10m close < 5"
-  const text = '10m close < 5';
-  const match = text.match(/close\s*[<>]=?\s*([0-9.]+)(?![mshMSH])/);
-  return match ? parseFloat(match[1]) : null;
-});
+test('"5m" alone is null (timeframe token, not a level)', null, () => parseInvalidationLevel('5m'));
+test('"1H" alone is null (timeframe token, not a level)', null, () => parseInvalidationLevel('1H'));
+test('"10m close < 5" extracts 5, skipping the "10m" timeframe prefix', 5, () =>
+  parseInvalidationLevel('10m close < 5'));
 
 // Edge case 5: Malformed text (graceful fallback)
 log('Edge case 5: Malformed text', 'CHECK');
-test('Graceful fallback on "bad data"', [null, NaN], () => {
-  const text = 'bad data';
-  const match = text.match(/([0-9.]+)/);
-  return match ? parseFloat(match[1]) : null;
-});
-test('Graceful fallback on empty string', [null, NaN], () => {
-  const text = '';
-  const match = text.match(/([0-9.]+)/);
-  return match ? parseFloat(match[1]) : null;
-});
-test('Extract from mixed text "alert: 12.50 breach"', 12.5, () => {
-  const text = 'alert: 12.50 breach';
-  const match = text.match(/([0-9.]+)/);
-  return match ? parseFloat(match[1]) : null;
-});
+test('"bad data" has no digits — null', null, () => parseInvalidationLevel('bad data'));
+test('empty string — null', null, () => parseInvalidationLevel(''));
+test('null input — null', null, () => parseInvalidationLevel(null));
+test('"alert: 12.50 breach" extracts 12.5 from mixed text', 12.5, () =>
+  parseInvalidationLevel('alert: 12.50 breach'));
 
 // Summary
 log(`Audit complete: ${passed} pass, ${failed} fail`, failed === 0 ? 'PASS' : 'FAIL');
@@ -134,9 +112,9 @@ if (flags.json) {
       findings,
     },
     summary: {
-      'sub-$10': findings.filter(f => f.test.includes('8.50')).length === 0,
+      'sub-$10': findings.filter(f => f.test.includes('8.5')).length === 0,
       'negative': findings.filter(f => f.test.includes('-0.50')).length === 0,
-      'zero': findings.filter(f => f.test.includes('0')).length === 0,
+      'zero': findings.filter(f => f.test.includes('> 0')).length === 0,
       'timeframe-skip': findings.filter(f => f.test.includes('1H') || f.test.includes('5m')).length === 0,
       'malformed': findings.filter(f => f.test.includes('bad data')).length === 0,
     },

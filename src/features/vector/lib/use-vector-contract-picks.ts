@@ -22,9 +22,16 @@ export function useVectorContractPicks(
   paused = false,
   excludeOccs: readonly string[] = [],
   refetchToken = 0
-): { picks: VectorContractPick[]; loading: boolean } {
+): { picks: VectorContractPick[]; loading: boolean; error: boolean } {
   const [picks, setPicks] = useState<VectorContractPick[]>([]);
   const [loading, setLoading] = useState(false);
+  // BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): the fetch `.catch` below used to
+  // collapse a real network/upstream failure to the SAME `picks: []` shape a genuinely-empty,
+  // successful "no contract cleared the bar" response produces — VectorContractPicksCard then had
+  // no way to tell them apart and always rendered the confident "No contract in the chain cleared
+  // our setup-quality bar" copy, even when the fetch never actually completed. `error` makes the
+  // distinction observable to callers (useVectorActionablePicks -> VectorContractPicksCard).
+  const [error, setError] = useState(false);
   const genRef = useRef(0);
 
   const play = emit?.play ?? null;
@@ -61,6 +68,7 @@ export function useVectorContractPicks(
     if (!emit || !play || !bias || bias === "neutral") {
       setPicks([]);
       setLoading(false);
+      setError(false);
       return;
     }
     let cancelled = false;
@@ -98,10 +106,12 @@ export function useVectorContractPicks(
       })
         .then((res) => {
           if (cancelled || genRef.current !== gen) return;
+          setError(false);
           setPicks(res.pool?.length ? res.pool : (res.picks ?? []));
         })
         .catch(() => {
           if (cancelled || genRef.current !== gen) return;
+          setError(true);
           setPicks([]);
         })
         .finally(() => {
@@ -122,5 +132,5 @@ export function useVectorContractPicks(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticker, bias, contextKey, liveSession, paused, excludeOccs, refetchToken]);
 
-  return { picks, loading };
+  return { picks, loading, error };
 }

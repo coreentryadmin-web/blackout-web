@@ -70,3 +70,35 @@ test("useVectorContractPicks: load() reads emit/play/sessionFlows via refs so a 
   assert.match(loadBody, /playRef\.current/, "load() must read play through playRef");
   assert.match(loadBody, /sessionFlowsRef\.current/, "load() must read sessionFlows through sessionFlowsRef");
 });
+
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): the `.catch` below used to collapse a
+// real network/upstream failure to the SAME `picks: []` shape a genuinely-empty, successful
+// response produces — VectorContractPicksCard (the consumer a member actually sees) had no way
+// to tell "the fetch failed" from "every candidate contract missed the quality bar" and always
+// rendered the latter's confident copy. This pins the fix: a real `error` boolean, set on catch,
+// cleared on a subsequent success, and returned to every caller.
+test("useVectorContractPicks: catch sets a real `error` signal instead of silently collapsing to an empty pool", () => {
+  const src = readFileSync(SRC_PATH, "utf8");
+  assert.match(src, /error: boolean/, "the return type must declare a real error field");
+  const catchIdx = src.indexOf(".catch(() => {");
+  assert.ok(catchIdx >= 0, "expected a .catch handler on the fetch promise");
+  const catchBody = src.slice(catchIdx, src.indexOf("})", catchIdx));
+  assert.match(catchBody, /setError\(true\)/, "a real fetch failure must set error(true)");
+  const thenIdx = src.indexOf(".then((res) => {");
+  assert.ok(thenIdx >= 0, "expected a .then handler on the fetch promise");
+  const thenBody = src.slice(thenIdx, src.indexOf("})", thenIdx));
+  assert.match(thenBody, /setError\(false\)/, "a subsequent success must clear a stale error");
+  assert.match(src, /return \{ picks, loading, error \};/, "the hook must return error alongside picks/loading");
+});
+
+test("useVectorContractPicks: the no-play/neutral-bias early return clears a stale error (that's a real absence, not a failure)", () => {
+  const src = readFileSync(SRC_PATH, "utf8");
+  const earlyReturnIdx = src.indexOf('if (!emit || !play || !bias || bias === "neutral") {');
+  assert.ok(earlyReturnIdx >= 0, "expected the no-directional-play early return");
+  const earlyReturnBody = src.slice(earlyReturnIdx, src.indexOf("}", earlyReturnIdx) + 1);
+  assert.match(
+    earlyReturnBody,
+    /setError\(false\)/,
+    "switching to a neutral/no-play state must not leave a PRIOR fetch's error flag stuck on"
+  );
+});
