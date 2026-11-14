@@ -140,6 +140,28 @@ test("groupByCategory: groups by exact categorical value, computes per-group out
   assert.equal(groups[0].label, "SECTOR_ROTATION");
 });
 
+test("REGRESSION: groupByCategory's hit100MfeRate must never exceed 100% — numerator (is100PlusMfe, keyed off mfePct) must be restricted to the SAME withOutcome population as its denominator (realizedPnlPct-finite rows), not the whole group", () => {
+  // Row A: a real closed-with-outcome trade that also hit +100% MFE.
+  // Row B: peakPremium (and therefore mfePct) is present, but exitPnlPct/realizedPnlPct is MISSING
+  // (a real, honest data gap this toolkit exists to catch — a closed row whose outcome field never
+  // landed). Row B must NOT count toward withOutcome's denominator, but a numerator computed over
+  // the unfiltered group (rowsInGroup.filter(is100PlusMfe)) would still count it, since is100PlusMfe
+  // depends only on mfePct/peakPremium, never on realizedPnlPct — producing a rate with a numerator
+  // drawn from a LARGER population than its own denominator, mathematically impossible as a rate.
+  const rows = [
+    deriveRowMetrics(baseRow({ archetype: "X", entryPremium: 10, peakPremium: 20, exitPnlPct: 50 })),
+    deriveRowMetrics(baseRow({ archetype: "X", entryPremium: 10, peakPremium: 30, exitPnlPct: null })),
+  ];
+  const group = groupByCategory(rows, "archetype").find((g) => g.label === "X");
+  assert.equal(group.n, 2);
+  assert.equal(group.nWithOutcome, 1, "only row A has a usable realizedPnlPct");
+  assert.ok(
+    group.hit100MfeRate <= 100,
+    `hit100MfeRate must never exceed 100%, got ${group.hit100MfeRate}`
+  );
+  assert.equal(group.hit100MfeRate, 100, "row A alone (the only withOutcome row) hit +100% MFE");
+});
+
 test("groupByCategory: a row missing the category key is excluded from every group, never bucketed as 'null'", () => {
   const rows = [
     deriveRowMetrics(baseRow({ archetype: null })),
