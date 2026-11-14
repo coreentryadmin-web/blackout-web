@@ -6032,7 +6032,21 @@ export async function fetchClosedPlayOutcomes(limit = 500): Promise<
            outcome, exit_action, headline, opened_at, closed_at
     FROM spx_play_outcomes
     WHERE outcome <> 'open'
-    ORDER BY closed_at DESC NULLS LAST
+    -- Secondary sort key (id DESC) is REQUIRED, not cosmetic: closePlayEntryAtomic's
+    -- force-close loop (above) stamps every superseded row it touches with the SAME
+    -- closed_at = NOW() because NOW() is the transaction's start time in Postgres,
+    -- not per-statement — so two or more rows closed in one force-close transaction
+    -- are genuine, reproducible ties on closed_at, not a hypothetical edge case.
+    -- Without a tiebreaker, Postgres does not guarantee a stable row order among
+    -- ties, so two back-to-back LIMIT-bounded reads of this table (e.g. this
+    -- function's own two call sites in one correctness-verifier pass — see
+    -- track-record-verifier.ts's L1 shadow-recompute, which calls this function
+    -- once directly and again indirectly via fetchPlayOutcomeStats()) could each
+    -- resolve a tie at the row-500 boundary differently and return slightly
+    -- different 500-row sets — a false-positive "ledger disagrees with itself"
+    -- flag on a perfectly healthy ledger. id is the table's PK (monotonic,
+    -- unique), so it fully determinizes the order and the LIMIT cutoff.
+    ORDER BY closed_at DESC NULLS LAST, id DESC
     LIMIT $1
     `,
     [limit]

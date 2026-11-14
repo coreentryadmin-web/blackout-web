@@ -1087,3 +1087,30 @@ test("countDuplicateAlertGroups runs a real, unbounded COUNT(*) — never a LIMI
   assert.match(body, /GROUP BY alert_type, source_key/);
   assert.match(body, /HAVING COUNT\(\*\) > 1/);
 });
+
+// Regression (round-576 follow-up to the correctness/track-record-verifier audit): a bare
+// `ORDER BY closed_at DESC NULLS LAST LIMIT $1` with no tiebreaker is non-deterministic among
+// rows tied on closed_at — and ties here are real, not hypothetical: closePlayEntryAtomic's
+// force-close loop (above in this file) stamps every row it force-closes in ONE transaction
+// with `closed_at = NOW()`, and Postgres's NOW() returns the transaction's start time, so two+
+// rows force-closed together get the IDENTICAL closed_at. Without a tiebreaker, two back-to-back
+// LIMIT 500 reads of this table (track-record-verifier.ts's own direct call plus its indirect
+// call via fetchPlayOutcomeStats()) could resolve a tie at the row-500 boundary differently and
+// return slightly different 500-row sets, which the verifier's L1 shadow-recompute would then
+// (wrongly) report as the ledger disagreeing with itself. `id` (the table's PK) is unique and
+// monotonic, so adding it as a secondary sort key makes both the order AND the LIMIT cutoff
+// fully deterministic for a fixed snapshot of the table.
+test("fetchClosedPlayOutcomes: ORDER BY carries a deterministic tiebreaker, not closed_at alone", () => {
+  const src = readFileSync(fileURLToPath(new URL("./db.ts", import.meta.url)), "utf8");
+  const start = src.indexOf("export async function fetchClosedPlayOutcomes");
+  assert.ok(start > 0, "fetchClosedPlayOutcomes exists");
+  const nextExport = src.indexOf("\nexport async function", start + 1);
+  const body = src.slice(start, nextExport > 0 ? nextExport : undefined);
+  assert.match(
+    body,
+    /ORDER BY closed_at DESC NULLS LAST,\s*id DESC/,
+    "closed_at alone cannot break ties among rows force-closed in the same transaction " +
+      "(NOW() is transaction-start-time in Postgres) — id DESC must be a secondary sort key " +
+      "so the LIMIT-bounded read is deterministic across repeated calls"
+  );
+});
