@@ -8,6 +8,28 @@ function barWidth(score: number): string {
   return `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`;
 }
 
+/**
+ * BUG FIX (Ask Largo standing mandate, round 556, 2026-11-14 — same tone-vs-text contradiction
+ * class as #7945/#7946/#7947/#7948/#7955/#7966/#7968/#7969): the conviction-index delta chip
+ * below used to decide BOTH its color (`health.delta >= 0 ? "up" : "dn"`, no neutral branch) and
+ * its sign prefix (`health.delta >= 0 ? "+" : ""`) off a strict `>= 0` check. `health.delta`
+ * (`thesis-health.ts`: `currentIndex - entryIndex`) is genuinely exactly 0 right after a play
+ * commits — `entryIndex`/`currentIndex` are both built from the SAME commit-time pillar scores
+ * until the first live re-score, and `thesis-health.ts`'s own fallback copy for this exact case
+ * is `"All scored pillars unchanged since commit."` — the engine itself already treats "no
+ * change yet" as a distinct, honestly-labeled state elsewhere. The chip instead showed "Δ +0"
+ * painted bullish green, contradicting that "unchanged" framing. Fixed to a three-way split
+ * (`> 0` up / `< 0` down / else neutral, no class — falls back to `.nh-deck-th-delta .d`'s own
+ * unstyled inherited ink, confirmed NOT green in globals.css) and a sign prefix that only fires
+ * on a genuinely positive delta, matching the convention `thesis-health.ts`'s own `deltaPts`
+ * logging already uses one call away (`deltaPts !== 0 ? ... deltaPts >= 0 ? "+" ...`).
+ */
+function deltaTone(delta: number): "up" | "dn" | undefined {
+  if (delta > 0) return "up";
+  if (delta < 0) return "dn";
+  return undefined;
+}
+
 function rungClass(rung: ThesisHealthPayload["rung"]): string {
   switch (rung) {
     case "INTACT":
@@ -81,8 +103,8 @@ export function ThesisHealthPanel({
         <span className="k">Current</span>
         <span className="v">{health.currentIndex}</span>
         <span className="arr">→</span>
-        <span className={clsx("d", health.delta >= 0 ? "up" : "dn")}>
-          Δ {health.delta >= 0 ? "+" : ""}{health.delta}
+        <span className={clsx("d", deltaTone(health.delta))}>
+          Δ {health.delta > 0 ? "+" : ""}{health.delta}
         </span>
       </div>
 
