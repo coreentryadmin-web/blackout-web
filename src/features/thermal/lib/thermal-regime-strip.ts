@@ -59,6 +59,15 @@ export type BuildThermalRegimeStripInput = {
   charmPosture?: "positive" | "negative" | null;
   netDelta?: string | null;
   netDeltaTone?: "bull" | "bear" | "neutral" | null;
+  /** GEX-lens-only vs-prior-close deltas for the flip/wall levels — mirrors netDelta/netDeltaTone
+   *  above, same server-computed `gexTileDeltas` source (GexHeatmap.tsx), omitted on every other
+   *  lens (flip/walls/net-GEX are gamma concepts). */
+  flipDelta?: string | null;
+  flipDeltaTone?: "bull" | "bear" | "neutral" | null;
+  callWallDelta?: string | null;
+  callWallDeltaTone?: "bull" | "bear" | "neutral" | null;
+  putWallDelta?: string | null;
+  putWallDeltaTone?: "bull" | "bear" | "neutral" | null;
   /** Server regime read — used as interpretation fallback when builder cannot ground a line. */
   serverRead?: string | null;
   /** Intraday GEX migration proxy on DEX/CHARM lenses — omitted when unavailable. */
@@ -156,6 +165,20 @@ function charmBadge(posture: "positive" | "negative" | null | undefined): Regime
   return null;
 }
 
+/** Normalizes a vs-prior-close delta string + its tone into the chip text the strip renders —
+ *  shared by Net GEX/VEX/DEX/CHARM and (GEX-only) the flip/call-wall/put-wall segments. A neutral
+ *  tone (unchanged level) or a "held" text suppresses the chip entirely: an unchanged level isn't
+ *  worth a delta chip. */
+function signedDeltaChip(
+  delta: string | null | undefined,
+  tone: "bull" | "bear" | "neutral" | null | undefined
+): string | null {
+  if (!delta || !tone || tone === "neutral") return null;
+  if (delta.startsWith("+") || delta.startsWith("-")) return delta;
+  if (delta === "held") return null;
+  return delta;
+}
+
 function segment(
   key: string,
   label: string,
@@ -184,19 +207,21 @@ export function buildThermalRegimeStrip(input: BuildThermalRegimeStripInput): Th
     charmPosture,
     netDelta,
     netDeltaTone,
+    flipDelta,
+    flipDeltaTone,
+    callWallDelta,
+    callWallDeltaTone,
+    putWallDelta,
+    putWallDeltaTone,
     serverRead,
     gexShiftNet,
     horizonLine,
   } = input;
 
-  const netDeltaChip =
-    netDelta && netDeltaTone && netDeltaTone !== "neutral"
-      ? netDelta.startsWith("+") || netDelta.startsWith("-")
-        ? netDelta
-        : netDelta === "held"
-          ? null
-          : netDelta
-      : null;
+  const netDeltaChip = signedDeltaChip(netDelta, netDeltaTone);
+  const flipDeltaChip = signedDeltaChip(flipDelta, flipDeltaTone);
+  const callWallDeltaChip = signedDeltaChip(callWallDelta, callWallDeltaTone);
+  const putWallDeltaChip = signedDeltaChip(putWallDelta, putWallDeltaTone);
 
   if (lens === "gex") {
     const badge = gexBadge(gammaPosture);
@@ -217,7 +242,15 @@ export function buildThermalRegimeStrip(input: BuildThermalRegimeStripInput): Th
       );
     }
     if (flip != null) {
-      segments.push(segment("flip", "Flip", fmtStrike(flip), { icon: "⚡", tone: "flip", strike: flip }));
+      segments.push(
+        segment("flip", "Flip", fmtStrike(flip), {
+          icon: "⚡",
+          tone: "flip",
+          strike: flip,
+          delta: flipDeltaChip,
+          deltaTone: flipDeltaTone ?? null,
+        })
+      );
     } else {
       const chip = flipReasonChip({ flip, reason: flipReason });
       if (chip) {
@@ -236,6 +269,8 @@ export function buildThermalRegimeStrip(input: BuildThermalRegimeStripInput): Th
           icon: "🧱",
           tone: "bull",
           strike: callWall,
+          delta: callWallDeltaChip,
+          deltaTone: callWallDeltaTone ?? null,
         })
       );
     }
@@ -245,6 +280,8 @@ export function buildThermalRegimeStrip(input: BuildThermalRegimeStripInput): Th
           icon: "🛡",
           tone: "bear",
           strike: putWall,
+          delta: putWallDeltaChip,
+          deltaTone: putWallDeltaTone ?? null,
         })
       );
     }

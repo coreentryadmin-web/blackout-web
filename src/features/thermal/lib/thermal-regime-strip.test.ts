@@ -95,6 +95,42 @@ describe("buildThermalRegimeStrip", () => {
     assert.equal(netGex?.deltaTone, "bear");
   });
 
+  // FINDINGS 2026-11-14: the server computes vs-prior-close deltas for flip/call-wall/put-wall
+  // (GexHeatmap.tsx's `gexTileDeltas`) exactly the same way it does for Net GEX, but only Net
+  // GEX's delta/deltaTone ever reached `buildThermalRegimeStrip` — flip/callWall/putWall segments
+  // never received theirs even though `segment()` has always supported it. Real computed data
+  // that never reached the member-visible strip.
+  test("flip/call-wall/put-wall segments carry their own vs-prior-close delta chip", () => {
+    const model = buildThermalRegimeStrip({
+      lens: "gex",
+      kicker: "SPY · near-term GEX",
+      spot: 777,
+      flip: 773,
+      callWall: 780,
+      putWall: 770,
+      maxPain: 763,
+      netTotal: 12_300_000_000,
+      magnetStrike: 780,
+      gammaPosture: "long",
+      flipDelta: "+5.0",
+      flipDeltaTone: "bull",
+      callWallDelta: "-2.0",
+      callWallDeltaTone: "bear",
+      putWallDelta: "held",
+      putWallDeltaTone: "neutral",
+    });
+    const flipSeg = model.segments.find((s) => s.key === "flip");
+    const callWallSeg = model.segments.find((s) => s.key === "callWall");
+    const putWallSeg = model.segments.find((s) => s.key === "putWall");
+    assert.equal(flipSeg?.delta, "+5.0");
+    assert.equal(flipSeg?.deltaTone, "bull");
+    assert.equal(callWallSeg?.delta, "-2.0");
+    assert.equal(callWallSeg?.deltaTone, "bear");
+    // A "held" (neutral) delta is suppressed, same rule Net GEX already follows — an unchanged
+    // level isn't worth a chip.
+    assert.equal(putWallSeg?.delta, null);
+  });
+
   test("missing posture omits vol segment and uses server read fallback", () => {
     const model = buildThermalRegimeStrip({
       lens: "gex",

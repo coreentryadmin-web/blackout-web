@@ -3590,6 +3590,15 @@ export function GexHeatmap({
         charmPosture,
         netDelta: lens === "gex" ? (gexTileDeltas?.netGex?.text ?? null) : null,
         netDeltaTone: lens === "gex" ? (gexTileDeltas?.netGex?.tone ?? null) : null,
+        // vs-prior-close deltas for the flip/wall levels (see `gexTileDeltas` above) — computed
+        // alongside netGex's but previously never threaded through to the strip, so the chips
+        // for Flip/Call Wall/Put Wall never rendered even though the server had the data.
+        flipDelta: lens === "gex" ? (gexTileDeltas?.flip?.text ?? null) : null,
+        flipDeltaTone: lens === "gex" ? (gexTileDeltas?.flip?.tone ?? null) : null,
+        callWallDelta: lens === "gex" ? (gexTileDeltas?.callWall?.text ?? null) : null,
+        callWallDeltaTone: lens === "gex" ? (gexTileDeltas?.callWall?.tone ?? null) : null,
+        putWallDelta: lens === "gex" ? (gexTileDeltas?.putWall?.text ?? null) : null,
+        putWallDeltaTone: lens === "gex" ? (gexTileDeltas?.putWall?.tone ?? null) : null,
         serverRead:
           lens === "gex"
             ? (data?.gex?.regime?.read ?? null)
@@ -3623,6 +3632,9 @@ export function GexHeatmap({
       dexPosture,
       charmPosture,
       gexTileDeltas?.netGex,
+      gexTileDeltas?.flip,
+      gexTileDeltas?.callWall,
+      gexTileDeltas?.putWall,
       gexShiftNet,
     ]
   );
