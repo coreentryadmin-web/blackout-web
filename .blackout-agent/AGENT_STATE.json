@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T17:37:52.081Z",
+  "updated_at": "2026-11-14T17:55:41.956Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T17:25:23.886Z"
+      "released_at": "2026-11-14T17:55:17.001Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T17:25:30.259Z",
-      "lease_until": "2026-11-14T17:26:30.259Z",
+      "claimed_at": "2026-11-14T17:55:23.285Z",
+      "lease_until": "2026-11-14T17:56:23.285Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T17:25:30.264Z"
+      "released_at": "2026-11-14T17:55:23.290Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "8d6cad44c7c2ad2bb62e6a9992190cf1996bbaff",
+    "last_main_sha": "3fbed15e09f23b9a12014d42d8f98340e026410b",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T17:36:17Z",
+    "last_deploy_at": "2026-11-14T17:45:09Z",
     "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43622011921",
     "last_deploy_sha": "8d6cad44c7c2ad2bb62e6a9992190cf1996bbaff"
   },
   "events": [
-    {
-      "at": "2026-11-02T05:07:21.531Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-02T05:07:24.804Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-02T05:07:24.806Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-02T05:07:28.271Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-02T05:07:31.758Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-02T05:07:34.921Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
     {
       "at": "2026-11-07T11:42:19.362Z",
       "type": "task_released",
@@ -1289,38 +1253,84 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-14T17:55:17.001Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:55:23.288Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:55:23.290Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:55:29.610Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:55:35.811Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:55:41.955Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
     }
   ],
   "open_prs": [
     {
-      "number": 7999,
-      "title": "fix(audit): splitByDateHalves no longer splits same-date rows across both halves",
-      "branch": "fix/round578-splitbydatehalves-tie",
+      "number": 8004,
+      "title": "fix(a11y): Helix flow table ticker cell activates on Space, not just Enter",
+      "branch": "fix/round582-helix-flowtable-space-key",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:37:34Z"
+      "updated_at": "2026-11-14T17:49:11Z"
     },
     {
-      "number": 7998,
-      "title": "fix(audit): close sentinel gaps in score-floor-backtest-eval's bucketForScore",
-      "branch": "fix/round578-eval-sweep-2",
+      "number": 8003,
+      "title": "fix(audit): swing-discovery-edge-eval groupByCategory hit100MfeRate could exceed 100%",
+      "branch": "fix/round583-eval-sweep-3b",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:33:38Z"
+      "updated_at": "2026-11-14T17:48:11Z"
     },
     {
-      "number": 7997,
-      "title": "docs(audit): log round 581 classList/hidden cascade investigation — ruled out",
-      "branch": "fix/round581-classlist-hidden-sweep",
+      "number": 8002,
+      "title": "fix(a11y): VectorBoardFiltersDrawer gains real focus trap + restoration",
+      "branch": "fix/round582-vector-board-filters-trap",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:32:24Z"
+      "updated_at": "2026-11-14T17:47:32Z"
+    },
+    {
+      "number": 8001,
+      "title": "fix(a11y): Helix mobile filter sheet now actually traps/restores focus + closes on Escape",
+      "branch": "fix/round582-a11y-sweep",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T17:45:37Z"
     },
     {
       "number": 5547,
