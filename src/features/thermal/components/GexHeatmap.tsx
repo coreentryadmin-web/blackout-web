@@ -1014,8 +1014,18 @@ function ExposureProfile({
                   style={{ color: shiftHex, backgroundColor: `${shiftHex}22` }}
                   title={`${fmtStrike(r.strike)} · ${shiftBuilt ? "built" : "melted"} ${fmtMoney(shiftDelta ?? 0)} vs ${fmtElapsed(shift?.since_ms ?? 0)} ago`}
                 >
-                  {shiftPct >= 0 ? "+" : ""}
-                  {shiftPct.toFixed(0)}%
+                  {/* BUG FIX (2026-11-14, round 547): this call site used to decide the sign off
+                      the raw, un-rounded shiftPct value directly and hand that same raw value to
+                      a separate whole-percent rounding call — the exact bug class
+                      `fmtShiftPercentForStrike` (shift-math.ts) was already written to fix, and
+                      which this same file already imports and correctly uses at line ~3972 for a
+                      sibling strip. Rounding a raw signed value first, THEN reading its sign off
+                      the rounded result (never the raw one), is required — otherwise a strike
+                      whose shift rounds to 0% but was genuinely negative (melting by a hair)
+                      renders a self-contradictory signed zero. This call site had simply never
+                      been switched over to the already-correct shared helper; no new import was
+                      needed — it was sitting unused for this call site the whole time. */}
+                  {fmtShiftPercentForStrike(r.value, shiftDelta)}
                 </span>
               )}
               <span className="ml-auto hidden w-14 shrink-0 text-left sm:inline">
