@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T15:40:22.238Z",
+  "updated_at": "2026-11-14T16:09:08.557Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T15:39:58.614Z"
+      "released_at": "2026-11-14T16:08:49.501Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T15:40:04.589Z",
-      "lease_until": "2026-11-14T15:41:04.589Z",
+      "claimed_at": "2026-11-14T16:08:54.972Z",
+      "lease_until": "2026-11-14T16:09:54.972Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T15:40:04.598Z"
+      "released_at": "2026-11-14T16:08:54.976Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "aca92eba9e22f432bc73023a870da5e1e7d17805",
+    "last_main_sha": "bccf25fecad0367b178f1fff4481475c4ad6bc41",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T15:38:00Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43611220011",
-    "last_deploy_sha": "aca92eba9e22f432bc73023a870da5e1e7d17805"
+    "last_deploy_at": "2026-11-14T16:07:31Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43613872286",
+    "last_deploy_sha": "bccf25fecad0367b178f1fff4481475c4ad6bc41"
   },
   "events": [
-    {
-      "at": "2026-11-01T18:38:30.860Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T18:38:35.204Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T18:50:11.620Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T18:50:17.878Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T18:50:23.475Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T20:25:27.580Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
     {
       "at": "2026-11-01T20:25:32.611Z",
       "type": "context_sync",
@@ -1289,38 +1253,54 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-14T16:08:49.501Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T16:08:54.975Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T16:08:54.976Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T16:08:59.982Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T16:09:04.367Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T16:09:08.557Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
     }
   ],
   "open_prs": [
     {
-      "number": 7978,
-      "title": "fix(meridian): earnings detail tab no longer force-jumps to estimates when switching to an already-reported event",
-      "branch": "fix/round562-admin-meridian",
+      "number": 7982,
+      "title": "fix(meridian): earnings summary evidence score re-derived tone/sign from raw pre-rounded value",
+      "branch": "fix/round569-meridian-ui-consumers",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T15:38:16Z"
-    },
-    {
-      "number": 7977,
-      "title": "fix(nighthawk): ZeroDteCommandPanel Peak/Trough chips hardcoded tone with no sign check at all",
-      "branch": "fix/round561-zdcp-tone",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T15:32:05Z"
-    },
-    {
-      "number": 7976,
-      "title": "fix(admin): Ops Center hero audit chip no longer inherits the Audit Trail panel's filter",
-      "branch": "fix/round560-admin-filter-scoping",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T15:28:21Z"
+      "updated_at": "2026-11-14T16:05:05Z"
     },
     {
       "number": 5547,
