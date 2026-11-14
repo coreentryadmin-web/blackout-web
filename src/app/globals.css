@@ -3690,8 +3690,26 @@ html.product-shell .nav-mega {
     @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
   }
 
+  /* Empty state sizes and sticks to the VISIBLE scroll pane (.vector-board-tablewrap, the
+     container-query root below), not to .vector-board-table's own rendered width. The table
+     carries a Tailwind min-w-[52rem] (832px) scroll floor so real rows never crush on a narrow
+     viewport, but the same colSpan-spanning empty row (always rendered when `rows.length===0`,
+     regardless of viewport) inherits that forced width too — a plain flex box with no explicit
+     width stretches to 100% of its <td>'s content box, which is the FULL 832px table, not the
+     real visible pane. Confirmed live 2026-11-14 (desktop Night Hawk Legacy board, no-data
+     session, viewport <=820px, below the vector-board-body--split media query's own
+     flex:1/min-width:0 rule): .vector-board-tablewrap clientWidth 612px vs .vector-board-table
+     rendered 832px — the centered "No plays in this edition" card painted shifted hard right of
+     the visible pane and ran off its right edge, the same pattern .helix-tape-empty was fixed
+     for (helix-tape-empty-state-css.test.ts) just with a <table> instead of a CSS grid. `cqw`
+     resolves against the nearest `container-type` ancestor (.vector-board-tablewrap) instead of
+     the wide <td>; `position:sticky; left:0` keeps it pinned to the visible left edge even if a
+     member scrolled the (otherwise-empty) table right first. */
   .vector-board-empty {
-    @apply flex min-h-0 flex-1 items-center justify-center p-4;
+    @apply flex min-h-0 items-center justify-center p-4;
+    position: sticky;
+    left: 0;
+    width: 100cqw;
   }
 
   .vector-board-tablewrap {
@@ -3699,6 +3717,12 @@ html.product-shell .nav-mega {
     scrollbar-width: thin;
     scrollbar-color: rgba(0, 217, 163, 0.25) transparent;
     scrollbar-gutter: stable;
+    /* Container-query root for .vector-board-empty above — the ACTUAL visible viewport, unlike
+       .vector-board-table (a descendant via <tbody><tr><td>), which the Tailwind min-w-[52rem]
+       floor can force wider than this element whenever the table-pane's real width (narrowed by
+       the detail rail / inspector panel, or any viewport below the split breakpoint) is under
+       832px. */
+    container-type: inline-size;
   }
 
   .vector-board-tablewrap::-webkit-scrollbar {
