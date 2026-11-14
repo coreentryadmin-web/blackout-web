@@ -54,11 +54,31 @@ function fmt(n: number): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
+/**
+ * Signed 2dp percent distance, e.g. "+1.36%" / "-0.42%" / "0.00%" — never a self-contradictory
+ * "-0.00%"/"+0.00%".
+ *
+ * BUG FIX (2026-11-14, Vector/Helix display sweep): this used to read the +/- prefix off the RAW
+ * `p` (`p >= 0 ? "+" : ""`) and hand that same raw value to `toFixed(2)` separately. Native
+ * `toFixed` preserves the original sign even when the rounded magnitude is exactly zero
+ * (`(-0.0005).toFixed(2) === "-0.00"`), and every call site below is a genuine near-zero case in
+ * practice — "Spot ... vs VWAP"/"vs flip" and "Strike ... vs wall/magnet/king" are evidence lines
+ * precisely for setups sitting ON or very near the level they're being measured against. Live
+ * repro: spot 3999.98 vs VWAP 4000.00 rendered "Spot -0.00% vs VWAP" — a sign asserting a
+ * direction the displayed "0.00" magnitude itself contradicts. Same bug class, same fix already
+ * shipped for `fmtPct` (fmt-money.ts), `fmtSurprisePct` (meridian-earnings-analytics-core.ts) and
+ * this feature's own sibling `vector-pick-live-status.ts signedWholePct`: round the MAGNITUDE
+ * first, then reapply `Math.sign`, so a value that rounds to 0 produces `±0`, which
+ * `(±0).toFixed(2)` renders as a bare "0.00" with no stray sign (verified, not assumed:
+ * `(-0).toFixed(2) === "0.00"`), and the `> 0` sign check below is false for both `+0` and `-0`
+ * so no prefix is added either.
+ */
 function pctDist(a: number, b: number): string {
   if (!(b > 0)) return "—";
-  const p = ((a - b) / b) * 100;
-  const sign = p >= 0 ? "+" : "";
-  return `${sign}${p.toFixed(2)}%`;
+  const raw = ((a - b) / b) * 100;
+  const rounded = (Math.sign(raw) * Math.round(Math.abs(raw) * 100)) / 100;
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(2)}%`;
 }
 
 function flowsAtStrike(

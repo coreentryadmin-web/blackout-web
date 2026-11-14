@@ -111,6 +111,29 @@ function spreadPct(bid: number | null, ask: number | null, mid: number | null): 
   return ((ask - bid) / mid) * 100;
 }
 
+/**
+ * Signed whole-percent, e.g. "+12%" / "-8%" / "0%" — never a self-contradictory "-0%"/"+0%".
+ *
+ * BUG FIX (2026-11-14, Vector/Helix display sweep): both call sites below used to read the
+ * +/- prefix off the RAW `pct` (`pct >= 0 ? "+" : ""`) and hand that same raw value to
+ * `toFixed(0)` separately. Native `toFixed` preserves the original sign even when the rounded
+ * magnitude is exactly zero (`(-0.3).toFixed(0) === "-0"`), so any small drift that rounds to 0
+ * at whole-percent precision — entirely plausible here: `premiumDriftPct` is a live mid-vs-pick
+ * drift that can sit anywhere near 0, e.g. entry mid $1.00 vs a live mid of $1.003 — rendered the
+ * literal "-0%" (or the mirror "+0%"), a sign asserting a direction the displayed "0" magnitude
+ * itself contradicts. Same bug class, same fix already shipped for `fmtPct` (fmt-money.ts),
+ * `fmtSurprisePct` (meridian-earnings-analytics-core.ts) and this file's own sibling
+ * `vector-technicals.ts round2`: round the MAGNITUDE first, then reapply `Math.sign`, so a value
+ * that rounds to 0 produces `±0`, which `(±0).toFixed(0)` renders as a bare "0" with no stray
+ * sign (verified, not assumed: `(-0).toFixed(0) === "0"`), and the `> 0` sign check below is
+ * false for both `+0` and `-0` so no prefix is added either.
+ */
+function signedWholePct(pct: number): string {
+  const rounded = Math.sign(pct) * Math.round(Math.abs(pct));
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(0)}%`;
+}
+
 /** Spot-based setup invalidation from the play's textual invalidation rule. */
 export function isSetupInvalidated(
   spot: number,
@@ -357,7 +380,7 @@ export function evaluateVectorPickLiveStatus(input: VectorPickLiveEvalInput): Ve
 
   return {
     status: "still_buy",
-    reason: `Still buy — live ${range}${premiumPct != null ? ` (${premiumPct >= 0 ? "+" : ""}${premiumPct.toFixed(0)}% vs pick)` : ""}`,
+    reason: `Still buy — live ${range}${premiumPct != null ? ` (${signedWholePct(premiumPct)} vs pick)` : ""}`,
     premiumPctFromEntry: premiumPct,
     invalidationLevel: inv.level,
     setupInvalidated: false,
@@ -387,6 +410,5 @@ export function pinVectorPickEntryMid(
 /** Compact drift vs pick-time mid for pick rows, e.g. "+12%" / "-8%". */
 export function formatPickPremiumDriftPct(pct: number | null | undefined): string | null {
   if (pct == null || !Number.isFinite(pct)) return null;
-  const sign = pct >= 0 ? "+" : "";
-  return `${sign}${pct.toFixed(0)}%`;
+  return signedWholePct(pct);
 }
