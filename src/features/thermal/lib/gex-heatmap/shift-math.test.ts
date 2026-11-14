@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { shiftPercentForStrike, wallStrengthShift, fmtShiftPercentForStrike } from "./shift-math";
+import {
+  shiftPercentForStrike,
+  wallStrengthShift,
+  fmtShiftPercentForStrike,
+  fmtWallStrengthShiftPct,
+} from "./shift-math";
 
 describe("shiftPercentForStrike", () => {
   it("computes a positive percent when the value built", () => {
@@ -113,5 +118,50 @@ describe("fmtShiftPercentForStrike", () => {
   it("a magnitude that rounds to exactly 0 reads \"0%\", never a misleading signed zero", () => {
     // baseline -1,000,000 -> current -1,003,000 (delta -3,000): pct = -0.3, rounds to 0.
     assert.equal(fmtShiftPercentForStrike(-1_003_000, -3_000), "0%");
+  });
+});
+
+describe("fmtWallStrengthShiftPct", () => {
+  it("formats a clean built/melted percent with the right sign", () => {
+    assert.equal(fmtWallStrengthShiftPct(50), "+50%");
+    assert.equal(fmtWallStrengthShiftPct(-50), "-50%");
+    assert.equal(fmtWallStrengthShiftPct(null), "—");
+    assert.equal(fmtWallStrengthShiftPct(undefined), "—");
+    assert.equal(fmtWallStrengthShiftPct(NaN), "—");
+  });
+
+  // RED→GREEN proof (round539): GexShiftLeadersStrip.tsx and GexMatrixShiftBadge.tsx each used
+  // to hand-roll `const sign = pct >= 0 ? "+" : ""; return `${sign}${pct.toFixed(0)}%`;` directly
+  // on wallStrengthShift's RAW pct. That reproduction of the old buggy formatter demonstrates the
+  // defect this function fixes:
+  it("OLD buggy local formatter (reproduced here) renders self-contradictory near-zero labels", () => {
+    const oldBuggyFmtPct = (pct: number): string => {
+      const sign = pct >= 0 ? "+" : "";
+      return `${sign}${pct.toFixed(0)}%`;
+    };
+    // A wall that melted by a hair (-0.3%, rounds to 0) rendered a spurious negative zero.
+    assert.equal(oldBuggyFmtPct(-0.3), "-0%");
+    // A wall that built by a hair (+0.3%, rounds to 0) rendered a plus sign on nothing.
+    assert.equal(oldBuggyFmtPct(0.3), "+0%");
+  });
+
+  it("a wall that melted by a hair (-0.3%, rounds to 0) reads a plain \"0%\", never \"-0%\"", () => {
+    assert.equal(fmtWallStrengthShiftPct(-0.3), "0%");
+  });
+
+  it("a wall that built by a hair (+0.3%, rounds to 0) reads a plain \"0%\", never \"+0%\"", () => {
+    assert.equal(fmtWallStrengthShiftPct(0.3), "0%");
+  });
+
+  it("rounds ties by magnitude, then reapplies sign — matches fmtShiftPercentForStrike's convention", () => {
+    assert.equal(fmtWallStrengthShiftPct(2.5), "+3%");
+    assert.equal(fmtWallStrengthShiftPct(-2.5), "-3%");
+  });
+
+  it("end-to-end through wallStrengthShift: a near-zero magnitude change reads a plain \"0%\"", () => {
+    // baseline -1,000,000 -> current -1,003,000: |current|=1,003,000 vs |baseline|=1,000,000,
+    // magnitudeDelta=+3,000 -> pct=+0.3 (built by a hair) -> rounds to 0.
+    const strength = wallStrengthShift(-1_003_000, -3_000);
+    assert.equal(fmtWallStrengthShiftPct(strength?.pct), "0%");
   });
 });
