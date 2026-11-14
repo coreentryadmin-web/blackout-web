@@ -1139,8 +1139,12 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 });
 
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
+  // Anchor readMs near as_of — without it, wall-clock aging past FUNDAMENTALS_ANCIENT_CEILING_MS
+  // turns this fixture stale (CI failure 2026-11-14 on previously-fresh 2026-09-15 as_of).
+  const readMs = Date.parse("2026-09-16T16:00:00.000Z");
   const line = shortInterestCoaching(
     ctx({
+      readMs,
       ecosystem: {
         ticker: "NRG",
         arsenal: {
