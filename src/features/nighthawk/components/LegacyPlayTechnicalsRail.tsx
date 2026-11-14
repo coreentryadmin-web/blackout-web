@@ -2,6 +2,7 @@
 
 import { clsx } from "clsx";
 import type { TerminalPlay } from "@/features/nighthawk/command-deck/types";
+import { fmtPct } from "@/lib/fmt-money";
 import { targetReachabilityNote } from "@/features/nighthawk/lib/target-reachability";
 import {
   legacyMorningHeadline,
@@ -21,6 +22,29 @@ import { ThesisChecklistPanel } from "@/features/nighthawk/command-deck/Terminal
 function factorTone(points: number): "up" | "down" | "muted" | undefined {
   if (points > 0) return "up";
   if (points < 0) return "down";
+  return "muted";
+}
+
+/**
+ * BUG FIX (round 570, 2026-11-14 — repo-wide toFixed(0|1)-adjacent-sign-ternary grep, follow-up
+ * to the round 556 fix immediately below for the "Stock peak"/"Stock trough" bullets). Round 556
+ * fixed the EXACT-zero case (an exactly-flat 0.0% painting a hard up/down arrow) by routing
+ * "Stock peak" through `factorTone` and giving "Stock trough" a three-way shape — but both still
+ * call `factorTone(play.stockPeakPct)` / `play.stockTroughPct < 0 ? "down" : "muted"` on the RAW
+ * `stockPeakPct`/`stockTroughPct` (already rounded to 2dp upstream by `use-legacy-quotes.ts`'s
+ * `round2`, but that's a FINER precision than this bullet's own `.toFixed(1)` display), while the
+ * TEXT separately truncates that same raw value to 1dp. A genuinely reachable near-zero 2dp value
+ * (e.g. stockPeakPct = -0.03, a session high barely above entry that has since round-tripped to
+ * just below it) renders flat "−0.0%" text (native `toFixed` preserves the original sign even
+ * once the rounded magnitude is exactly zero) while still painting a decisive "down" (red) arrow
+ * — the identical contradiction round 556 closed for the EXACT-zero case, still open for the
+ * NEAR-zero one. `pctToneAt1dp` shares `fmtPct`'s exact 1dp rounding so tone and text can never
+ * disagree again, for either bullet.
+ */
+function pctToneAt1dp(n: number): "up" | "down" | "muted" {
+  const rounded = (Math.sign(n) * Math.round(Math.abs(n) * 10)) / 10;
+  if (rounded > 0) return "up";
+  if (rounded < 0) return "down";
   return "muted";
 }
 
@@ -162,15 +186,15 @@ export function LegacyPlayTechnicalsRail({ row }: { row: LegacyBoardTableRow | n
             {play.stockPeakPct != null ? (
               <LegacyDetailBullet
                 label="Stock peak"
-                value={`${play.stockPeakPct >= 0 ? "+" : ""}${play.stockPeakPct.toFixed(1)}%`}
-                tone={factorTone(play.stockPeakPct)}
+                value={fmtPct(play.stockPeakPct, 1)}
+                tone={pctToneAt1dp(play.stockPeakPct)}
               />
             ) : null}
             {play.stockTroughPct != null ? (
               <LegacyDetailBullet
                 label="Stock trough"
-                value={`${play.stockTroughPct >= 0 ? "+" : ""}${play.stockTroughPct.toFixed(1)}%`}
-                tone={play.stockTroughPct < 0 ? "down" : "muted"}
+                value={fmtPct(play.stockTroughPct, 1)}
+                tone={pctToneAt1dp(play.stockTroughPct)}
               />
             ) : null}
           </LegacyDetailBullets>
