@@ -14,6 +14,7 @@ import {
 } from "@/components/admin/AdminUi";
 import { AdminToolsPanel, UserToolAccessEditor } from "@/components/admin/AdminToolsPanel";
 import { runGuardedUsersFetch } from "@/components/admin/user-management-request-guard";
+import { isUsersListFiltered, resolveUsersSummaryTotal } from "@/components/admin/user-management-summary";
 import { Modal } from "@/components/ui";
 import type { ToolKey } from "@/lib/tool-access";
 import type { ToolAccessMode, ToolAccessRow } from "@/lib/tool-user-access";
@@ -230,7 +231,14 @@ export function UserManagement() {
   const adminCount = globalStats?.admins ?? users.filter((u) => u.accessLabel === "admin").length;
   const freeCount = globalStats?.free ?? users.filter((u) => u.accessLabel === "free").length;
   const communityCount = globalStats?.community ?? users.filter((u) => u.accessLabel === "community").length;
-  const totalUsers = accessFilter || roleFilter ? total : (globalStats?.total ?? total);
+  // See user-management-summary.ts for why `query` must gate this the same way the Access/Role
+  // dropdowns already do — omitting it produced a self-contradictory pagination footer.
+  const isFiltered = isUsersListFiltered({ accessFilter, roleFilter, query });
+  const totalUsers = resolveUsersSummaryTotal({
+    isFiltered,
+    queryScopedTotal: total,
+    globalTotal: globalStats?.total,
+  });
   const showingFrom = users.length === 0 ? 0 : (page - 1) * pageLimit + 1;
   const showingTo = users.length === 0 ? 0 : showingFrom + users.length - 1;
 
@@ -260,7 +268,7 @@ export function UserManagement() {
       {/* Stats bar */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <MegaStat
-          label={accessFilter || roleFilter ? "Matching" : "Total users"}
+          label={isFiltered ? "Matching" : "Total users"}
           value={String(totalUsers)}
           tone="cyan"
         />
@@ -452,7 +460,7 @@ export function UserManagement() {
             ← Prev
           </button>
           <span className="text-[10px] text-white/40 font-mono text-center">
-            {accessFilter || roleFilter ? (
+            {isFiltered ? (
               <>Showing {showingFrom}–{showingTo} of {total} matching</>
             ) : (
               <>Showing {showingFrom}–{showingTo} of {totalUsers} users</>
