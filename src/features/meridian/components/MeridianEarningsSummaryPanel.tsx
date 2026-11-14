@@ -24,7 +24,7 @@ import {
 import type { MeridianEarningsDetail } from "@/features/meridian/lib/meridian-types";
 import { MeridianCountdown, MeridianFreshness, MeridianSparkline } from "./meridian-viz";
 import { computeMeridianDrift, driftSeries } from "@/lib/meridian/meridian-drift-core";
-import { etWallClockToIso } from "@/lib/meridian/meridian-viz-core";
+import { etWallClockToIso, round } from "@/lib/meridian/meridian-viz-core";
 
 const pct = (v: number | null | undefined, digits = 0) =>
   v == null ? "—" : `${(v * 100).toFixed(digits)}%`;
@@ -227,11 +227,34 @@ function IdeaCard({
           </dd>
         </div>
         <div>
+          {/*
+           * BUG FIX (round 569, 2026-11-14 meridian-UI-consumers audit): `idea.evidenceNet` is a
+           * SIGNED score already rounded to 4dp by the sign-safe `round()` upstream
+           * (`meridian-summary-core.ts`), but this card re-truncated it to a coarser 0dp display
+           * precision (`*100`, `.toFixed(0)`) while deriving its color from the RAW, pre-display
+           * value — the exact "core value correctly rounded, then re-truncated at display with
+           * its own separate sign/tone logic" shape round 565 fixed in meridian-viz.tsx. Two
+           * concrete live failure modes: a tiny positive score like 0.003 (0.3 once scaled)
+           * rounded its OWN tone to "mv-bull" (green) and its OWN sign to "+" while the printed
+           * number itself rounded to "0" — a green "+0" dressed up as a decisive bullish read of
+           * nothing. A tiny NEGATIVE score like -0.003 is worse: native `toFixed` preserves the
+           * sign of a magnitude that rounds to zero (`(-0.3).toFixed(0) === "-0"`), so it rendered
+           * the self-contradictory "-0" inside a red "mv-bear" badge. Rounding ONCE at display
+           * precision with the same sign-safe `round()` (collapses -0 to 0) and deriving both the
+           * sign prefix and the tone from that single rounded value fixes both: a score that
+           * rounds to zero is now neutral text "0" with no color, matching this file's own
+           * `pctTone`-style "text and color can never disagree" principle.
+           */}
           <dt>evidence</dt>
-          <dd className={idea.evidenceNet > 0 ? "mv-bull" : idea.evidenceNet < 0 ? "mv-bear" : ""}>
-            {idea.evidenceNet > 0 ? "+" : ""}
-            {(idea.evidenceNet * 100).toFixed(0)}
-          </dd>
+          {(() => {
+            const evidenceScore = round(idea.evidenceNet * 100, 0);
+            return (
+              <dd className={evidenceScore > 0 ? "mv-bull" : evidenceScore < 0 ? "mv-bear" : ""}>
+                {evidenceScore > 0 ? "+" : ""}
+                {evidenceScore}
+              </dd>
+            );
+          })()}
         </div>
         <div>
           <dt>invalidated at</dt>
