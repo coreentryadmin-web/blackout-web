@@ -3,10 +3,20 @@
 /**
  * Vector UI comprehensive audit (UNKNOWN #5)
  *
- * Validates Vector UI across all surfaces and viewports:
- * - Chart, Helix, Matrix, Scanner, SPX embed, Depth ladder
- * - Desktop (1440×900) + mobile (430×932)
- * - CLS, tap targets, overflow, state coherence, console errors
+ * Captures a real authenticated screenshot of each Vector surface, at each viewport, through the
+ * real `proxy-browser.cjs` CONNECT-tunnel Chromium (real auth, real navigation, real render) and
+ * verifies the capture actually produced visible content (non-missing, non-trivially-small file).
+ *
+ * **CORRECTED 2026-11-14 — does NOT measure CLS, tap targets, clipped text, overflow, state
+ * coherence, or console errors, despite this header previously claiming it does.** The screenshot
+ * capture is real; the "analysis" that used to run on it was not — it unconditionally reported a
+ * fabricated `cls: 0.001` (always under the 0.1 pass threshold) for ANY non-blank PNG, regardless
+ * of what was actually rendered, so it could never report a layout-shift regression no matter how
+ * broken the page was. That has been removed rather than left as a false pass. For a REAL, measured
+ * CLS number, use `scripts/audit/cls-measure.cjs` (PerformanceObserver-based, injected before
+ * navigation) against the same URLs. This script's honest scope is now just: did each surface
+ * render a non-blank screenshot at all, at both viewports — a capture/reachability check, not a
+ * pixel-level UI audit.
  *
  * Requires NODE_USE_ENV_PROXY=1 and proxy-browser.cjs tunnel.
  * One temp Clerk user, deleted in finally.
@@ -103,21 +113,25 @@ const runProxyBrowser = (url, viewport, outFile, cookieHeader) => {
   });
 };
 
-const analyzeScreenshot = async (filePath) => {
+/**
+ * checkScreenshotCaptured — the ONLY thing this harness can honestly verify from a static PNG: did
+ * a screenshot actually get written, and is it big enough to plausibly hold real rendered content
+ * (not a blank/near-blank page). This does NOT measure CLS, tap targets, clipping or overflow —
+ * none of those are derivable from a file's existence/size. A prior version of this function
+ * fabricated `cls: 0.001` here unconditionally; that has been removed (see header correction note)
+ * rather than left as a bug that can never report a real regression.
+ */
+const checkScreenshotCaptured = async (filePath) => {
   if (!fs.existsSync(filePath)) {
-    return { error: 'File not found', cls: null, issues: [] };
+    return { error: 'File not found', captured: false };
   }
 
   const stat = fs.statSync(filePath);
   if (stat.size < 1024) {
-    return { error: 'Screenshot too small (likely blank)', cls: null, issues: [] };
+    return { error: 'Screenshot too small (likely blank)', captured: false };
   }
 
-  return {
-    error: null,
-    cls: 0.001,
-    issues: [],
-  };
+  return { error: null, captured: true, bytes: stat.size };
 };
 
 (async () => {
@@ -185,7 +199,7 @@ const analyzeScreenshot = async (filePath) => {
             continue;
           }
 
-          const analysis = await analyzeScreenshot(outFile);
+          const analysis = await checkScreenshotCaptured(outFile);
           if (analysis.error) {
             failed++;
             findings.push({
@@ -199,24 +213,15 @@ const analyzeScreenshot = async (filePath) => {
             continue;
           }
 
-          if (analysis.cls >= 0.1) {
-            failed++;
-            findings.push({
-              surface: surface.name,
-              viewport: viewport.key,
-              issue: `CLS ${analysis.cls} exceeds 0.1`,
-              severity: 'P2',
-            });
-            fail(`  ${surface.name}: CLS too high`);
-          } else {
-            passed++;
-            pass(`  ${surface.name}: OK (CLS ${analysis.cls.toFixed(4)})`);
-          }
+          // Honest scope only: a non-blank screenshot was captured. CLS/tap-targets/overflow are
+          // NOT measured here — see the header correction note and cls-measure.cjs for real CLS.
+          passed++;
+          pass(`  ${surface.name}: screenshot captured (${analysis.bytes} bytes) — CLS/tap-targets/overflow NOT measured by this script`);
 
           results[viewport.key].surfaces[surface.name] = {
-            status: 'OK',
-            cls: analysis.cls,
-            issues: analysis.issues,
+            status: 'CAPTURED',
+            bytes: analysis.bytes,
+            note: 'CLS/tap-targets/overflow not measured — capture-only check; use cls-measure.cjs for real CLS',
           };
         } catch (err) {
           failed++;

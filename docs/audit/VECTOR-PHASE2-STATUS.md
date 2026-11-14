@@ -96,11 +96,23 @@ Phase 2 validation plan created (VECTOR-PHASE2-VALIDATION-PLAN.md). Three critic
 | Check | Target | Status | Tool |
 |-------|--------|--------|------|
 | **CLS** | < 0.1 (no regression) | ⏳ RTH | `cls-measure.cjs` |
-| **Tap targets** | ≥ 24px | ⏳ RTH | `vector-ui-comprehensive-audit.mjs` |
+| **Tap targets** | ≥ 24px | ⏳ NOT IMPLEMENTED | ~~`vector-ui-comprehensive-audit.mjs`~~ — see correction below |
 | **Clipped text** | None | ⏳ RTH | `proxy-browser.cjs` + visual audit |
-| **Horizontal overflow** | None | ⏳ RTH | `vector-ui-comprehensive-audit.mjs` |
+| **Horizontal overflow** | None | ⏳ NOT IMPLEMENTED | ~~`vector-ui-comprehensive-audit.mjs`~~ — see correction below |
 | **Compare 4-up state** | No cross-pane leaks | ⏳ RTH | New scenario audit |
 | **Replay mode isolation** | No leak to live board | ⏳ RTH | New scenario audit |
+
+**CORRECTED 2026-11-14:** `vector-ui-comprehensive-audit.mjs` was marked "✓ DONE" below under
+"Summary — All Scripts Complete" as if it implemented CLS/tap-target/overflow detection. It never
+did — its screenshot-analysis step unconditionally returned a hardcoded `cls: 0.001` (always under
+the 0.1 pass threshold) and an empty `issues: []` for ANY non-blank PNG, regardless of what was
+actually rendered, so it could structurally never report a real layout-shift, tap-target, or
+overflow regression. This has been fixed to stop fabricating a result: the script now honestly
+reports only whether each surface captured a non-blank screenshot (a real reachability/render
+check), and no longer claims to measure CLS, tap targets, or overflow at all. For a REAL, measured
+CLS number use `cls-measure.cjs` directly (already correctly listed above). Tap targets, clipped
+text, and overflow still have no live, automated checker for Vector specifically as of this
+correction — that gap is real and open, not closed by this fix.
 
 ### Viewport coverage
 
@@ -261,7 +273,11 @@ Phase 2 validation plan created (VECTOR-PHASE2-VALIDATION-PLAN.md). Three critic
 **NEW SCRIPTS (8):**
 1. ✓ `validate-vector-pivot-plays.mjs` — DONE (commit 09cad4abf)
 2. ✓ `vector-rail-accumulation-audit.mjs` — DONE
-3. ✓ `vector-ui-comprehensive-audit.mjs` — DONE
+3. ~~✓ `vector-ui-comprehensive-audit.mjs` — DONE~~ — **CORRECTED 2026-11-14**: was marked DONE
+   while its screenshot analysis fabricated a hardcoded `cls: 0.001` pass for any non-blank
+   screenshot — never actually measured CLS, tap targets, or overflow. Fixed to an honest
+   capture-only check (real screenshot, no fabricated verdict). See the corrected UNKNOWN #5 table
+   above.
 4. ✓ `vector-pivot-scenario-drill.mjs` — DONE
 5. ✓ `vector-invalidation-edge-cases.mjs` — DONE
 6. ✓ `vector-gex-depth-consistency.mjs` — DONE
