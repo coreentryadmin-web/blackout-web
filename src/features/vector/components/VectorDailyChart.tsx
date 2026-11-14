@@ -15,6 +15,7 @@ import {
 } from "lightweight-charts";
 import { VECTOR_CHART_LOCALE } from "@/features/vector/lib/vector-chart-config";
 import { applyVisibleLogicalRange } from "@/features/vector/lib/vector-chart-viewport";
+import { changePctTone, fmtChangePct } from "@/features/vector/lib/vector-daily-chart-format";
 import {
   adaptiveBarSpacingForZoom,
   vectorCandlestickOptions,
@@ -433,16 +434,14 @@ export function VectorDailyChart({ ticker, unit, onHoverPrice }: Props) {
             <span>C {hover.close}</span>
             <span
               className={
-                hover.changePct == null
-                  ? undefined
-                  : hover.changePct >= 0
-                    ? "is-up"
-                    : "is-down"
+                changePctTone(hover.changePct) === "up"
+                  ? "is-up"
+                  : changePctTone(hover.changePct) === "down"
+                    ? "is-down"
+                    : undefined
               }
             >
-              {hover.changePct == null
-                ? "—"
-                : `${hover.changePct >= 0 ? "+" : ""}${hover.changePct.toFixed(2)}%`}
+              {fmtChangePct(hover.changePct)}
             </span>
           </div>
         )}
