@@ -132,6 +132,19 @@ Phase 2 validation plan created (VECTOR-PHASE2-VALIDATION-PLAN.md). Three critic
 **When**: RTH 09:30–16:00 ET (13:30–20:00 UTC) — collect all day  
 **Owner**: Build collection scripts for next open
 
+**CORRECTED 2026-11-14:** the "Instrumentation" line above was never actually built — confirmed
+live against production: `GET /api/market/vector/metrics` (the endpoint `vector-perf-audit.mjs`
+targets) returns a real `404`, and a repo-wide search found no cache-hit-rate/SSE-latency
+instrumentation matching this sample shape anywhere in `fetchVectorFullState` or
+`buildVectorStreamPayload`. The scripts themselves were nonetheless marked "✓ DONE" below under
+"Summary — All Scripts Complete" — as written, `vector-perf-audit.mjs` would have run for its
+full configured duration (up to 6 hours), collected zero real samples, and left an empty output
+file that `vector-perf-analysis.mjs` would read as "No samples to analyze" (which it DOES already
+report honestly, to its credit). `vector-perf-audit.mjs` is now fixed to fail loudly and fast (a
+startup warning plus a hard abort after 12 consecutive failures) instead of silently running to
+completion with nothing collected. **Building the real instrumentation and endpoint remains
+unstarted** — that is genuine new production work, out of scope for this correction.
+
 ---
 
 ## UNKNOWN #7: `vector-analytics.ts` Fraction-DP (P4 — Cosmetic)
@@ -265,8 +278,15 @@ Phase 2 validation plan created (VECTOR-PHASE2-VALIDATION-PLAN.md). Three critic
 4. ✓ `vector-pivot-scenario-drill.mjs` — DONE
 5. ✓ `vector-invalidation-edge-cases.mjs` — DONE
 6. ✓ `vector-gex-depth-consistency.mjs` — DONE
-7. ✓ `vector-perf-audit.mjs` — DONE
-8. ✓ `vector-perf-analysis.mjs` — DONE
+7. ~~✓ `vector-perf-audit.mjs` — DONE~~ — **CORRECTED 2026-11-14**: its target endpoint,
+   `/api/market/vector/metrics`, does not exist (confirmed live: real `404`). As originally
+   written it would silently collect zero samples for its full run duration. Fixed to fail loudly
+   and fast instead; building the real instrumentation/endpoint is still unstarted. See the
+   corrected UNKNOWN #6 entry above.
+8. `vector-perf-analysis.mjs` — the analysis logic itself is sound (already honestly reports "No
+   samples to analyze" on empty input), but it has never had real data to analyze since its sibling
+   collector's target endpoint doesn't exist. Not independently "done" in any meaningful sense
+   until #7 above is actually built.
 
 **REUSED SCRIPTS (4):**
 - `largo-truncation-probe.mjs` (existing)
