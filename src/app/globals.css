@@ -21514,6 +21514,10 @@ html.product-shell .nav-mega {
     overflow: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    /* Container-query root for .helix-tape-empty below — this is the ACTUAL visible viewport,
+       unlike .helix-tape-grid (its child), which the column-floor grid template can force wider
+       than this element whenever the selected density's columns don't fit. */
+    container-type: inline-size;
   }
 
   /* The tape is a CSS GRID "table" (divs, not <table>) — NOT table-layout:fixed anymore. width:100%
@@ -21581,9 +21585,23 @@ html.product-shell .nav-mega {
     text-align: right;
   }
 
-  /* Empty state spans the whole grid, not a single column. */
+  /* Empty state spans the whole grid, not a single column — but it must size and stick to the
+     VISIBLE scroll pane (.helix-tape-scroll, the container-query root above), not to
+     .helix-tape-grid's own rendered width. The grid's per-column `minmax(<floor>,...)` tracks
+     (tableGridTemplate()) keep real print rows from crushing on a narrow viewport, but the same
+     header row (and this empty-state block, both always-rendered regardless of data) inherit
+     that forced width too. Confirmed live 2026-11-14 (desktop /flows, FULL density, quiet
+     weekend tape): .helix-tape-scroll clientWidth 641px vs .helix-tape-grid rendered 1240px —
+     plain `width:100%` here meant 100% of the 1240px grid, so the centered "WATCHING THE TAPE /
+     Acquiring flow…" message painted far right of the visible pane and was scrolled almost
+     entirely out of view at rest, reading as "WATCHING T" clipped at the panel edge. `100cqw`
+     resolves against the nearest `container-type` ancestor (.helix-tape-scroll) instead of this
+     wide immediate parent; `position:sticky; left:0` keeps it pinned to the visible left edge
+     even if the member had scrolled the (otherwise-empty) table right already. */
   .helix-tape-empty {
-    @apply w-full;
+    position: sticky;
+    left: 0;
+    width: 100cqw;
   }
 
   .helix-tape-col-th--group-print,
