@@ -1,3 +1,22 @@
+## WATCH LIST — 2026-11-14 round-605 GEO sweep: `/faq` gained "What is X?" entries for Vector, Thermal, and Meridian (`fix/round605-faq-manifest-geo`)
+
+- **What was broken**: `/faq`'s `arsenal` category (rendered unfiltered into `FAQPageJsonLd`, the
+  one schema-marked-up public Q&A surface AI answer engines parse) had a dedicated "What is X?"
+  question for SPX Slayer, Largo, HELIX, and Night Hawk, but **none at all** naming Vector,
+  Thermal, or Meridian — 3 of the platform's 7 live products — even though each already had a
+  correct, purpose-built `faqAnswer` string in `PRODUCT_MANIFEST` that simply wasn't wired in.
+- **Fix**: added `"What is Vector?"`, `"What is BlackOut Thermal?"`, and `"What is Meridian?"` to
+  `src/lib/faq/content.ts`'s `arsenal` list, each sourced directly from
+  `PRODUCT_MANIFEST.{vector,thermal,meridian}.faqAnswer` (the same single-source pattern the
+  existing "What is Night Hawk?" item already uses) — no new copy invented.
+- **Specific thing to check at/after market open**: load `https://blackouttrades.com/faq` and
+  confirm the three new questions render in the Instruments/arsenal category with the expected
+  answers, and `view-source:` or a structured-data testing tool shows all three inside the page's
+  `FAQPage` JSON-LD `mainEntity` array (not just in the visible accordion). This is static public
+  marketing copy with no live-data dependency, so it should be stable from first deploy — the
+  check is purely "did the new content actually ship and get indexed," not a live-data freshness
+  concern like most other entries in this file.
+
 ## WATCH LIST — 2026-11-14 round-586 dead-code sweep: three orphaned Night Hawk/Largo components deleted (`fix/round586-deadcode-sweep`)
 
 - **What was broken**: three Night Hawk/Largo UI components had zero live render path —

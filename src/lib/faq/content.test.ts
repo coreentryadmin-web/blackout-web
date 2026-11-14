@@ -105,3 +105,36 @@ test("FAQ platform-1 answer includes every live product, including ones launched
   assert.match(answer, /Vector/);
   assert.match(answer, /Meridian/);
 });
+
+// Regression (GEO, 2026-11-14): Vector, Thermal, and Meridian are 3 of the platform's 7 live
+// products — each already had a canonical `faqAnswer` in PRODUCT_MANIFEST ("FAQ 'What is X?'
+// answer body" per that file's own type comment) — but until this fix, none of them had ANY
+// "What is X?" question naming them in the `arsenal` category, the only category this page
+// renders as crawlable, schema-marked-up (FAQPageJsonLd) Q&A. An AI answer engine reading /faq
+// had no entity-level basis to answer "what is BlackOut Vector/Thermal/Meridian" even though the
+// description already existed, unused — the same class of omission `platform-1` above was
+// already fixed for once. This asserts every LIVE manifest product — not just today's three — has
+// a dedicated "What is X?" FAQ item naming it, so a future 8th product silently missing one fails
+// loudly instead of repeating this gap.
+test("every live PRODUCT_MANIFEST entry has its own named 'What is X?' FAQ item", () => {
+  for (const id of MANIFEST_PRODUCT_ORDER) {
+    const product = PRODUCT_MANIFEST[id];
+    if (product.launchStatus !== "live") continue;
+    const match = FAQ_ITEMS.find(
+      (item) => item.catKey === "arsenal" && item.q.includes(product.label)
+    );
+    assert.ok(match, `no arsenal FAQ item names "${product.label}" (PRODUCT_MANIFEST.${id})`);
+  }
+});
+
+// Vector/Thermal/Meridian's new items reuse the canonical manifest string directly (the same
+// single-source pattern "What is Night Hawk?" already followed) rather than a hand-typed copy
+// that can silently drift from PRODUCT_MANIFEST the next time that product's positioning changes.
+test("the new Vector/Thermal/Meridian FAQ answers are sourced from PRODUCT_MANIFEST, not a frozen copy", () => {
+  const vector = FAQ_ITEMS.find((i) => i.q === "What is Vector?");
+  const thermal = FAQ_ITEMS.find((i) => i.q === "What is BlackOut Thermal?");
+  const meridian = FAQ_ITEMS.find((i) => i.q === "What is Meridian?");
+  assert.equal(vector?.a, PRODUCT_MANIFEST.vector.faqAnswer);
+  assert.equal(thermal?.a, PRODUCT_MANIFEST.thermal.faqAnswer);
+  assert.equal(meridian?.a, PRODUCT_MANIFEST.meridian.faqAnswer);
+});
