@@ -42,6 +42,27 @@ export function overlayFromStream(
       }
     : {};
 
+  // BUG FIX (2026-11-14, round 545): tick/trin/add below overlay the REST pulse's own values
+  // with whatever the SSE stream just pushed from the server's real-time index socket
+  // (indexStore, via /api/market/spx/pulse/stream) — a genuine live print, never the breadth-
+  // estimated proxy `resolveMarketInternals()` falls back to on the slower REST path. Every
+  // prior field in this file reassigns its own value on every overlay tick, but
+  // `internals_estimated` (the paired provenance flag `SpxDeskPulse` carries for exactly these
+  // three fields) was never touched here — so a fresh real SSE tick/trin/add value kept
+  // whatever "estimated" label the REST pulse's LAST poll happened to carry, pairing a live
+  // number with a stale provenance flag describing an older, possibly-estimated value. Same bug
+  // class as spx-desk-merge.ts's `mergePulseIntoDesk` `internals_estimated` fix, one layer
+  // upstream: that merge-layer fix resolves provenance per sub-field based on which source
+  // (`pulse` vs `base`) actually supplied the value — but it trusts `pulse.internals_estimated`
+  // to already describe `pulse.tick`/`trin`/`add` correctly, which only holds if THIS overlay
+  // keeps the pairing honest first. A value present in the SSE snap is always real (false); a
+  // value that falls back to the REST base keeps that base's own provenance for the SAME field.
+  const internalsEstimated = {
+    tick: tick != null ? false : base?.internals_estimated?.tick ?? false,
+    trin: trin != null ? false : base?.internals_estimated?.trin ?? false,
+    add: add != null ? false : base?.internals_estimated?.add ?? false,
+  };
+
   return {
     available: true,
     polled_at: snap.t ? new Date(snap.t).toISOString() : new Date().toISOString(),
@@ -68,6 +89,7 @@ export function overlayFromStream(
     tick: tick ?? base?.tick ?? null,
     trin: trin ?? base?.trin ?? null,
     add: add ?? base?.add ?? null,
+    internals_estimated: internalsEstimated,
     vix_term: vixTerm,
     above_vwap:
       base?.vwap != null && base.vwap > 0 ? price >= base.vwap : base?.above_vwap ?? false,
