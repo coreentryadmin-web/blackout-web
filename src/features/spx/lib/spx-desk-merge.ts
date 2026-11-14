@@ -288,6 +288,19 @@ export function mergeFlowIntoDesk(base: SpxDeskPayload, flow: SpxDeskFlow): SpxD
     ...base,
     polled_at: flow.polled_at,
     dark_pool: flow.dark_pool ?? base.dark_pool,
+    // BUG FIX (2026-11-14): `lit_dark_ratio` is DERIVED from `dark_pool` (computeLitDarkRatio is
+    // called against the exact same resolved snapshot both buildSpxDesk and buildSpxDeskFlow set
+    // as their own `dark_pool` field) — but this function overrode `dark_pool` with the flow
+    // lane's own, more frequently refreshed snapshot above while leaving `lit_dark_ratio`
+    // untouched (no assignment here at all, so the `...base` spread silently kept the SLOWER
+    // full-desk build's ratio forever). Once flow is available — the common RTH case, since
+    // mergeDeskLayers only calls this function when `flow.available` — every merged payload paired
+    // a just-replaced `dark_pool` snapshot with a `lit_dark_ratio` computed from a DIFFERENT, older
+    // snapshot, the same "derived field frozen while its source field refreshes" defect #5599 fixed
+    // one layer down (buildSpxDesk/computeLitDarkRatio's own freshness read). `flow.lit_dark_ratio`
+    // was already computed by buildSpxDeskFlow against this exact `flow.dark_pool`, so using it
+    // here keeps the ratio paired with whichever dark_pool snapshot this merge actually serves.
+    lit_dark_ratio: flow.lit_dark_ratio ?? base.lit_dark_ratio,
     spx_flows,
     unified_tape: flow.unified_tape.length ? flow.unified_tape : base.unified_tape,
     strike_stacks,

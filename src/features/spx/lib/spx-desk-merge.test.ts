@@ -566,6 +566,40 @@ describe("mergeFlowIntoDesk gamma flip truth", () => {
   });
 });
 
+describe("mergeFlowIntoDesk lit_dark_ratio pairing (2026-11-14 fix)", () => {
+  it("replaces the stale base ratio with the flow lane's own ratio when dark_pool is overridden", () => {
+    // base = the slower full-desk build (~10s cadence): an OLDER dark_pool snapshot and the
+    // ratio computed from it at that time.
+    const base = deskStub({
+      dark_pool: { prints: [{ executed_at: "2026-11-14T13:00:00.000Z" }] } as unknown as SpxDeskPayload["dark_pool"],
+      lit_dark_ratio: { lit_premium: 1_000_000, dark_premium: 1_000_000, lit_share: 0.5, updated_at: 1 },
+    });
+    // flow = the faster flow lane (~4s cadence): a NEWER dark_pool snapshot and the ratio
+    // computed from THAT snapshot by buildSpxDeskFlow.
+    const freshRatio = { lit_premium: 4_000_000, dark_premium: 1_000_000, lit_share: 0.8, updated_at: 2 };
+    const merged = mergeFlowIntoDesk(
+      base,
+      flowStub({
+        dark_pool: { prints: [{ executed_at: "2026-11-14T13:05:00.000Z" }] } as unknown as SpxDeskFlow["dark_pool"],
+        lit_dark_ratio: freshRatio,
+      })
+    );
+    // dark_pool was already correctly overridden pre-fix — the bug was that lit_dark_ratio stayed
+    // paired with the OLD dark_pool instead of following it.
+    assert.deepEqual(merged.dark_pool, { prints: [{ executed_at: "2026-11-14T13:05:00.000Z" }] });
+    assert.deepEqual(merged.lit_dark_ratio, freshRatio);
+    assert.notDeepEqual(merged.lit_dark_ratio, base.lit_dark_ratio);
+  });
+
+  it("falls back to the base ratio when the flow lane has none", () => {
+    const base = deskStub({
+      lit_dark_ratio: { lit_premium: 1_000_000, dark_premium: 1_000_000, lit_share: 0.5, updated_at: 1 },
+    });
+    const merged = mergeFlowIntoDesk(base, flowStub({ lit_dark_ratio: undefined }));
+    assert.deepEqual(merged.lit_dark_ratio, base.lit_dark_ratio);
+  });
+});
+
 describe("recalcGexWallDistances", () => {
   function wallStub(overrides: Partial<GexWall> = {}): GexWall {
     return { strike: 7545, net_gex: 1, kind: "resistance", distance_pts: 0, ...overrides };
