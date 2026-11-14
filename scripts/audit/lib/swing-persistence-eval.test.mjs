@@ -10,6 +10,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { meetsPersistence, cohortFor } from "../swing-persistence-recall.mjs";
+import { meetsPersistence as realMeetsPersistence } from "../../../src/lib/swing/accumulation-store.ts";
+import { SWING_ARCHETYPES } from "../../../src/lib/swing/taxonomy.ts";
 
 test("meetsPersistence: BREAKOUT clears on 1 session ONLY with 2+ independent signal kinds (2026-09-08 loosening)", () => {
   assert.equal(meetsPersistence({ archetype: "BREAKOUT", distinct_session_days: 1, last_session_signal_kinds: ["FLOW"] }), false, "a lone print never promotes");
@@ -57,4 +59,53 @@ test("cohortFor: the live 2026-09-08 EWY shape (1 session, FLOW+VECTOR corrobora
     cohortFor({ archetype: "BREAKOUT", distinct_session_days: 1, last_session_signal_kinds: ["FLOW", "VECTOR"], promoted_position_id: null }),
     "CLEARED"
   );
+});
+
+// ── ORACLE PARITY (the check this file's own header comment claimed but never actually ran) ──
+//
+// This file's module header says the copy above is "exercised here via a light re-import trick
+// so the predicate logic doesn't drift silently from accumulation-store.ts's own
+// meetsPersistence/hasCorroboration" — but until this test, nothing here ever imported or ran
+// the real accumulation-store.ts function. Every test above only calls the LOCAL copy against
+// itself, which is tautological: it proves the copy is internally consistent, never that it
+// still matches production. Proven live (git-stash-style, reverted after): silently reverting
+// ONLY this file's PULLBACK_CONTINUATION entry back to its pre-2026-09-08 rule
+// ({minDistinctSessions:2, requiresCorroboration:false}), while leaving taxonomy.ts's real rule
+// untouched (1, true) — exactly the "one file updated, the other forgotten" drift #4606's own
+// commit message had to call out by hand — left all 8 pre-existing tests in this file GREEN,
+// because none of them happens to name PULLBACK_CONTINUATION (or MEAN_REVERSION,
+// FLOW_ACCUMULATION, SECTOR_ROTATION, POST_EARNINGS_DRIFT — 5 of the mirror's 8 archetype rows
+// have no dedicated assertion at all). A real future edit to any of those 5 would ship the same
+// way: green CI, silently stale audit-tool math.
+//
+// The real `meetsPersistence` (accumulation-store.ts) and the mirrored copy
+// (swing-persistence-recall.mjs) also have DIFFERENT calling conventions — the real one takes
+// archetype as a second positional argument (`meetsPersistence(row, archetype)`); the copy reads
+// `row.archetype` instead. This test calls each the way its own source actually expects, then
+// compares outputs across every archetype in SWING_ARCHETYPES (+ null, the unclassified default)
+// and a matrix of session/corroboration shapes — so a future rule edit made on only one side
+// fails HERE, not silently in a stale recall measurement.
+test("ORACLE PARITY: the mirrored meetsPersistence must agree with the REAL accumulation-store.ts one for every archetype", () => {
+  const scenarios = [
+    { distinct_session_days: 0, last_session_signal_kinds: [] },
+    { distinct_session_days: 1, last_session_signal_kinds: [] },
+    { distinct_session_days: 1, last_session_signal_kinds: ["FLOW"] },
+    { distinct_session_days: 1, last_session_signal_kinds: ["FLOW", "STRUCTURE"] },
+    { distinct_session_days: 2, last_session_signal_kinds: [] },
+    { distinct_session_days: 3, last_session_signal_kinds: ["FLOW"] },
+    { distinct_session_days: NaN, last_session_signal_kinds: ["FLOW", "STRUCTURE"] },
+  ];
+  const archetypes = [null, ...SWING_ARCHETYPES];
+  for (const archetype of archetypes) {
+    for (const scenario of scenarios) {
+      const real = realMeetsPersistence(scenario, archetype);
+      const mirrored = meetsPersistence({ ...scenario, archetype });
+      assert.equal(
+        mirrored,
+        real,
+        `archetype=${archetype} days=${scenario.distinct_session_days} kinds=${JSON.stringify(scenario.last_session_signal_kinds)}: ` +
+          `mirrored copy says ${mirrored}, real accumulation-store.ts says ${real}`,
+      );
+    }
+  }
 });
