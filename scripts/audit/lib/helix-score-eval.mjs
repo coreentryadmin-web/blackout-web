@@ -35,7 +35,23 @@ export function bucketForScore(score) {
   // absence-as-measurement failure this lane has spent the day removing, and it appeared here in
   // the instrument built to measure it. Reject non-numbers explicitly, before coercion.
   if (typeof score !== "number" || !Number.isFinite(score)) return null;
-  return SCORE_BUCKETS.find((b) => score >= b.min && score <= b.max)?.label ?? null;
+  // BUG FIX: SCORE_BUCKETS' own sentinel `max` values (19.999/39.999/59.999/60.0001/84.999) leave a
+  // genuine gap — e.g. (59.999, 60) — between one bucket's max and the next bucket's min. `score`
+  // is a continuous real number (UW's own conviction score: premium/$1M × 60, capped at 60, plus a
+  // sweep/0dte bonus), not a hand-picked round value, so a real print whose premium lands in the
+  // corresponding ~$16.67 band (e.g. $999,990 of premium with no sweep/0dte bonus, score≈59.9994)
+  // used to fall through EVERY bucket's `score >= min && score <= max` test and come back null —
+  // silently dropped from the histogram exactly like the absence-as-measurement failure the comment
+  // above already guards against, just one line later. Match half-open against the NEXT bucket's
+  // own `min` (not this bucket's own `max`) so the buckets are gapless by construction regardless
+  // of the specific sentinel values chosen; only the final bucket (85-100) stays closed/inclusive.
+  for (let i = 0; i < SCORE_BUCKETS.length; i++) {
+    const b = SCORE_BUCKETS[i];
+    const next = SCORE_BUCKETS[i + 1];
+    if (score < b.min) continue;
+    if (next ? score < next.min : score <= b.max) return b.label;
+  }
+  return null;
 }
 
 /**

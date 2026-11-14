@@ -25,6 +25,26 @@ test("an unscoreable value is null, never bucketed as zero", () => {
   }
 });
 
+// BUG FIX: SCORE_BUCKETS' own sentinel max values (19.999/39.999/59.999/60.0001/84.999) left a
+// real gap at every boundary between one bucket's max and the next bucket's min (e.g.
+// (59.999, 60)). score is a continuous real derived from a real dollar premium (premium/$1M × 60,
+// capped at 60), so a real print whose premium lands in the corresponding ~$16.67 band produces a
+// score inside one of these gaps and used to come back null — silently dropped from the histogram,
+// exactly the absence-as-measurement failure this module's own header explicitly guards against.
+test("a score landing in the gap between two bucket sentinels is still bucketed, never silently null", () => {
+  // 59.9994 == min(60, 999_990 / 1_000_000 * 60) -- a real, achievable premium-only score that
+  // falls strictly between the old "40-59" max (59.999) and the old "60 (saturated)" min (60).
+  assert.equal(bucketForScore(59.9994), "40-59");
+  // Same trap at the other two boundaries.
+  assert.equal(bucketForScore(19.9995), "0-19");
+  assert.equal(bucketForScore(39.9995), "20-39");
+  // The saturated bucket's own internal slack (60 to 60.0002, since "60 (saturated)" now runs
+  // half-open up to the NEXT bucket's min) and values past it must resolve too, not just the
+  // three widest sentinel gaps.
+  assert.equal(bucketForScore(60.00005), "60 (saturated)");
+  assert.equal(bucketForScore(60.0005), "61-84");
+});
+
 test("a bearish print that fell is a WIN — direction signs the outcome", () => {
   const bear = gradeForward("bearish", 100, 98);
   assert.ok(bear.win);
