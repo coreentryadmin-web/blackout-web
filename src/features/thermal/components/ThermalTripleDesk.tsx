@@ -45,9 +45,35 @@ function todayEtYmd(): string {
   }).format(new Date());
 }
 
-function fmtHeaderPct(n: number): string {
-  const sign = n >= 0 ? "+" : "";
-  return `${sign}${n.toFixed(2)}%`;
+/** Round to 2 decimals FIRST, then decide sign/tone off that rounded value — not the raw `n`.
+ *
+ * BUG FIX (2026-11-14, round 551 sign-ternary audit): `fmtHeaderPct` used to read the "+" prefix
+ * off the RAW `n >= 0`, then feed that same raw value to `.toFixed(2)` separately. Native
+ * `toFixed` preserves the sign of a value whose rounded magnitude is exactly zero
+ * (`(-0.004).toFixed(2) === "-0.00"`), so a column header day-change that is genuinely near-flat
+ * — ordinary, not contrived — rendered the self-contradictory "-0.00%"/"+0.00%". Worse, the
+ * color span below (`changeUp`) keyed off the SAME raw `(headerChangePct ?? 0) >= 0` with only a
+ * two-way up/down split, so the identical near-flat move also painted the figure a hard color
+ * despite the text itself reading flat. `roundedHeaderPct`/`headerChangeTone` share the one
+ * rounding step so text and color can never disagree again.
+ */
+export function roundedHeaderPct(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export function fmtHeaderPct(n: number): string {
+  const rounded = roundedHeaderPct(n);
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(2)}%`;
+}
+
+export type HeaderChangeTone = "up" | "down" | "flat";
+
+export function headerChangeTone(n: number): HeaderChangeTone {
+  const rounded = roundedHeaderPct(n);
+  if (rounded > 0) return "up";
+  if (rounded < 0) return "down";
+  return "flat";
 }
 
 type LensBlock = {
@@ -228,7 +254,7 @@ function TripleColumn({
         ?? pushChangePct
         ?? matrixChangePct)
       : pushChangePct ?? matrixChangePct;
-  const changeUp = (headerChangePct ?? 0) >= 0;
+  const headerTone: HeaderChangeTone = headerChangePct == null ? "flat" : headerChangeTone(headerChangePct);
   const columnExpiry = useMemo(() => {
     if (!view?.expiries?.length) return null;
     return resolveZeroDteExpiry(view.near_term_expiries, view.expiries, todayEtYmd());
@@ -281,10 +307,11 @@ function TripleColumn({
                 </span>
                 {headerChangePct != null ? (
                   <span
-                    className={clsx(
-                      "thermal-triple-spot-chg",
-                      changeUp ? "is-up" : "is-down",
-                    )}
+                    className={clsx("thermal-triple-spot-chg", {
+                      "is-up": headerTone === "up",
+                      "is-down": headerTone === "down",
+                      "is-flat": headerTone === "flat",
+                    })}
                     title={`${ticker} day change`}
                   >
                     {fmtHeaderPct(headerChangePct)}
