@@ -37,6 +37,19 @@ test("an unscoreable value is null, never bucketed as zero", () => {
   }
 });
 
+test("buckets are gapless — a real fractional score just under a sentinel max must not fall through to null", () => {
+  // SCORE_BUCKETS' sentinel max values (39.999/54.999/64.999/69.999/74.999/84.999) used to leave a
+  // genuine gap against the next bucket's own min (e.g. (64.999, 65)) — the exact bucket-boundary-
+  // gap bug already fixed in the sibling helix-score-eval.mjs's bucketForScore. `score` is a real
+  // continuous number, so a setup could legitimately land at e.g. 64.9995.
+  assert.equal(bucketForScore(39.9995), "0-39");
+  assert.equal(bucketForScore(54.9995), "40-54");
+  assert.equal(bucketForScore(64.9995), "55-64 (blocked today)");
+  assert.equal(bucketForScore(69.9995), "65-69 (G-17 unconditional reject)");
+  assert.equal(bucketForScore(74.9995), "70-74 (G-17 conditional admission)");
+  assert.equal(bucketForScore(84.9995), "75-84");
+});
+
 test("gradeDirection: long wins on favorable-first, mirrors short", () => {
   const barsLong = [
     bar("14:00", 100, 100, 100, 100),
