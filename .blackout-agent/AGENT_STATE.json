@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T17:25:48.884Z",
+  "updated_at": "2026-11-14T17:37:40.639Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T17:25:23.886Z"
+      "released_at": "2026-11-14T17:37:29.673Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T17:25:30.259Z",
-      "lease_until": "2026-11-14T17:26:30.259Z",
+      "claimed_at": "2026-11-14T17:37:34.681Z",
+      "lease_until": "2026-11-14T17:38:34.681Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T17:25:30.264Z"
+      "released_at": "2026-11-14T17:37:34.689Z"
     }
   },
   "reviews": {
@@ -83,37 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "0527feb7075696627926c9653aede719e0a868c3",
+    "last_main_sha": "8d6cad44c7c2ad2bb62e6a9992190cf1996bbaff",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T17:23:37Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43620858603",
-    "last_deploy_sha": "0527feb7075696627926c9653aede719e0a868c3"
+    "last_deploy_at": "2026-11-14T17:36:17Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43622011921",
+    "last_deploy_sha": "8d6cad44c7c2ad2bb62e6a9992190cf1996bbaff"
   },
   "events": [
-    {
-      "at": "2026-11-02T04:07:54.580Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-02T04:07:58.210Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-02T05:07:21.531Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-02T05:07:24.804Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
     {
       "at": "2026-11-02T05:07:24.806Z",
       "type": "task_released",
@@ -1289,48 +1265,62 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:37:29.673Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:37:34.683Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T17:37:34.689Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:37:40.639Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
     }
   ],
   "open_prs": [
     {
-      "number": 7996,
-      "title": "fix(audit): cwv-regression-eval must not silently skip a zero-baseline metric regression",
-      "branch": "fix/round577-openedat-eval-sweep",
+      "number": 7999,
+      "title": "fix(audit): splitByDateHalves no longer splits same-date rows across both halves",
+      "branch": "fix/round578-splitbydatehalves-tie",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:24:35Z"
+      "verify": "unknown",
+      "updated_at": "2026-11-14T17:37:34Z"
     },
     {
-      "number": 7995,
-      "title": "fix(vector): crosshair legend never actually hides — hidden attr defeated by its own flex class",
-      "branch": "fix/round575-vector-marker-artifact",
+      "number": 7998,
+      "title": "fix(audit): close sentinel gaps in score-floor-backtest-eval's bucketForScore",
+      "branch": "fix/round578-eval-sweep-2",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:23:33Z"
+      "updated_at": "2026-11-14T17:33:38Z"
     },
     {
-      "number": 7994,
-      "title": "fix(audit): close sentinel gaps in helix-score-eval's bucketForScore",
-      "branch": "fix/round576-helix-score-bucket-gap",
+      "number": 7997,
+      "title": "docs(audit): log round 581 classList/hidden cascade investigation — ruled out",
+      "branch": "fix/round581-classlist-hidden-sweep",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:15:04Z"
-    },
-    {
-      "number": 7993,
-      "title": "fix(db): add id tiebreaker to fetchClosedPlayOutcomes ORDER BY",
-      "branch": "fix/round576-db-order-and-eval-sweep",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:13:37Z"
+      "updated_at": "2026-11-14T17:32:24Z"
     },
     {
       "number": 5547,
