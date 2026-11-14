@@ -35,7 +35,20 @@ export function legacyScorecardLine(play: TerminalPlay): string | null {
       ? ` (95% CI ${Math.round(sc.ciLow)}–${Math.round(sc.ciHigh)}%)`
       : "";
   const scope = sc.scope === "conviction_bucket" ? " · tier bucket" : "";
-  return `${wr}% WR${ci} · avg ${sc.avg >= 0 ? "+" : ""}${sc.avg.toFixed(0)}% · n=${sc.n}${scope}`;
+  // BUG FIX (round 543 audit): `sc.avg` is a genuinely-signed historical average return (can be a
+  // small negative, e.g. a losing tier bucket averaging -0.3%). The old code built its "+"/""
+  // prefix off the RAW sign (`sc.avg >= 0`) and handed that same raw value straight to a separate
+  // `toFixed(0)` — native `toFixed` preserves the ORIGINAL sign even once the rounded magnitude is
+  // exactly 0 (`(-0.3).toFixed(0) === "-0"`), so an average that rounds to zero at this precision
+  // rendered the self-contradictory "avg -0%" (a negative sign on a value that reads as no
+  // average return at all). Same bug class already fixed at `fmtPct` (src/lib/fmt-money.ts) and
+  // this feature's own `formatReturnPct`/`round1` (cockpit.ts) — round the MAGNITUDE first and
+  // reapply sign from the rounded value: `Math.sign(-0.3) * Math.round(0.3)` is the literal IEEE
+  // `-0`, and `(-0).toFixed(0)` is `"0"` (no stray minus), while the sign check on `avgRounded`
+  // (not the raw `sc.avg`) can never itself double up a "+" on that same `-0`.
+  const avgRounded = Math.sign(sc.avg) * Math.round(Math.abs(sc.avg));
+  const avgSign = avgRounded > 0 ? "+" : "";
+  return `${wr}% WR${ci} · avg ${avgSign}${avgRounded.toFixed(0)}% · n=${sc.n}${scope}`;
 }
 
 /**
