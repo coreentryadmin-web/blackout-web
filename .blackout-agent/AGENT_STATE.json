@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T18:06:11.871Z",
+  "updated_at": "2026-11-14T18:06:27.645Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T18:06:06.626Z"
+      "released_at": "2026-11-14T17:55:17.001Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T18:06:11.865Z",
-      "lease_until": "2026-11-14T18:07:11.865Z",
+      "claimed_at": "2026-11-14T17:55:23.285Z",
+      "lease_until": "2026-11-14T17:56:23.285Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T18:06:11.871Z"
+      "released_at": "2026-11-14T17:55:23.290Z"
     }
   },
   "reviews": {
@@ -90,6 +90,12 @@
     "last_deploy_sha": "265b7c75c0727e77dbb6a8af80e8a8ec7ac64c17"
   },
   "events": [
+    {
+      "at": "2026-11-07T11:42:36.282Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
     {
       "at": "2026-11-07T11:42:54.186Z",
       "type": "context_sync",
@@ -1273,22 +1279,16 @@
       "open_pr_count": 8
     },
     {
-      "at": "2026-11-14T18:06:06.626Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T18:06:11.868Z",
+      "at": "2026-11-14T18:06:22.690Z",
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 6
     },
     {
-      "at": "2026-11-14T18:06:11.871Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
+      "at": "2026-11-14T18:06:27.645Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
     }
   ],
   "open_prs": [
