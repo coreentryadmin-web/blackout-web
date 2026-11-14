@@ -4,7 +4,10 @@ import { memo } from "react";
 import clsx from "clsx";
 import type { GexShiftLeader } from "@/lib/gex-shift-leaders";
 import { fmtHeatmapStrike } from "@/lib/gex-heatmap-display";
-import { wallStrengthShift } from "@/features/thermal/lib/gex-heatmap/shift-math";
+import {
+  wallStrengthShift,
+  fmtWallStrengthShiftPct,
+} from "@/features/thermal/lib/gex-heatmap/shift-math";
 
 type Props = {
   leaders: readonly GexShiftLeader[];
@@ -12,12 +15,6 @@ type Props = {
   className?: string;
   compact?: boolean;
 };
-
-function fmtPct(pct: number | null): string {
-  if (pct == null || !Number.isFinite(pct)) return "—";
-  const sign = pct >= 0 ? "+" : "";
-  return `${sign}${pct.toFixed(0)}%`;
-}
 
 /** Magnitude-based shift % for a leader — built (+) / melted (−) of the wall's own strength. */
 function strengthPct(l: GexShiftLeader): number | null {
@@ -62,7 +59,7 @@ export const GexShiftLeadersStrip = memo(function GexShiftLeadersStrip({
           <span className="text-emerald-400/90">C</span>
           {calls.map((l) => (
             <span key={`c-${l.strike}`} className="text-emerald-300/95">
-              {fmtHeatmapStrike(l.strike)} {fmtPct(strengthPct(l))}
+              {fmtHeatmapStrike(l.strike)} {fmtWallStrengthShiftPct(strengthPct(l))}
             </span>
           ))}
         </span>
@@ -72,7 +69,7 @@ export const GexShiftLeadersStrip = memo(function GexShiftLeadersStrip({
           <span className="text-fuchsia-400/90">P</span>
           {puts.map((l) => (
             <span key={`p-${l.strike}`} className="text-fuchsia-300/95">
-              {fmtHeatmapStrike(l.strike)} {fmtPct(strengthPct(l))}
+              {fmtHeatmapStrike(l.strike)} {fmtWallStrengthShiftPct(strengthPct(l))}
             </span>
           ))}
         </span>

@@ -3,7 +3,10 @@
 import clsx from "clsx";
 import type { GexShiftLeader } from "@/lib/gex-shift-leaders";
 import { fmtHeatmapStrike } from "@/lib/gex-heatmap-display";
-import { wallStrengthShift } from "@/features/thermal/lib/gex-heatmap/shift-math";
+import {
+  wallStrengthShift,
+  fmtWallStrengthShiftPct,
+} from "@/features/thermal/lib/gex-heatmap/shift-math";
 
 type Props = {
   leader: GexShiftLeader;
@@ -18,11 +21,6 @@ function fmtElapsed(ms: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
-}
-
-function fmtPct(pct: number): string {
-  const sign = pct >= 0 ? "+" : "";
-  return `${sign}${pct.toFixed(0)}%`;
 }
 
 /**
@@ -45,11 +43,11 @@ export function GexMatrixShiftBadge({ leader, sinceMs }: Props) {
         "gex-matrix-shift-badge",
         isCall ? "gex-matrix-shift-badge--call" : "gex-matrix-shift-badge--put"
       )}
-      title={`${fmtHeatmapStrike(leader.strike)} · ${built ? "built" : "melted"} intraday ${fmtPct(pct)}${
+      title={`${fmtHeatmapStrike(leader.strike)} · ${built ? "built" : "melted"} intraday ${fmtWallStrengthShiftPct(pct)}${
         sinceMs != null ? ` vs ${fmtElapsed(sinceMs)} ago` : ""
       }`}
     >
-      {fmtPct(pct)}
+      {fmtWallStrengthShiftPct(pct)}
     </span>
   );
 }

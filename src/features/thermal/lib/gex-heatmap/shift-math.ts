@@ -68,3 +68,24 @@ export function wallStrengthShift(
   const magnitudeDelta = Math.abs(currentValue) - Math.abs(baseline);
   return { pct: (magnitudeDelta / Math.abs(baseline)) * 100, built: magnitudeDelta > 0 };
 }
+
+/**
+ * "+5%" / "-5%" / "0%" — whole-percent `wallStrengthShift(...).pct` label, sign-safe.
+ *
+ * BUG THIS FIXES (round539): the two call sites of `wallStrengthShift` (`GexShiftLeadersStrip`,
+ * `GexMatrixShiftBadge`) each hand-rolled their OWN `fmtPct` that checked the sign on the RAW
+ * `pct` (`pct >= 0 ? "+" : ""`) and separately called `pct.toFixed(0)` on that same raw value —
+ * exactly the bug class `fmtShiftPercentForStrike` above was already written to fix for its
+ * sibling raw-delta `pct`, just never applied to this magnitude-based one. `toFixed` keeps the
+ * ORIGINAL sign even once the rounded magnitude is 0 (`(-0.3).toFixed(0) === "-0"`), so a wall
+ * that melted by a hair (e.g. pct=-0.3, rounds to 0%) rendered the self-contradictory "-0%", and
+ * one that built by a hair (pct=+0.3) rendered "+0%" — a plus sign on a value that rounds to
+ * nothing. Rounding `Math.abs(pct)` first and reading the sign off the ROUNDED integer (never the
+ * raw value) makes a true-zero round read as a plain "0%", with no sign either way.
+ */
+export function fmtWallStrengthShiftPct(pct: number | null | undefined): string {
+  if (pct == null || !Number.isFinite(pct)) return "—";
+  const rounded = Math.sign(pct) * Math.round(Math.abs(pct));
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded}%`;
+}
