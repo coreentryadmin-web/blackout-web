@@ -38,6 +38,667 @@ PROSE status says "PR pending" stay flagged. They are genuinely unverified, so f
 
 Routine "all validators GREEN" pass logs now live in `RUN-LOG.md`, not here.
 
+## Cron audit query: swing-discovery stale between phase ticks — FIXED
+
+> **kind:** `FINDING`
+
+| **Status** | FIXED |
+
+### What broke
+
+Cron audit query on `main` @ `1f445e923` (run `42735522106`, Mon ~8:25 PM ET) listed only:
+
+`problems: swing-discovery`
+
+POST_CLOSE had completed (`done` claim) but the next OVERNIGHT phase had not yet logged a handshake — phase-anchored discovery treats that as stale/failed on `cron_job_runs` even though work is on schedule.
+
+### Fix
+
+`swingDiscoveryAwaitingPhaseSuppress()` in `discovery-cron-health.ts`, wired in `buildCronHealthSnapshot`: after primary POST_CLOSE is satisfied for the session, downgrade stale/failed → healthy while inside the next active phase window (unless a scan is in flight or a failure logged in the last 90m).
+
+### Verify
+
+`npx tsx --test src/lib/swing/discovery-cron-health.test.ts`
+
+## swing-discovery watchdog false P1 during intraday RTH — FIXED
+
+> **kind:** `FINDING`
+
+| **Status** | FIXED |
+
+### What broke
+
+RTH deep audit on `main` @ `0ba380023` (run `42897223779`, Tue 15:38 ET) flagged:
+
+- `cron-watchdog → problems: swing-discovery`
+- Full-site deep audit P1 `[crons] STALE-swing-discovery`
+
+`swingDiscoveryAwaitingPhaseSuppress()` required same-day POST_CLOSE satisfied before suppressing **any** active phase. During POWER_HOUR (3:00–4:00 PM ET), POST_CLOSE has not run yet by design — stale/failed handshakes were never suppressed.
+
+### Fix
+
+- **#7898 (merged):** intraday phase windows suppress without POST_CLOSE; OVERNIGHT still requires POST_CLOSE `done`.
+- **#7908 (follow-up):** inter-phase gaps on trading days suppress as idle (discovery not scheduled between windows).
+
+### Verify
+
+`npx tsx --test src/lib/swing/discovery-cron-health.test.ts`
+
+Post-deploy: `npm run validate:deploy`; RTH `query` / `audit` should not list `swing-discovery` during POWER_HOUR or inter-phase gaps unless a failure is within the 90m grace window.
+
+## RTH deep audit failed on swing-discovery P1 + transient GEX cold — FIXED
+
+> **kind:** `FINDING`
+
+| **Status** | FIXED |
+|---|---|
+| **What broke** | `main` @ `0ba38002` RTH deep audit ~15:38 ET: `cron-watchdog` failed on `swing-discovery` (P1-only per ops-collect); `data-integrity` / full-site P0 on `getGexPositioning` null while heatmap audit passed (Polygon circuit-open blip). |
+| **Fix** | `evaluateCronWatchdogAudit` fails only on `rth_stale_keys` + critical `error_spike` (matches ops-collect P0). `readGexPositioningResilient` retries GEX cache reads before C6 cold flags. |
+
+## RTH deep audit false RED: GEX cold during Polygon circuit pause — FIXED
+> **kind:** `FINDING`
+
+### Symptom
+
+`RTH deep audit` failed at **2026-11-10T20:38Z** (~3:38 PM ET RTH): `data-integrity` + full-site P0 on `getGexPositioning("SPX"/"SPY") returned no matrix while market is open`. Sentry sample on same run showed `[polygon] Circuit open — rate limited, pausing 33s`.
+
+### Root cause
+
+`runDataIntegrityChecks` C6 treated a null matrix during RTH as always actionable. When the shared Polygon breaker is open, `getGexPositioning` cannot rebuild and returns null even if the last good matrix was minutes ago — not a heatmap-warm stall.
+
+### Fix
+
+Skip C6 cold assertions while `isPolygonCircuitOpen()` is true.
+
+| **Status** | FIXED (#7896) |
+
+## Cron query RED — swing-discovery trailing failed handshake — FIXED
+
+> **kind:** `FINDING`
+
+### Symptom
+
+`cron-audit-query` on `main@1f445e92` at 2026-11-10 ~01:25 UTC: `problems: swing-discovery` only.
+
+### Root cause
+
+`evaluateJob` treated the latest `cron_job_runs` row as authoritative. EventBridge retriggers swing-discovery many times per phase; a successful POST_CLOSE `ok` can be followed by a trailing `failed` (lock race / ALB timeout) within the same 24h. Watchdog surfaced `failed` even though a fresh `ok` still sat inside the handshake ceiling.
+
+### Fix
+
+For `swing-discovery` only: when last status is `failed` but any `ok` in `runs_24h` is within `effectiveStaleMinutes`, downgrade to `warning` (excluded from `problem_keys`).
+
+### Status
+
+| **Status** | FIXED (PR branch `cursor/autopilot-work-loop-aeaa`) |
+
+## Cron audit query RED on post-close swing-discovery — FIXED
+> **kind:** `FINDING`
+
+### Symptom
+
+`Cron audit query` on `main@1f445e92` failed HTTP watchdog fallback: `problems: swing-discovery` while cash RTH was closed.
+
+### Root cause
+
+`auditViaWatchdog()` unioned `problem_keys` + `rth_stale_keys` and exited 1 on any entry. Post-close schedule staleness is not an RTH outage (sibling audits were fixed in #7864).
+
+### Fix
+
+Wire `evaluateCronWatchdogAudit()` + `inRthOpenWindow()` into `scripts/cron-audit-query.mjs`; log `off_hours_ignored` for visibility.
+
+| **Status** | FIXED (#7872) |
+
+## Largo swing Entry geometry pillar scored an already-committed position's post-entry favorability using the pre-entry WATCH-stage ordering, inverting "best" and "worst" — FIXED
+> **kind:** `FINDING`
+
+### Symptom
+
+Live repro, `SWING:MRVL` positionId 70 (2026-11-09): SHORT, `entryTriggerUnderlyingPx` 179.99,
+`liveSpot` 137.70 — price fell ~23.5% in the short's own favorable direction, `livePnlPct` +221.3%,
+the best-performing leg in the book. The Ask Largo play-brief's thesis-health "Entry geometry"
+pillar nonetheless scored this position 0.35/1.0 (the single worst bucket) and labeled it "chase
+risk" — the framing a trader would expect for a position about to be entered too late, not one
+already up +221%.
+
+Sibling live repro, `SWING:PLTR` positionId 74: SHORT, `entryTriggerUnderlyingPx` 155.49,
+`invalidationUnderlyingPx` 163.02, `liveSpot` 159.76 — price reversed back toward invalidation,
+already `TAKE_PARTIAL` (partially trimmed), a genuinely adverse position. This one scored 0.6/1.0
+(mid-decent, not the worst bucket) and was labeled "pre-trigger" — implying the position hadn't
+even entered yet, when it was already committed and already being managed defensively.
+
+### Root cause
+
+`src/lib/swing/entry-model.ts`'s `deriveEntryState` produces `SwingEntryState`
+(`PRE_TRIGGER`/`PULLBACK_TO_ENTRY`/`AT_TRIGGER`/`EXTENDED_CHASE`) as a **pre-entry, WATCH-stage**
+taxonomy: it answers "has this ticker reached a good entry yet, or has price already run away
+(chase risk) before I could get in?" Its four buckets are geometric and direction-mirrored —
+`EXTENDED_CHASE` means price moved substantially PAST the trigger in the trade's own direction;
+`PRE_TRIGGER` means price has NOT reached the trigger (on the wrong side of it). Pre-entry, "far
+past the trigger" is bad (chasing an extended move) and "hasn't reached it" is neutral (still
+waiting).
+
+`entryGeometryScore` in `src/lib/swing/thesis-health.ts` is called ONLY from
+`computeSwingThesisHealth`, which itself early-returns `null` unless `status` is
+`OPEN`/`HOLD`/`TRIM` — i.e. this function is NEVER invoked for a pre-entry/WATCH candidate, only
+for an already-committed position (`adapters.ts`'s `liveEntryStatus`, wired by #5336 to stop this
+pillar defaulting to "n/a"). Once a position is already open, the VALENCE of each geometric bucket
+flips, because the question flips with it: "has price moved favorably or adversely since I
+entered?" `entryGeometryScore` kept the pre-entry score ordering unchanged after #5336 wired live
+derivation, producing exactly the inversion above.
+
+### Fix
+
+Re-mapped the same four geometric buckets in `entryGeometryScore` to the correct post-entry
+valence — no change to `SwingEntryState`, `deriveEntryState`, or `entry-model.ts` itself (the
+pre-entry WATCH-stage taxonomy and its own tests/labels/gate wiring are untouched):
+
+| Bucket | Old score/label | New score/label |
+|---|---|---|
+| `EXTENDED_CHASE` (favorable continuation past entry) | 0.35 "chase risk" | 0.95 "running favorably" |
+| `AT_TRIGGER` (price ≈ entry, neutral) | 1.0 "at trigger" | 0.75 "at trigger" |
+| `PULLBACK_TO_ENTRY` (mild giveback) | 0.85 "pullback" | 0.55 "mild giveback" |
+| `PRE_TRIGGER` (reversed back through entry, adverse) | 0.6 "pre-trigger" | 0.3 "back through entry" |
+
+`AT_TRIGGER`'s label is kept as "at trigger" (existing regression coverage in `adapters.test.ts`
+already depends on it) — it doesn't itself imply favorable or adverse, so leaving it unchanged is
+safe. `commit === current` is kept, matching every other non-theta pillar in this file.
+
+### Why this is safe where a naive quick-patch would not be
+
+A prior 2026-09-10 FINDINGS.md entry ("Ask Largo 'Thesis health' pillar breakdown is withheld...")
+warned against two unsafe options for this exact tension: (A) fabricating a pre-entry
+`setupState`/`entryStatus` for a committed row that never had one, or (B2) reusing
+`attachThesisExplanation`'s same-day-dossier re-attachment trick. This fix does neither — #5336
+already made live-derivation (real price vs. the position's own real trigger) the shipped
+mechanism feeding this pillar; nothing here changes WHAT data produces the bucket. It only
+corrects the SCORE/LABEL mapping applied to a bucket this function's one caller already only ever
+sees post-entry — the smaller, reviewable "(b) redefine pillar semantics for an ALREADY-COMMITTED
+position" option that finding's own Recommendation section named, scoped here to `entry_geometry`
+only (`persistence`/`setupPersistenceScore` untouched).
+
+### Evidence
+
+New regression tests in `src/lib/swing/thesis-health.test.ts` (direct, via the one real production
+call site `computeSwingThesisHealth` — `entryGeometryScore` is file-private) and
+`src/features/nighthawk/command-deck/adapters.test.ts` (the exact live MRVL/PLTR repro shapes end
+to end through `terminalPlayFromHorizon`): `EXTENDED_CHASE` now scores strictly above both
+`AT_TRIGGER` and `PRE_TRIGGER`; `PRE_TRIGGER` now scores strictly below both; the full ordering
+`EXTENDED_CHASE > AT_TRIGGER > PULLBACK_TO_ENTRY > PRE_TRIGGER` is monotonic; neither live repro
+renders the old "chase risk"/"pre-trigger" labels anymore. A regression guard confirms
+`entry-model.ts`'s WATCH-stage semantics are untouched (this pillar's mapping is local to
+`thesis-health.ts`).
+
+`npx tsx --experimental-test-module-mocks --test src/lib/swing/thesis-health.test.ts
+src/features/nighthawk/command-deck/adapters.test.ts` — 206/206 pass. `npx tsc --noEmit` clean.
+Full `npm test` on Node 20: 18776/18779 pass, 0 fail, 3 skipped (unrelated).
+
+### Blast radius
+
+`entryGeometryScore` has exactly one caller (`computeSwingThesisHealth`, repo-wide grep confirmed).
+The "Entry geometry" pillar's weight in the aggregate thesis-health score (22%) and its
+`contributionPts`/`deltaPts` derivation are unchanged — only the per-bucket score/label values
+feeding into them.
+
+| **Status** | FIXED — this PR |
+
+## 2026-11-09: swing-discovery crashes its entire scan tick on a thrown same-day grouped-daily fetch
+
+> **kind:** `FINDING`
+
+**Status.** FIXED — this PR.
+
+### Summary
+
+`GET /api/admin/cron-health` showed `swing-discovery` at `runs_24h: {"ok":0,"failed":48,"skipped":22}`
+over a full trailing-24h window on 2026-11-09, `last_message`: the raw thrown error
+`"Polygon /v2/aggs/grouped/locale/us/market/stocks/2026-11-09 → 403"`.
+
+Independently reproduced against the real production `POLYGON_API_KEY`/`POLYGON_API_BASE`:
+
+```
+GET /v2/aggs/grouped/locale/us/market/stocks/2026-11-09 → 403
+{"status":"NOT_AUTHORIZED","message":"Attempted to request today's data before end of day.
+Please upgrade your plan at https://polygon.io/pricing"}
+
+GET /v2/aggs/grouped/locale/us/market/stocks/2026-11-06 (past settled date, same key) → 200
+{"queryCount":12573,"resultsCount":12573,...}
+```
+
+A past date on the identical key returns 200 — ruling out a dead key or an entitlement/billing
+loss (the already-documented Benzinga/real-time-snapshot entitlement losses in `CLAUDE.md` are a
+*different* failure mode). This specific restriction — same-day grouped-daily blocked on this
+Polygon/Massive plan tier until the provider finalizes "end of day" — is the identical root cause
+the sibling 0DTE lane diagnosed and fixed the same day for `breakout-discovery.ts` (see
+`docs/audit/findings-staging/2026-11-09-zerodte-breakout-fetch-failure-mislabeled-empty.md`), whose
+blast-radius section explicitly named `src/app/api/cron/swing-discovery/route.ts` (three call
+sites) as a separate, unaudited consumer of the identical `fetchDailyMarketSummary(...)` call,
+"out of scope" for that PR. This is that natural follow-up, scoped to the swing-discovery lane.
+
+### Root cause
+
+`polygonGet` (`src/lib/providers/polygon.ts`) throws on any non-2xx response. In
+`src/app/api/cron/swing-discovery/route.ts`'s `buildDiscoveryDeps`, `fetchGroupedDaily` awaited
+`fetchDailyMarketSummary(to)` with no try/catch — the ONE direct, unguarded call site in the file.
+A thrown same-day restriction propagated out of this dep and crashed the whole scan tick,
+including the FLOW/POSITIONING/CATALYST origins that don't even read grouped-daily.
+
+This dep is also the fallback `discovery.ts` itself calls when `fetchIntradayStructureBars()`
+throws (`await deps.fetchIntradayStructureBars().catch(() => deps.fetchGroupedDaily())`) — so
+without this fix, that fallback chain failed completely rather than degrading, since both call
+sites hit the same underlying restriction on the same date.
+
+The sibling call site inside `fetchBangerTickers` was NOT independently broken: it is already
+routed through `fetchTier0OriginTickers` (`src/lib/swing/v2/tier0-origin-fetch.ts`), which already
+catches a thrown fetch and reports `fetchError` gracefully (confirmed by its own existing test,
+"thrown fetch sets fetchError and empty tickers") — so BANGER origin already degraded safely before
+this fix; only the direct/fallback-chain `fetchGroupedDaily` call needed the fix.
+
+### Evidence (RED → GREEN)
+
+RED (pre-fix, via `git stash` isolating the source-file change while keeping the new test):
+
+```
+not ok 7 - swing-discovery's fetchGroupedDaily fails soft (returns []) instead of crashing the
+whole scan on a thrown Polygon grouped-daily fetch
+  error: 'the grouped-daily fetch must be wrapped in a try block'
+# tests 7, pass 6, fail 1
+```
+
+GREEN (post-fix, source restored): `# tests 7, pass 7, fail 0`.
+
+Also ran sibling suites: `src/lib/swing/discovery.test.ts` + `src/lib/swing/v2/tier0-origin-fetch.test.ts`
+(36/36 pass, confirming `screenBreakoutMovers([], ...)` and `fetchTier0OriginTickers` both already
+handle an empty/degraded grouped-daily input gracefully — no downstream change needed). `npx tsc
+--noEmit`: clean. Full `npm test`: pending in this PR's CI run.
+
+### Fix
+
+`fetchGroupedDaily` now wraps `fetchDailyMarketSummary(to)` in its own try/catch, logging via
+`console.error` (same style as this file's existing `fetchChainRows` fail-soft dep) and returning
+`[]` on a throw — degrading the STRUCTURE/BANGER origins to "no movers this tick," identical to how
+a genuinely-empty-but-successful grouped-daily response is already treated, rather than crashing
+the entire scan. Mirrors this file's own established fail-soft convention (`fetchPositioningTickers`
+/`fetchCatalystTickers`/`fetchChainRows`, all already labeled fail-soft) and the same-day decision
+the sibling 0DTE fix made the same day: the underlying Polygon/Massive plan-tier restriction is not
+fixable from this codebase (a provider plan-tier matter, not a bug), so this fix only makes the
+existing failure degrade honestly instead of taking down origins that don't depend on it.
+
+### What was deliberately left unchanged
+
+- `fetchBangerTickers`'s own call to `fetchDailyMarketSummary(to)` — already fail-soft via
+  `fetchTier0OriginTickers`, confirmed by existing tests; touching it would be redundant.
+- `fetchIntradayStructureBars`'s initial `fetchDailyMarketSummary(to)` call — its own throw is
+  already caught by the discovery.ts call-site fallback (`.catch(() => deps.fetchGroupedDaily())`);
+  fixing `fetchGroupedDaily` itself closes that fallback chain without touching this dep directly.
+- The underlying Polygon/Massive same-day grouped-daily plan restriction itself — not fixable from
+  code, same category as the already-documented entitlement losses in `CLAUDE.md`.
+- `src/features/nighthawk/lib/market-wide.ts`, `src/lib/bie/market-breadth.ts`,
+  `src/lib/largo/run-tool.ts`, `src/features/spx/lib/spx-desk.ts`, and
+  `src/app/api/cron/banger-discovery/route.ts` — the other call sites the sibling 0DTE PR's blast-
+  radius section named as sharing the identical `fetchDailyMarketSummary(...)` pattern, each a
+  separate consumer with its own caller-side handling to audit on its own terms, out of scope here
+  (this PR is scoped to the swing-discovery lane only, per the standing one-issue-per-PR policy).
+
+### Blast radius
+
+One dep inside one file's IO wiring (`src/app/api/cron/swing-discovery/route.ts`). No other
+consumer of `fetchGroupedDaily` exists outside `discovery.ts`'s own `SwingDiscoveryDeps` interface
+contract (checked via repo-wide grep for the dep name). Scoring, candidate selection, and which
+setups get built are unchanged either way — a thrown fetch still results in zero STRUCTURE/BANGER
+contribution this tick, exactly as before; the only change is that the OTHER, independent origins
+(FLOW/POSITIONING/CATALYST/VECTOR) now survive the same tick instead of being crashed along with it.
+
+## SwingCockpitStrip's "Session P&L" cockpit stat averaged raw open-runner P&L across TRIM plays — the third within-panel contradiction in the same #7834/#7840 bug class
+
+> **kind:** `FINDING`
+
+| | |
+|---|---|
+| **Status** | FIXED |
+| **Severity** | P2 — member-visible, a headline cockpit number that disagreed with the per-card verdict badges it aggregates |
+| **Horizon** | Night Hawk Swings (Command Deck, `SwingCockpitStrip.tsx`) |
+| **Found via** | Round 521, following up on #7840's own hand-back ("flagged for next round") |
+
+### Summary
+
+PR #7834 fixed `ZeroDteCommandPanel.tsx`'s verdict-band headline P&L badge, and PR #7840 fixed
+`TerminalPremiumPanels.tsx`'s `TradeExcursionGraphic` "Current" stat, so an OPEN/HOLD/TRIM **SWING**
+position that has already banked a partial trim shows the **blended whole-position P&L**
+(`blendedTrimPnlPct`, `terminal-ladder.ts`) instead of the raw, unblended return on the still-open
+runner leg only. #7840's own hand-back explicitly flagged a third, unfixed call site for the next
+round: `SwingCockpitStrip.tsx`'s "Session P&L" cockpit stat, which sits above every individual play
+card and averages `play.pnlPct` directly across every OPEN/HOLD/TRIM play:
+
+```ts
+const pnls = working.map((p) => p.pnlPct).filter((n): n is number => n != null && Number.isFinite(n));
+```
+
+For a TRIM SWING play with a fired tranche, `p.pnlPct` is still the raw runner-only figure (the
+same `livePnlPct` the two prior fixes already corrected for), so this cockpit average silently
+pulled in the wrong (overstated, in the live repro's direction) number for any TRIM position in the
+book — a within-panel contradiction one level up: the per-card verdict badge shows the correct
+blended figure while the strip immediately above the whole deck shows an average contaminated by
+the unblended one for the same play.
+
+Verified live via the shared repro all three fixes use (SWING:APP/positionId 2397, entry $17.34,
+mark $98.00, one tranche fired at the +100%/50% rung): raw runner-only P&L +465.2%, correct blended
++282.6%. With this play as the sole OPEN/HOLD/TRIM position, the cockpit's "Session P&L" read the
+raw +465.2% pre-fix instead of the +282.6% every other fixed surface in the product now agrees on.
+
+### Root cause
+
+Same root cause as #7834/#7840: `play.pnlPct` is sourced from the raw `livePnlPct` derivation
+(`live-plays.ts`) and is never re-blended once a trim tranche fires. #7834/#7840 each fixed one
+per-play display call site; this is a third, aggregate-level call site with the identical gap — an
+average over many plays' own unblended figures is just as wrong as a single unblended figure.
+
+### Fix
+
+Mirrored the same shared helper and scoping both prior fixes used, applied per-play before
+averaging:
+
+```ts
+const pnls = working
+  .map((p) =>
+    p.horizon === "SWING"
+      ? blendedTrimPnlPct(p.pnlPct, p.exitPolicy?.trim_levels) ?? p.pnlPct
+      : p.pnlPct,
+  )
+  .filter((n): n is number => n != null && Number.isFinite(n));
+```
+
+- Scoped to `play.horizon === "SWING"` only, for the identical reason #7834/#7840 scoped their own
+  fixes that way — a 0DTE TRIM row's `pnlPct` comes from a different, unaudited server-side path
+  (`reconcileLedgerLivePnlPct`) this fix does not touch or re-verify.
+- `blendedTrimPnlPct` itself is a no-op (returns `null`, falling back to the raw figure) whenever
+  no tranche has fired yet, so a cockpit with no banked trims anywhere in the book is provably
+  unaffected — confirmed by a dedicated regression test.
+- Left `openCount`/`watchCount`/`buyCount`/`regime` untouched — this fix only touches the P&L
+  average's own inputs.
+
+### Evidence
+
+RED→GREEN: `git stash` isolated the source change while keeping the new test file — the TRIM-blend
+assertion failed pre-fix (actual `+465.2%`, expected `+282.6%`) while the sibling no-trim-fired and
+non-SWING-horizon assertions in the same test file both passed pre-fix, proving the fix is additive.
+Restored the fix: `SwingCockpitStrip.ssr.test.ts` 3/3 pass. Full sibling-suite run
+(`ZeroDteCommandPanel.test.ts`, `terminal-ladder.test.ts`, `swing-cockpit-utils.test.ts`,
+`TerminalPremiumPanels.ssr.test.ts`, `play-card-lifecycle.test.ts`): 102/102 pass. `npx tsc --noEmit`
+clean, Node 20.
+
+### Blast radius
+
+This closes the specific follow-up #7840 flagged. A fresh sweep of `command-deck/*.tsx` for other
+independent `pnlPct`/`peak`/`trough` re-derivations found one unreachable dead-code path
+(`CommandDeck.tsx`'s pre-`useLifecyclePlayCard` fallback JSX — `useLifecyclePlayCard()` always
+returns `true`, so that branch never renders; not fixed here, not a live bug) and one further
+**real, reachable** instance: `openMetricsValues()` (`play-card-lifecycle.ts`), which feeds
+`playListReturnPct()` → `PlayLifecycleCardBody`'s list-row "Current"/"PNL" column — the primary
+per-play list row shown on every Command Deck, not a detail-panel surface. For non-LEGACY horizons
+it returns `currentPct: play.pnlPct ?? null`, the same raw unblended figure, for every SWING TRIM
+row in the list. Deliberately left out of THIS PR (different file, different shared helper
+boundary, its own blast radius) — flagged for a separate, single-issue follow-up PR per the
+hand-back.
+
+## rank-bucket-analysis.ts / rank-bucket-analysis-extended.ts: mean/median rounding had sign-bias at 2dp ties — FIXED
+
+> **kind:** `FINDING`
+
+| | |
+|---|---|
+| **Area** | Night Hawk Legacy rank-bucket forward-performance diagnostic (`src/features/nighthawk/lib/rank-bucket-analysis.ts`, `rank-bucket-analysis-extended.ts`) |
+| **Status** | FIXED |
+| **Severity** | P3 — diagnostic/analysis-layer rounding, no trading decision affected |
+
+### Root cause
+
+`mean()`/`median()` in both modules used plain `Math.round(n * 100) / 100`, which ties toward
+`+Infinity` (`Math.round(-12.5) === -12` but `Math.round(12.5) === 13`). Every `mean_*_pct`/
+`median_*_pct` field these modules export (`mean_eod_pct`, `mean_mfe_pct`, `mean_mae_pct`,
+`median_h1_pct`, `median_eod_pct`, confidence-interval `low`/`high` bounds, ...) is a
+sign-aligned read that is genuinely negative on an adverse bucket (a losing bucket's
+`mean_eod_pct`, `mean_mae_pct`, a CI bound straddling zero) — so a value sitting exactly on a
+2dp rounding boundary rounded to a SMALLER magnitude than the identical positive magnitude
+would, a direction-biased asymmetry.
+
+Same bug class already fixed across ~24 sibling call sites repo-wide this session (`fmt-money.ts`'s
+`fmtPct`, `round-floats.ts`, `debrief.ts`'s `round2`, `swing/record.ts`'s `round2`,
+`zerodte`'s `computeLedgerGrade`, `swing` lane-rank's `deltaFromMedian`, sector-leadership
+delta, industry-read rounding tie, watch-lane delta sign passthrough, among others) — this
+fix mirrors every prior sibling fix exactly.
+
+### Fix
+
+Added `roundSignSafe2(n) = Math.sign(n) * Math.round(Math.abs(n) * 100) / 100` in both
+modules and routed `mean()`/`median()` through it. In the extended module, the local `round2()`
+helper is also genuinely signed (`confidenceIntervalForMean`'s `low`/`high` bounds), so it now
+delegates to the same helper — `mfe_mae_ratio`'s own `round2()` use stays correct either way
+since it rounds an already-nonnegative ratio, so this is a pure superset with no caller change
+needed.
+
+### Evidence
+
+New regression test reproduces a symmetric +/- 2dp tie (a single row read favorably at
+±0.125% EOD, both of which land on the hundredths-place tie boundary): pre-fix, the losing
+bucket's `mean_eod_pct` rounded to `-0.12` while the winning bucket's rounded to `+0.13` —
+different magnitudes for an identical absolute move. RED→GREEN confirmed via `git stash`
+isolating the source change — 1/25 tests fail pre-fix (the new test), restored: 25/25 in
+`rank-bucket-analysis.test.ts` + 21/21 in `rank-bucket-analysis-extended.test.ts` (46/46
+total). `npx tsc --noEmit` clean, Node 20.
+
+### Blast radius
+
+Two files, each with its own independent `mean()`/`median()`/`round2()` copy (the extended
+module deliberately keeps its own copy per its file header, so this needed two independent
+fixes, not one shared import). No other call site of either function exists outside these two
+modules.
+
+## `openMetricsValues()`'s list-row "Current"/"PNL" column showed the raw open-runner P&L for a SWING TRIM play — the fourth within-panel contradiction in the #7834/#7840/#7866 bug class
+
+> **kind:** `FINDING`
+
+| | |
+|---|---|
+| **Status** | FIXED |
+| **Severity** | P2 — member-visible, the primary per-play list-row figure disagreed with the same play's own card verdict badge |
+| **Horizon** | Night Hawk Swings (Command Deck, `play-card-lifecycle.ts`) |
+| **Found via** | Round 524, following up on #7840's/#7866's own hand-back ("flagged for next round") |
+
+### Summary
+
+PR #7834 fixed `ZeroDteCommandPanel.tsx`'s verdict-band headline P&L badge, PR #7840 fixed
+`TerminalPremiumPanels.tsx`'s `TradeExcursionGraphic` "Current" stat, and PR #7866 (open at time of
+writing) fixes `SwingCockpitStrip.tsx`'s "Session P&L" cockpit average — all three so an OPEN/HOLD/
+TRIM **SWING** position that has already banked a partial trim shows the **blended whole-position
+P&L** (`blendedTrimPnlPct`, `terminal-ladder.ts`) instead of the raw, unblended return on the still-
+open runner leg only. #7840's and #7866's own hand-backs explicitly flagged a fourth, unfixed call
+site for a follow-up round: `play-card-lifecycle.ts`'s `openMetricsValues()`, which feeds
+`playListReturnPct()` → `PlayLifecycleCardBody`'s list-row "Current"/"PNL" column — the primary
+per-play row shown on every Command Deck list, not a detail-panel surface:
+
+```ts
+return {
+  currentPct: play.pnlPct ?? null,
+  peakPct: play.peak ?? null,
+};
+```
+
+For a TRIM SWING play with a fired tranche, `play.pnlPct` is still the raw runner-only figure (the
+same `livePnlPct` the three prior fixes already corrected for elsewhere), so the list row's primary
+"Current"/"PNL" number silently disagreed with the SAME play's own verdict-band badge (#7834) and
+`TradeExcursionGraphic` stat (#7840) — a within-panel contradiction one level up from either of
+those, and the most-visible one yet: it is the number shown on every row of the Command Deck list,
+not a number that only appears once a card is expanded.
+
+Verified via the shared repro all three sibling fixes use (SWING:APP, entry $17.34, mark $98.00,
+one tranche fired at the +100%/50% rung): raw runner-only P&L +465.2%, correct blended +282.6%.
+Pre-fix, the list row showed +465.2%.
+
+### Root cause
+
+Same root cause as #7834/#7840/#7866: `play.pnlPct` is sourced from the raw `livePnlPct` derivation
+(`live-plays.ts`) and is never re-blended once a trim tranche fires. The three prior fixes each
+corrected one display call site reading that field directly; this is a fourth, and the one with the
+widest reach — `openMetricsValues()` is the shared helper every Command Deck list row calls through
+`playListReturnPct()`, so the bug was live on every SWING TRIM row in the list simultaneously, not
+just a detail panel a member had to open.
+
+### Fix
+
+Mirrored the same shared helper and scoping all three prior fixes used:
+
+```ts
+const currentPct =
+  play.horizon === "SWING"
+    ? blendedTrimPnlPct(play.pnlPct, play.exitPolicy?.trim_levels) ?? play.pnlPct ?? null
+    : play.pnlPct ?? null;
+return {
+  currentPct,
+  peakPct: play.peak ?? null,
+};
+```
+
+- Scoped to `play.horizon === "SWING"` only, for the identical reason #7834/#7840/#7866 scoped
+  their own fixes that way — a 0DTE TRIM row's `pnlPct` comes from a different, unaudited
+  server-side path (`reconcileLedgerLivePnlPct`) this fix does not touch or re-verify.
+- `blendedTrimPnlPct` itself is a no-op (returns `null`, falling back to the raw figure) whenever
+  no tranche has fired yet, so a card with no banked trim is provably unaffected — confirmed by a
+  dedicated regression test.
+- LEGACY's own branch (`legacyPrimaryPnlPct`/`legacyPrimaryPeakPct`) is untouched — it was already
+  correct and out of scope.
+- `peakPct` is untouched — only `currentPct`'s derivation changes.
+
+### Evidence
+
+RED→GREEN: `git stash` isolated the source change while keeping the new test file — the two new
+SWING-trim-blend assertions failed pre-fix (actual `+465.2%`, expected `+282.6%`) while the sibling
+no-trim-fired and 0DTE-untouched assertions in the same new `describe` block both passed pre-fix,
+proving the fix is additive and correctly scoped. Restored the fix: `play-card-lifecycle.test.ts`
+64/64 pass. Sibling suite (`ZeroDteCommandPanel.test.ts`, `TerminalPremiumPanels.ssr.test.ts`,
+`terminal-ladder.test.ts`): 40/40 pass. `npx tsc --noEmit` clean, Node 20.
+
+### Blast radius
+
+This closes the specific follow-up #7840/#7866 flagged. A fresh sweep of `command-deck/*.tsx` for
+other independent `pnlPct`/`peak`/`trough` re-derivations found one candidate already identified and
+correctly ruled out by #7866's own finding: `CommandDeck.tsx`'s pre-`useLifecyclePlayCard` fallback
+JSX (`p.pnlPct` in its raw "MID"/"PnL" badge) is dead code — `useLifecyclePlayCard()` is hardcoded
+to always return `true`, so that branch never renders. `PlayLifecycleCard.tsx` itself reads no raw
+`pnlPct`/`peak`/`trough` fields directly — only this file's helper functions — so no further live
+instance was found in `command-deck/*.tsx` at this time.
+
+## 2026-11-09: heatmap-verifier's DEX/CHARM zero-level check false-FLAGs a real cumulative sign-change crossing on sparse/banded chains
+
+> **kind:** `FINDING`
+
+**Status.** FIXED — this PR.
+
+### Summary
+
+`src/lib/correctness/heatmap-verifier.ts`'s `zeroLevelRealCrossingCheck` (the VEX/DEX/CHARM
+`zero_level` "is the reported level a real sign-change crossing" invariant, task #139) derives its
+own independent crossing via a local helper, `deriveFlip()`, and flags a mismatch with the served
+`zero_level` as `"zero-level-real-crossing"` failing — "reported zero-level is NOT at an
+independent sign-change crossing... zero-level is not a real sign change."
+
+`deriveFlip()` was written to find only the ADJACENT per-strike sign crossing nearest spot, with
+no distance guard. Production's `zeroGammaFlip()` (`src/lib/providers/gex-cross-validation-core.ts`
+— the function `computeZeroGammaFlip`, used for DEX/CHARM `zero_level`, is aliased to) was hardened
+later, in #5523 ("reject implausible far-strike VEX/DEX/CHARM flip crossings"), to (a) reject a
+per-strike crossing beyond 12% of spot as a thin-far-strike artifact of the banded chain snapshot,
+and (b) fall back to a CUMULATIVE running-total sign-change crossing (also band-filtered) when no
+per-strike crossing is plausible. `deriveFlip()` — part of #139, which predates #5523 — was never
+updated to track that change.
+
+Consequence: on a sparse/banded chain where the ONLY adjacent per-strike crossing sits far from
+spot (the exact shape #5523 was written for) but the cumulative running total crosses zero near
+spot, production correctly rejects the far per-strike artifact and reports the real cumulative
+crossing — while `deriveFlip()`, lacking both the band filter and the cumulative fallback, still
+returns the far, implausible per-strike crossing as "the" independent derivation. The check then
+compares a genuinely real zero-level against a derivation that was never looking in the right
+place, and FLAGs a correct reading as fake — a false positive on this verifier's own audit output,
+exactly the "verifier checking a stale/wrong field after the system it checks changed shape" class
+flagged by prior rounds (`data-integrity-verifier.ts` #7863, `largo-verifier-support.ts`,
+`nighthawk-verifier.ts`).
+
+### Root cause
+
+`deriveFlip()` (heatmap-verifier.ts) only ever computed the simple per-strike adjacent-sign-flip
+list and picked whichever crossing was nearest spot, unconditionally — no plausibility band, no
+fallback path. `zeroGammaFlip()` (gex-cross-validation-core.ts), which is what production's served
+DEX/CHARM `zero_level` is actually built from (`polygon-options-gex.ts` lines ~1616/1628/3975/3986,
+aliased `computeZeroGammaFlip`), gained two things `deriveFlip()` never picked up:
+
+1. A plausibility filter — a per-strike crossing beyond `FLIP_MAX_DIST_PCT` (12%) of spot is
+   rejected outright, never returned, per the measured live AMZN case in that function's own
+   comment (vexFlip computed 58.8% away from spot on a real banded chain).
+2. A cumulative-sum fallback — when no per-strike crossing is plausible, it scans the running
+   total for its own sign change (also band-filtered) and returns THAT level instead of null.
+
+Because `deriveFlip()` has neither, any case where production's real zero_level comes from path
+(2) above gets compared against `deriveFlip()`'s naive pick from a completely different crossing
+(the far per-strike one from path (1), which production correctly discarded) — a mismatch that the
+check cannot distinguish from a genuine bug.
+
+### Evidence (RED → GREEN)
+
+Constructed the minimal reproduction of the #5523 shape directly in `strike_totals` (spot=100):
+
+- `{10: -500, 20: 400, 90: 50, 100: 80}` — the only adjacent per-strike crossing is between 10 and
+  20 (≈15.56, 84% from spot — implausible); the cumulative running total (-500, -100, -50, +30)
+  crosses zero between strikes 90 and 100, interpolating to 96.25 (3.75% from spot — plausible).
+  Production would report `zero_level: 96.25`.
+
+RED (pre-fix, via `git stash` isolating only `heatmap-verifier.ts`'s source change, the new
+regression test left in place):
+
+- New test `"dexCharmInvariantChecks: DEX zero_level reported off a CUMULATIVE sign-change (no
+  plausible per-strike crossing) — still consistency-only, not a false FLAG"` **FAILED**: the
+  `zero-level-real-crossing` check outcome was `"flag"` (expected `"consistency-only"`), with detail
+  text `"Reported zero-level 96.25 is NOT at an independent sign-change crossing (nearest 15.56)"` —
+  the exact false positive described above.
+- Full suite: 32/33 pass, 1 fail (that new test).
+
+GREEN (post-fix, fix restored):
+
+- Full suite: 33/33 pass.
+- `npx tsc --noEmit`: clean, no errors.
+
+### Fix
+
+Rewrote `deriveFlip()` to mirror the same two additions `zeroGammaFlip()` has, independently
+reimplemented (not imported — it stays a from-scratch derivation so a real bug in either path is
+still catchable):
+
+1. Filter per-strike crossings to within `TOL.flipBandFractionOfSpot` (new constant, 0.12 — same
+   value as production's `FLIP_MAX_DIST_PCT`, the shared design parameter both sides are
+   independently implementing, not the logic under test) of spot before picking the nearest; if
+   none are plausible, fall through instead of returning a far artifact.
+2. On fallthrough (or no per-strike crossings at all), scan the running cumulative total for its
+   own sign change, band-filtered the same way, mirroring `zeroGammaFlip`'s own fallback loop
+   structure (first qualifying crossing wins, not necessarily nearest-to-spot — matches production
+   exactly).
+
+Left every other function in this file untouched — `deriveCumulativeGammaFlip` (the GEX gamma-flip
+analog, which already has its own correct band+lowest-plausible logic matching
+`cumulativeGammaFlip`) was not touched, and `blockSumAndSignChecks` / `postureMatchesSignCheck` /
+`crossToolChecks` / `dexCharmCrossToolChecks` were read closely for the same bug class and found
+correct: the cross-tool functions are honestly labeled `consistency-only` (never claiming
+independent confirmation) because they compare two surfaces that both derive from the SAME held
+`hm` snapshot via the documented temporal-immune pattern, exactly as their own code comments say —
+not a "fake independent confirmation" shape.
+
+### Blast radius
+
+One function (`deriveFlip`), consumed by exactly one check (`zeroLevelRealCrossingCheck`), called
+for exactly two metrics (`dex_zero_level`, `charm_zero_level` — VEX has no equivalent check wired
+in this file today). No other caller of `deriveFlip` exists in the codebase. This is an audit-tool
+false-positive fix (the verifier's own output), not a production data-correctness fix — the served
+`zero_level` values themselves were never wrong; this cron's audit report could previously raise a
+spurious FLAG on a correct reading for any ticker whose chain happens to be sparse/banded enough to
+trip the exact #5523 shape on the DEX/CHARM side.
+
 ## 2026-11-09 — [FINDING, P2 0DTE / Night Hawk] WS-11 `tranches[]` still didn't let a member recompute the served headline, even AFTER #6744's fraction-rounding fix — FIXED
 
 > **kind:** `FINDING`
