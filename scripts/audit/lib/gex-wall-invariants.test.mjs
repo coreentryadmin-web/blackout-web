@@ -158,3 +158,33 @@ test("a zero strike key is a real strike, not absent", () => {
   assert.equal(r.putWall, 0);
   assert.equal(r.callWall, 100);
 });
+
+test("REGRESSION: an exact tie on DECIMAL strikes must deterministically keep the LOWER strike, matching production's sort-before-scan rule — not whatever order the payload happened to insert keys in", () => {
+  // Production's wallsFromStrikeTotals (gex-cross-validation-core.ts) explicitly sorts entries
+  // ascending by numeric strike BEFORE the strict `>`/`<` scan, precisely because non-integer-index
+  // string keys (SPX's "7700.5" shape) enumerate via Object.entries() in INSERTION order, not
+  // numeric order — so an unsorted scan lets an exact gamma tie resolve to whichever strike the
+  // caller happened to insert first, not a function of the actual data. This file's own header
+  // says it "MUST STAY BYTE-FOR-BYTE EQUIVALENT" to that production function for exactly this
+  // reason. Build the SAME tied totals with the HIGHER-strike key inserted first (the order a real
+  // payload could plausibly carry) and confirm the lower strike (7650.5) wins regardless.
+  const tiedCallWall = {};
+  tiedCallWall["7700.5"] = 5e9; // inserted first
+  tiedCallWall["7650.5"] = 5e9; // exact tie, lower strike
+  tiedCallWall["7800.5"] = 1e9;
+  assert.equal(
+    wallsFromStrikeTotals(tiedCallWall).callWall,
+    7650.5,
+    "an exact tie must keep the LOWER strike deterministically, not whichever key was inserted first"
+  );
+
+  const tiedPutWall = {};
+  tiedPutWall["7650.5"] = -5e9; // inserted first
+  tiedPutWall["7700.5"] = -5e9; // exact tie, HIGHER strike inserted second this time
+  tiedPutWall["7600.5"] = -1e9;
+  assert.equal(
+    wallsFromStrikeTotals(tiedPutWall).putWall,
+    7650.5,
+    "the put-wall tie-break must also deterministically keep the LOWER strike regardless of insertion order"
+  );
+});
