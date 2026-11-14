@@ -4,7 +4,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SWRConfig } from "swr";
 
-import { NighthawkAnalyticsPanel, humanizeOutcomeLabel } from "./NighthawkAnalyticsPanel";
+import { NighthawkAnalyticsPanel, humanizeOutcomeLabel, fmtSignedPct, pnlTone } from "./NighthawkAnalyticsPanel";
 import type { ZeroDteRecord } from "@/lib/zerodte/record";
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -118,4 +118,51 @@ test("humanizeOutcomeLabel renders the bare 'ratchet' bucket correctly (already-
 test("humanizeOutcomeLabel still strips the thesis_break:<source> suffix", () => {
   assert.equal(humanizeOutcomeLabel("thesis_break:gex-walls"), "thesis break");
   assert.equal(humanizeOutcomeLabel("thesis_break"), "thesis break");
+});
+
+// REGRESSION (round 547, 2026-11-14): `fmtSignedPct`'s prefix check used to be
+// `v >= 0 ? "+" : ""`. `-0 >= 0` is `true` in JS, so a real `-0` avg_pnl_pct/sessionNet (both
+// server-derived via `round2()`, which `round-floats.ts`'s own header documents can produce `-0`
+// for a small negative average) rendered a fabricated "+0%" gain sign on an actually
+// net-negative window — the same bug class as HawkRecordStrip.tsx/VectorBoardScorecard.tsx.
+test("REGRESSION: fmtSignedPct renders a -0 average as plain '0%', never a fabricated '+0%'", () => {
+  assert.equal(fmtSignedPct(-0), "0%");
+  assert.equal(fmtSignedPct(0), "0%");
+  assert.equal(fmtSignedPct(-3.2), "-3.2%");
+  assert.equal(fmtSignedPct(3.2), "+3.2%");
+  assert.equal(fmtSignedPct(null), "—");
+  assert.equal(fmtSignedPct(undefined), "—");
+});
+
+// REGRESSION (round 547, 2026-11-14): the two StatTile call sites that render avg_pnl_pct/
+// sessionNet used to decide color inline as `v >= 0 ? "up" : "down"` — a strict two-way split
+// with no "flat" option, so the SAME real `-0` that broke the text above also painted a
+// net-negative session's tile GREEN ("up"), compounding the bug: a member would have seen a
+// green "+0%" tile for a session that actually lost money. `pnlTone` is the extracted, shared
+// three-way fix.
+test("REGRESSION: pnlTone reads a -0 as flat, never 'up' (the color half of the same bug)", () => {
+  assert.equal(pnlTone(-0), "flat");
+  assert.equal(pnlTone(0), "flat");
+  assert.equal(pnlTone(-3.2), "down");
+  assert.equal(pnlTone(3.2), "up");
+  assert.equal(pnlTone(null), "flat");
+  assert.equal(pnlTone(undefined), "flat");
+});
+
+test("REGRESSION: the collapsed summary's avg-return figure renders '0%', never '+0%', for a real -0 avg_pnl_pct", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      SWRConfig,
+      {
+        value: {
+          fallback: {
+            "/api/market/zerodte/record?days=30": { ...RECORD, avg_pnl_pct: -0 },
+          },
+        },
+      },
+      React.createElement(NighthawkAnalyticsPanel)
+    )
+  );
+  assert.doesNotMatch(html, /\+0% avg/, "a -0 avg_pnl_pct rendered a fabricated '+0%' gain sign");
+  assert.match(html, /(?<![+-])0% avg/, "a -0 avg_pnl_pct must still render as a plain 0% avg");
 });
