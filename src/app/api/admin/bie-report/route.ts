@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin-access";
 import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 import {
+  countDuplicateAlertGroups,
   dbConfigured,
   fetchAlertAuditTrail,
   fetchBieInteractionStats,
@@ -71,6 +72,7 @@ export async function GET() {
     missedAlerts,
     pgStatStatements,
     duplicateAlerts,
+    duplicateAlertGroupsTotal,
     stage5Proposals,
     authFailures,
     confluenceOutcomes,
@@ -108,6 +110,10 @@ export async function GET() {
       // dedup invariant (xmax=0 / partial unique index write-paths) actually
       // holds in production. Zero invented ground truth.
       fetchDuplicateAlertGroups(20).catch(() => []),
+      // Real, unbounded sibling of the LIMIT-20 sample above — see
+      // countDuplicateAlertGroups' doc comment in db.ts for why the admin UI's
+      // headline count must come from here, not from `duplicateAlerts.length`.
+      countDuplicateAlertGroups().catch(() => null),
       // Stage 5, step 1: DRY-RUN ONLY. Read-only fs scan, never writes/git — see
       // stage5-proposals.ts's module comment for exactly what this does and does not do.
       findStage5Proposals().catch(() => []),
@@ -187,6 +193,10 @@ export async function GET() {
       // by design there should be zero; any group here means a dedup write-path has
       // a bug. Empty array is a real, verified "no duplicates found," not silence.
       duplicate_alerts: duplicateAlerts,
+      // Real, unbounded COUNT(*) of every duplicate group — see countDuplicateAlertGroups'
+      // doc comment in db.ts. null means the count query itself failed (unknown), never
+      // conflated with duplicateAlerts.length (a real LIMIT-20-capped sample).
+      duplicate_alert_groups_total: duplicateAlertGroupsTotal,
       // Stage 5, step 1: dry-run text proposals only — see stage5-proposals.ts.
       // Never a diff, never a git action; just "here's an ambiguity for a human."
       stage5_proposals: stage5Proposals,

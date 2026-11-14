@@ -7364,6 +7364,30 @@ export async function fetchDuplicateAlertGroups(limit = 20): Promise<DuplicateAl
   }));
 }
 
+/**
+ * True, unbounded count of (alert_type, source_key) groups in `alert_audit_log` sharing
+ * more than one row — the exact-count sibling of fetchDuplicateAlertGroups' own
+ * `ORDER BY n DESC LIMIT` sample. AdminBieDashboard's "Duplicate check" line used to derive
+ * its headline count straight from `duplicateAlerts.length` of that LIMIT-20-capped sample,
+ * which can never exceed 20 no matter how many real duplicate groups the dedup invariant has
+ * actually broken into — the same "total silently plateaus at the sample LIMIT" bug class as
+ * error-sink.ts's countAuthFailures and this file's own countGexRegimeEventsSince (both fixed
+ * for the identical reason). This is a separate, cheap aggregate query (COUNT(*) over the
+ * same GROUP BY/HAVING shape, no ORDER BY/LIMIT needed since only the count is wanted) so the
+ * headline is a real total, not a sample length.
+ */
+export async function countDuplicateAlertGroups(): Promise<number> {
+  await ensureSchema();
+  const res = await dbQuery<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM (
+       SELECT 1 FROM alert_audit_log
+       GROUP BY alert_type, source_key
+       HAVING COUNT(*) > 1
+     ) dup_groups`
+  );
+  return Number(res.rows[0]?.count ?? 0);
+}
+
 function mapZeroDteLogRow(r: QueryResultRow): ZeroDteSetupLogRow {
   return {
     session_date: isoDateString(r.session_date),
