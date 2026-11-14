@@ -4008,14 +4008,17 @@ export function GexHeatmap({
                   !isSpot && shouldShowMatrixDriftPct(strikeIdx, spotStrikeIdx)
                     ? fmtShiftPercentForStrike(rowTotal, shiftDelta)
                     : null;
-                // BUG FIX (round 575, 2026-11-14): same sibling bug as the ExposureProfile and
-                // ThermalCompactMatrix call sites fixed earlier today — the label above already
-                // rounds first via `fmtShiftPercentForStrike`, but the color a few lines below
-                // was still deciding tone off the RAW, un-rounded `shiftDelta` with a bare
-                // `>= 0` ternary (no neutral branch), so a strike whose shift rounds to a
-                // displayed "0%" still painted green ("text-bull") because `0 >= 0` is true.
-                // Deriving tone from the SAME rounded percent the label uses
-                // (`shiftToneFromPct`, shift-math.ts) adds the missing flat state.
+                // BUG FIX (round 572, 2026-11-14): this call site's tone used to be decided off
+                // the RAW, un-rounded `shiftDelta` (`shiftDelta >= 0` → text-bull, else
+                // text-bear, no neutral branch) while `shiftPctLabel` just above already rounds
+                // first via `fmtShiftPercentForStrike` — so a strike whose shift rounds to a
+                // displayed "0%" (including an exactly-unchanged $0 delta on a quiet strike)
+                // still painted bull/bear because `0 >= 0` is true. This is the identical bug
+                // class this same file's ExposureProfile strip (`shiftTone` above, round 553)
+                // was fixed for earlier today — this sibling matrix-cell badge was missed.
+                // Deciding tone from the SAME rounded percent the label uses (`shiftToneFromPct`)
+                // closes it here too, and the flat state simply omits the bull/bear class,
+                // leaving the badge's existing neutral `.thermal-matrix-strike-pct` color.
                 const shiftTone = shiftToneFromPct(shiftPercentForStrike(rowTotal, shiftDelta));
                 const driftTitle = shift?.available
                   ? selectedExpiries != null
@@ -4054,11 +4057,7 @@ export function GexHeatmap({
                             className={clsx(
                               "thermal-matrix-strike-pct",
                               !shift?.available && shiftDelta != null && "opacity-75",
-                              shiftTone === "pos"
-                                ? "text-bull"
-                                : shiftTone === "neg"
-                                  ? "text-bear"
-                                  : "text-sky-300"
+                              shiftTone === "pos" ? "text-bull" : shiftTone === "neg" ? "text-bear" : undefined
                             )}
                           >
                             {shiftPctLabel}

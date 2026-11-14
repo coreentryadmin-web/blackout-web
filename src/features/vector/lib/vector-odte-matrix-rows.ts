@@ -3,11 +3,7 @@ import { strikeTotalsForScope } from "@/features/vector/lib/vector-matrix-horizo
 import { shouldShowMatrixDriftPct } from "@/lib/gex-heatmap-display";
 import { matrixShiftDeltaForStrikeScoped } from "@/lib/gex-shift-scope";
 import type { GexShiftLike } from "@/lib/gex-shift-leaders";
-import {
-  fmtShiftPercentForStrike,
-  shiftPercentForStrike,
-  shiftToneFromPct,
-} from "@/features/thermal/lib/gex-heatmap/shift-math";
+import { fmtShiftPercentForStrike, shiftToneForStrike } from "@/features/thermal/lib/gex-heatmap/shift-math";
 import type { GexHeatmapLens } from "@/lib/gex-heatmap-display";
 import { rowsInBand } from "@/features/vector/lib/vector-ladder-align";
 
@@ -18,16 +14,12 @@ export type OdteMatrixRow = {
   shiftDelta: number | null;
   driftLabel: string | null;
   /**
-   * "pos" / "neg" / "flat" tone for `driftLabel`, rounded EXACTLY like
-   * `fmtShiftPercentForStrike` (shift-math.ts). BUG FIX (round 575, 2026-11-14): the consumer
-   * (`VectorOdteMatrixRail.tsx`) used to color/arrow this badge off the RAW, un-rounded
-   * `shiftDelta` with a bare `>= 0` ternary, no neutral branch — the same sibling bug already
-   * fixed today in GexHeatmap.tsx/ThermalCompactMatrix.tsx/SpxGexMatrixHeatmap.tsx — so a strike
-   * whose shift rounds to a displayed "0%" still rendered the bullish arrow/color because
-   * `0 >= 0` is true. Computing tone here, from the SAME rounded percent `driftLabel` uses,
-   * closes it for this call site too.
+   * "pos"/"neg"/"flat" tone for `driftLabel`, rounded EXACTLY like `fmtShiftPercentForStrike`
+   * (shift-math.ts) so the chip's color can never disagree with its own text — see the
+   * `shiftToneForStrike` doc comment for the bug class this closes (the raw, un-rounded
+   * `shiftDelta`'s sign disagreeing with a label that already rounds to a displayed "0%").
    */
-  shiftTone: "pos" | "neg" | "flat";
+  shiftTone: "pos" | "neg" | "flat" | null;
   isKing: boolean;
   isCallWall: boolean;
   isPutWall: boolean;
@@ -101,17 +93,18 @@ export function buildOdteMatrixRows(input: OdteMatrixBuildInput): OdteMatrixBuil
     const shiftDelta = shiftDeltaRaw ?? null;
     const spotIdx = nearestStrikeIndex(banded, spot);
     const isSpotRow = si === spotIdx;
-    const driftLabel =
-      !isSpotRow && shouldShowMatrixDriftPct(si, spotIdx)
-        ? fmtShiftPercentForStrike(n, shiftDelta)
-        : null;
+    const showDrift = !isSpotRow && shouldShowMatrixDriftPct(si, spotIdx);
+    const driftLabel = showDrift ? fmtShiftPercentForStrike(n, shiftDelta) : null;
+    // Same rounded value `driftLabel` is built from — never the raw `shiftDelta` sign — so a
+    // caller's tone decision can't disagree with the text it's painted next to.
+    const shiftTone = showDrift ? shiftToneForStrike(n, shiftDelta) : null;
 
     return {
       strike,
       value: n,
       shiftDelta,
       driftLabel,
-      shiftTone: shiftToneFromPct(shiftPercentForStrike(n, shiftDelta)),
+      shiftTone,
       isKing: lens === "gex" && levels.king != null && strike === levels.king,
       isCallWall: levels.callWall != null && strike === levels.callWall,
       isPutWall: levels.putWall != null && strike === levels.putWall,

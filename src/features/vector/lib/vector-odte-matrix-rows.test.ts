@@ -112,3 +112,40 @@ test("buildOdteMatrixRows: weekly scope sums multiple expiries per strike", () =
   assert.equal(out.rows.find((r) => r.strike === 100)?.value, 1_500_000);
   assert.equal(out.rows.find((r) => r.strike === 101)?.value, -500_000);
 });
+
+test("buildOdteMatrixRows: shiftTone is FLAT (not the raw delta's sign) when driftLabel rounds to 0%", () => {
+  // Regression (round 572, 2026-11-14): the row-builder used to hand the raw, un-rounded
+  // `shiftDelta` straight to callers, who decided color/arrow off its bare sign
+  // (`shiftDelta >= 0`) while `driftLabel` already rounds the % first via
+  // `fmtShiftPercentForStrike`. A strike with a tiny delta against a large baseline rounds to a
+  // displayed "0%" but still carried a non-zero raw delta sign — so a caller painted it
+  // green/▲ or red/▼ despite the text reading flat. `shiftTone` must be precomputed here from
+  // the SAME rounded percent the label uses, so no caller can disagree with its own text again.
+  const exp = "2026-08-15";
+  const cells: Record<string, Record<string, number>> = {
+    "102": { [exp]: -1_000_000 },
+    "101": { [exp]: 500_000 },
+    "100": { [exp]: 200_000 },
+  };
+  const out = buildOdteMatrixRows({
+    strikes: [102, 101, 100],
+    cells,
+    scopeExpiries: [exp],
+    spot: 101,
+    lens: "gex",
+    shift: {
+      available: true,
+      // Tiny $400 delta against a ~$1M baseline → ~0.04% → rounds to a displayed "0%".
+      baseline_cells: { "102": { [exp]: -999_600 } },
+    },
+    priceBand: null,
+  });
+  const row = out.rows.find((r) => r.strike === 102)!;
+  assert.equal(row.shiftDelta, -400);
+  assert.equal(row.driftLabel, "0%", "tiny delta rounds the displayed % to flat");
+  assert.equal(
+    row.shiftTone,
+    "flat",
+    "tone must read FLAT off the same rounded percent as driftLabel, not the raw delta's negative sign"
+  );
+});
