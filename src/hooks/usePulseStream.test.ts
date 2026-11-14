@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { overlayFromStream } from "@/hooks/usePulseStream";
 import type { SpxDeskPulse } from "@/features/spx/lib/spx-desk";
@@ -85,6 +85,73 @@ test("overlayFromStream returns nothing when the stream has no usable price", ()
   // rather than being spread over with a partially-populated object.
   const overlay = overlayFromStream({ spx: { price: 0, change_pct: 1.2 } } as never, basePulse());
   assert.deepEqual(overlay, {});
+});
+
+// BUG FIX (2026-11-14, round 545, SPX desk-merge/pulse-plumbing sweep — same bug class as
+// spx-desk-merge.ts's `internals_estimated` fix, one layer upstream): the SSE overlay reads
+// `tick`/`trin`/`add` straight from the server's real-time index socket (indexStore via the
+// `/api/market/spx/pulse/stream` route) — these are ALWAYS real prints, never the breadth-
+// estimated proxy `resolveMarketInternals()` falls back to on the slower REST pulse path. But
+// `overlayFromStream` never reassigns `internals_estimated`, so a fresh real SSE tick/trin/add
+// value gets paired with whatever provenance the base REST pulse happened to carry at ITS last
+// poll — which can be stale "estimated:true" even though the value just overlaid is genuinely
+// real-time.
+describe("overlayFromStream internals_estimated pairing with tick/trin/add (2026-11-14 fix)", () => {
+  it("marks tick/trin/add as real (not estimated) when the SSE stream supplies a fresh print, even if the base REST pulse was estimated", () => {
+    const snap = {
+      spx: { price: LIVE_PRICE, change_pct: 0.1 },
+      tick: { price: 420 },
+      trin: { price: 0.7 },
+      add: { price: 900 },
+    } as never;
+    const base = basePulse({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    const overlay = overlayFromStream(snap, base);
+    assert.equal(overlay.tick, 420);
+    assert.equal(overlay.trin, 0.7);
+    assert.equal(overlay.add, 900);
+    // The values just overlaid are real SSE index prints — the provenance flag must say so,
+    // not carry forward the REST pulse's stale "estimated" label for a DIFFERENT (older) value.
+    assert.deepEqual(overlay.internals_estimated, { tick: false, trin: false, add: false });
+  });
+
+  it("falls back to the base pulse's own provenance when the SSE stream has no fresh tick/trin/add this tick", () => {
+    const snap = { spx: { price: LIVE_PRICE, change_pct: 0.1 } } as never;
+    const base = basePulse({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    const overlay = overlayFromStream(snap, base);
+    // tick/trin/add fall back to base's own (estimated) values — provenance must follow them.
+    assert.equal(overlay.tick, 50);
+    assert.equal(overlay.trin, 1.1);
+    assert.equal(overlay.add, 100);
+    assert.deepEqual(overlay.internals_estimated, { tick: true, trin: true, add: true });
+  });
+
+  it("resolves mixed provenance per sub-field when only some of tick/trin/add arrive fresh over SSE", () => {
+    const snap = {
+      spx: { price: LIVE_PRICE, change_pct: 0.1 },
+      tick: { price: 420 },
+    } as never;
+    const base = basePulse({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    const overlay = overlayFromStream(snap, base);
+    assert.equal(overlay.tick, 420);
+    assert.equal(overlay.trin, 1.1);
+    assert.equal(overlay.add, 100);
+    assert.deepEqual(overlay.internals_estimated, { tick: false, trin: true, add: true });
+  });
 });
 
 test("overlayFromStream gates vix_change_pct on REST anchor (no VIX prior close to derive from)", () => {
