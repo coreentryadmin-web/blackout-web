@@ -355,6 +355,91 @@ describe("mergePulseIntoDesk off-hours derived-field fallback", () => {
   });
 });
 
+// BUG FIX (2026-11-14, round 542, systematic SPX desk-merge sweep — same bug class as PR #7938's
+// `lit_dark_ratio`/`dark_pool` pairing, applied to a different field pair): `internals_estimated`
+// is the PAIRED provenance flag for tick/trin/add (resolveMarketInternals computes all four
+// together). tick/trin/add ARE correctly overlaid from pulse immediately above this block in the
+// real function, but `internals_estimated` was never reassigned at all — the `...base` spread
+// silently kept the slower full-desk build's provenance forever, even once pulse's own tick/
+// trin/add won the `??`.
+describe("mergePulseIntoDesk internals_estimated pairing (2026-11-14 fix)", () => {
+  beforeEach(() => {
+    resetSpxDeskMergeCache();
+  });
+
+  it("follows pulse's own provenance when pulse supplied a real (fresh) tick/trin/add", () => {
+    // base = older full-desk build: tick/trin/add were ESTIMATED (breadth proxy) back then.
+    const base = deskStub({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    // pulse = fresher poll: a REAL Polygon I:TICK/I:TRIN/I:ADD print landed this cycle.
+    const pulse = pulseStub({
+      tick: 420,
+      trin: 0.7,
+      add: 900,
+      internals_estimated: { tick: false, trin: false, add: false },
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    // The resolved values correctly come from pulse (pre-existing behavior)...
+    assert.equal(merged.tick, 420);
+    assert.equal(merged.trin, 0.7);
+    assert.equal(merged.add, 900);
+    // ...and the provenance flag must say "real", matching the values it actually describes —
+    // not base's stale "estimated:true", which described a DIFFERENT (older) tick/trin/add.
+    assert.deepEqual(merged.internals_estimated, { tick: false, trin: false, add: false });
+  });
+
+  it("falls back to base's own provenance when pulse had no fresh tick/trin/add this cycle", () => {
+    // base = a real desk build with a genuinely ESTIMATED (proxy) tick/trin/add.
+    const base = deskStub({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    // pulse = this cycle's poll had no index print at all (nulls) — the merged tick/trin/add
+    // below correctly fall back to base's values, so the provenance flag must follow them.
+    const pulse = pulseStub({
+      tick: null,
+      trin: null,
+      add: null,
+      internals_estimated: { tick: false, trin: false, add: false },
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tick, 50);
+    assert.equal(merged.trin, 1.1);
+    assert.equal(merged.add, 100);
+    // Must stay true (estimated), matching base's values that are actually being served — a bare
+    // `pulse.internals_estimated ?? base.internals_estimated` would wrongly report pulse's
+    // all-false placeholder here, since pulse.internals_estimated is always a defined object.
+    assert.deepEqual(merged.internals_estimated, { tick: true, trin: true, add: true });
+  });
+
+  it("resolves mixed provenance per sub-field when only some of tick/trin/add came from pulse", () => {
+    const base = deskStub({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    // pulse has a fresh real tick, but trin/add are null this cycle (so they fall back to base).
+    const pulse = pulseStub({
+      tick: 420,
+      trin: null,
+      add: null,
+      internals_estimated: { tick: false, trin: false, add: false },
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tick, 420);
+    assert.equal(merged.trin, 1.1);
+    assert.equal(merged.add, 100);
+    assert.deepEqual(merged.internals_estimated, { tick: false, trin: true, add: true });
+  });
+});
+
 // BUG FIX (found live 2026-11-09, Ask Largo/5-engine standing mandate, live repro RTH ~12:01-
 // 12:03 ET): same "field never reassigned, inherited from base forever" shape as the `available`
 // fix immediately above — `source` itself is NEVER reassigned by this function, so a cold-cache/
