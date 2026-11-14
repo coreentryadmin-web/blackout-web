@@ -6,6 +6,7 @@ import {
   filterFlowsSinceSessionOpen,
   filterVectorHelixFlows,
   hoursSinceSessionOpen,
+  insertFlowIntoLiveHelixPool,
   isFlowSinceSessionOpen,
   pickVectorLiveHelixLayout,
   trimVectorHelixFlowPool,
@@ -233,5 +234,73 @@ test("pickVectorLiveHelixLayout: default caps raised to ~15 per section", () => 
   assert.equal(layout.ranked.length, VECTOR_LIVE_HELIX_RANKED_DISPLAY_N);
   assert.equal(VECTOR_LIVE_HELIX_RECENT_N, 15);
   assert.equal(VECTOR_LIVE_HELIX_RANKED_DISPLAY_N, 15);
+});
+
+// ── insertFlowIntoLiveHelixPool: flash must be gated on actually SURVIVING the trim (round 550,
+// 2026-11-14 — a re-broadcast print below the visible cap used to fire the chart's flash/focus
+// jump even though the pool trim immediately evicted it again) ────────────────────────────────
+
+test("insertFlowIntoLiveHelixPool: a brand-new low-premium print outside the cap does NOT land", () => {
+  // Pool is already full (cap=3) with higher-premium prints than the incoming one.
+  const pool = Array.from({ length: 3 }, (_, i) =>
+    flow({ premium: 1_000_000 + i * 10_000, strike: 100 + i, alerted_at: "2026-08-15T14:00:00Z" })
+  );
+  const incoming = flow({ premium: 210_000, strike: 999, alerted_at: "2026-08-15T19:00:00Z" });
+  const { pool: result, landed } = insertFlowIntoLiveHelixPool(pool, incoming, sessionOpen, 3);
+  assert.equal(landed, false, "a print the trim immediately evicts must report landed=false");
+  assert.equal(result.length, 3);
+  assert.ok(
+    result.every((f) => f.strike !== 999),
+    "the evicted print must not be present in the returned pool either"
+  );
+});
+
+test("insertFlowIntoLiveHelixPool: a print big enough to survive the trim DOES land", () => {
+  const pool = Array.from({ length: 3 }, (_, i) =>
+    flow({ premium: 300_000 + i * 10_000, strike: 100 + i, alerted_at: "2026-08-15T14:00:00Z" })
+  );
+  const incoming = flow({ premium: 5_000_000, strike: 999, alerted_at: "2026-08-15T19:00:00Z" });
+  const { pool: result, landed } = insertFlowIntoLiveHelixPool(pool, incoming, sessionOpen, 3);
+  assert.equal(landed, true);
+  assert.ok(result.some((f) => f.strike === 999));
+  assert.equal(result.length, 3, "cap must still be respected");
+});
+
+test("insertFlowIntoLiveHelixPool: re-broadcast of an ALREADY-LANDED print (same identity) stays landed and merges", () => {
+  // Reproduces the documented mergeFlowAlerts scenario: the SAME print re-broadcast over SSE
+  // after the REST-seeded pool already holds it (e.g. a GEX re-evaluation). It must merge into
+  // the existing row (not duplicate) and still report landed=true.
+  const existing = flow({
+    premium: 500_000,
+    strike: 150,
+    alerted_at: "2026-08-15T14:00:00Z",
+    alert_id: "abc123",
+    gex_evaluated: false,
+  });
+  const pool = [existing];
+  const rebroadcast = flow({
+    premium: 500_000,
+    strike: 150,
+    alerted_at: "2026-08-15T14:00:00Z",
+    alert_id: "abc123",
+    gex_evaluated: true,
+    gex_proximity: "near_call_wall",
+  });
+  const { pool: result, landed } = insertFlowIntoLiveHelixPool(pool, rebroadcast, sessionOpen, 40);
+  assert.equal(landed, true);
+  assert.equal(result.length, 1, "must merge into the existing row, not duplicate it");
+  assert.equal(
+    result[0]!.gex_proximity,
+    "near_call_wall",
+    "the fresh evaluation must win the merge"
+  );
+});
+
+test("insertFlowIntoLiveHelixPool: a pre-session-open print never lands (filtered before the trim even runs)", () => {
+  const pool: FlowAlert[] = [];
+  const preOpen = flow({ premium: 5_000_000, strike: 1, alerted_at: "2026-08-15T13:00:00Z" });
+  const { pool: result, landed } = insertFlowIntoLiveHelixPool(pool, preOpen, sessionOpen, 40);
+  assert.equal(landed, false);
+  assert.equal(result.length, 0);
 });
 
