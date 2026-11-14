@@ -117,6 +117,18 @@ test("a negative average return keeps its sign, and a missing one blanks rather 
   assert.doesNotMatch(missing, /null/);
 });
 
+test("REGRESSION: a -0 avg return renders '0%', never a fabricated '+0%' gain sign", () => {
+  // `round2`/`roundFloats` can legitimately produce the JS value `-0` for a real negative
+  // average whose magnitude rounds to exactly 0 (round-floats.ts's own header documents this as
+  // intentional at the rounding layer). `-0 >= 0` is `true` in JS, so the pre-fix `v >= 0 ? "+"
+  // : ""` prefix check printed "+0%" — a fabricated gain on an actually net-negative window.
+  const html = render(
+    recordWith({ win_rate_pct: 40, avg_return_pct: -0, avg_return_pct_edge: -0 }),
+  );
+  assert.doesNotMatch(html, /\+0%/, "a -0 average rendered a fabricated '+0%' gain sign");
+  assert.match(html, /(?<![+-])0%/, "a -0 average must still render as a plain 0%");
+});
+
 test("below the sample gate the strip stays on its building-record copy", () => {
   // The gate is `scoreable`, not `decided` — a thin window must not reach the metric pills at all.
   const thin = { ...SEGMENT, scoreable: 4, opens: 4, resolved: 4 };

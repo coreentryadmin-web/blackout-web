@@ -20,10 +20,25 @@ const EM_DASH = "—";
 
 /** Signed percent, so a negative return never renders as a bare number that reads as a gain.
  *  Null-tolerant for the same reason fmtPct is: this is wire data, and `null >= 0` is `true`,
- *  so an unguarded null would render the actively wrong "+null%" rather than an obvious blank. */
+ *  so an unguarded null would render the actively wrong "+null%" rather than an obvious blank.
+ *
+ *  BUG FIX (2026-11-14, round 547 — same bug class as #7945/#7946/#7947/#7948): the prefix check
+ *  was `v >= 0 ? "+" : ""`. `-0 >= 0` is `true` in JS (`>=` treats `-0` and `0` as equal), so a
+ *  real JS `-0` input produced a spurious "+" prefix. `avg_return_pct`/`avg_return_pct_edge` (the
+ *  only two callers, both wired to this exact function below) are `round2(metrics.avg_return_pct)`
+ *  server-side (`nighthawk/record/route.ts`) — `round-floats.ts`'s own header documents that a
+ *  real negative average whose magnitude rounds to exactly 0 (e.g. a window averaging -0.3% that
+ *  happens to land under half a display-precision step) produces the JS value `-0`, by its own
+ *  admission "intentionally left as-is" at the rounding layer since `JSON.stringify(-0)` is
+ *  harmless on the wire — it is the DISPLAY layer's job to not re-derive a sign from it. A losing
+ *  window whose average return rounds to -0 would have rendered "Avg return +0%", a fabricated
+ *  gain on what is actually a net-negative stretch. Changed `v >= 0` to `v > 0` (strict): `-0 > 0`
+ *  and `0 > 0` are both `false`, so neither +0 nor -0 ever gets a "+", while every genuinely
+ *  positive value still does. `${v}%` alone was already safe — `` `${-0}` === "0" ``, no stray
+ *  minus — so the prefix check is the only thing that needed to change. */
 function fmtSignedPct(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return EM_DASH;
-  return `${v >= 0 ? "+" : ""}${v}%`;
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
 /** Percent, or an em-dash when the value is genuinely unknown.
