@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T11:34:13.547Z",
+  "updated_at": "2026-11-14T13:26:28.272Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T11:33:46.390Z"
+      "released_at": "2026-11-14T13:26:03.110Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T11:33:52.876Z",
-      "lease_until": "2026-11-14T11:34:52.876Z",
+      "claimed_at": "2026-11-14T13:26:09.187Z",
+      "lease_until": "2026-11-14T13:27:09.187Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T11:33:52.891Z"
+      "released_at": "2026-11-14T13:26:09.192Z"
     }
   },
   "reviews": {
@@ -83,85 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "6648938ff21166379cbbe120d46169b7c2382c9a",
+    "last_main_sha": "2376babf860dfe1462f165f88ddb1945c4be5fec",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T11:26:47Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43590050991",
-    "last_deploy_sha": "0a1fe4fe160ba2bed8345159ed7d092df0716431"
+    "last_deploy_at": "2026-11-14T13:20:01Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43599222485",
+    "last_deploy_sha": "1589f2aa325c2df49aa97db23f9ba4c409b3338a"
   },
   "events": [
-    {
-      "at": "2026-11-01T09:04:46.412Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T09:04:51.931Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T10:08:44.534Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:08:48.808Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:08:52.773Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:19:09.283Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T10:19:14.746Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T10:19:19.969Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T14:33:54.148Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T14:33:59.152Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T14:34:04.052Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T15:18:01.845Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
     {
       "at": "2026-11-01T15:18:06.064Z",
       "type": "context_sync",
@@ -1289,38 +1217,120 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-14T13:16:17.943Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T13:16:24.793Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 9
+    },
+    {
+      "at": "2026-11-14T13:16:24.795Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T13:16:32.096Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 9
+    },
+    {
+      "at": "2026-11-14T13:16:38.819Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 9
+    },
+    {
+      "at": "2026-11-14T13:16:45.376Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 9
+    },
+    {
+      "at": "2026-11-14T13:26:03.110Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T13:26:09.189Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T13:26:09.192Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T13:26:15.570Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T13:26:22.024Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T13:26:28.272Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
     }
   ],
   "open_prs": [
     {
-      "number": 7917,
-      "title": "fix(nighthawk): candidate forward-return % / R-multiple round-tie had sign bias",
-      "branch": "fix/roundtie-sweep-round527",
+      "number": 7942,
+      "title": "fix(spx): pulse-lane merge dropped the SSE market-tide overlay entirely",
+      "branch": "fix/round542-spx-tide-merge",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T11:30:10Z"
+      "updated_at": "2026-11-14T13:20:48Z"
     },
     {
-      "number": 7916,
-      "title": "fix(nighthawk): rank-bucket mean/median rounding had sign-bias at 2dp ties",
-      "branch": "fix/roundtie-sweep-round526",
+      "number": 7941,
+      "title": "fix(spx): pulse-lane merge paired fresh tick/trin/add with stale internals_estimated",
+      "branch": "fix/round542-spx-merge-audit",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T11:22:04Z"
+      "updated_at": "2026-11-14T13:14:10Z"
     },
     {
-      "number": 7915,
-      "title": "docs(audit): reconfirm Polygon/Massive.com snapshot entitlement still down, 8 days in",
-      "branch": "docs/polygon-entitlement-8d-reconfirm",
+      "number": 7940,
+      "title": "fix(nighthawk): Legacy scorecard line printed a self-contradictory avg -0%",
+      "branch": "fix/round543-nighthawk-lib",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T11:21:36Z"
+      "updated_at": "2026-11-14T13:14:04Z"
+    },
+    {
+      "number": 7937,
+      "title": "docs: confirm both 2026-11-14 SPX/swing Largo fixes are live in production",
+      "branch": "docs/market-open-validation-confirm-live-2026-11-14",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": true,
+      "verify": "COMPLETED/SUCCESS",
+      "updated_at": "2026-11-14T13:03:36Z"
     },
     {
       "number": 5547,
