@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T17:15:11.422Z",
+  "updated_at": "2026-11-14T17:25:48.884Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T17:14:50.413Z"
+      "released_at": "2026-11-14T17:25:23.886Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T17:14:55.601Z",
-      "lease_until": "2026-11-14T17:15:55.601Z",
+      "claimed_at": "2026-11-14T17:25:30.259Z",
+      "lease_until": "2026-11-14T17:26:30.259Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T17:14:55.611Z"
+      "released_at": "2026-11-14T17:25:30.264Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "49d25aeb0cb4a0dfc2a73e9b820116068c499442",
+    "last_main_sha": "0527feb7075696627926c9653aede719e0a868c3",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T17:13:38Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43619941501",
-    "last_deploy_sha": "49d25aeb0cb4a0dfc2a73e9b820116068c499442"
+    "last_deploy_at": "2026-11-14T17:23:37Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43620858603",
+    "last_deploy_sha": "0527feb7075696627926c9653aede719e0a868c3"
   },
   "events": [
-    {
-      "at": "2026-11-02T00:56:09.855Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 14
-    },
-    {
-      "at": "2026-11-02T00:56:20.126Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 14
-    },
-    {
-      "at": "2026-11-02T01:34:27.451Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 14
-    },
-    {
-      "at": "2026-11-02T01:34:37.449Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 14
-    },
-    {
-      "at": "2026-11-02T01:34:47.310Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 14
-    },
-    {
-      "at": "2026-11-02T04:07:50.757Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
     {
       "at": "2026-11-02T04:07:54.580Z",
       "type": "context_sync",
@@ -1289,9 +1253,65 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-14T17:25:23.886Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:25:30.262Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:25:30.264Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:25:36.633Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:25:42.773Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T17:25:48.884Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
     }
   ],
   "open_prs": [
+    {
+      "number": 7996,
+      "title": "fix(audit): cwv-regression-eval must not silently skip a zero-baseline metric regression",
+      "branch": "fix/round577-openedat-eval-sweep",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T17:24:35Z"
+    },
+    {
+      "number": 7995,
+      "title": "fix(vector): crosshair legend never actually hides — hidden attr defeated by its own flex class",
+      "branch": "fix/round575-vector-marker-artifact",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T17:23:33Z"
+    },
     {
       "number": 7994,
       "title": "fix(audit): close sentinel gaps in helix-score-eval's bucketForScore",
@@ -1299,7 +1319,7 @@
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
-      "verify": "unknown",
+      "verify": "IN_PROGRESS/pending",
       "updated_at": "2026-11-14T17:15:04Z"
     },
     {
@@ -1311,16 +1331,6 @@
       "draft": false,
       "verify": "IN_PROGRESS/pending",
       "updated_at": "2026-11-14T17:13:37Z"
-    },
-    {
-      "number": 7992,
-      "title": "fix(gex): close 3 more raw-shiftDelta tone call sites (GexHeatmap 3rd site, SPX, Vector)",
-      "branch": "fix/round575-shiftdelta-wallbead",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:14:04Z"
     },
     {
       "number": 5547,
