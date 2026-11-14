@@ -4806,6 +4806,94 @@ test("gexPostureSection: VEX/DEX/CHARM are suppressed while the matrix is stale,
   assert.doesNotMatch(section!.body, /Net CHARM/);
 });
 
+// FINDING (Ask Largo monitor cycle, 2026-11-14): shift_summary (the intraday gamma-migration
+// one-liner) rides the SAME gex_positioning object as net_vex/net_dex/net_charm above — the one
+// sibling field on this object that never got the 2026-10-14 VEX/DEX/CHARM treatment. Dead-wired
+// identically: computed and loaded into every swing brief's ctx.ecosystem, but gexPostureSection
+// never surfaced it, even though Largo's ad-hoc tool path and SPX's desk diff narration both
+// already do.
+test("gexPostureSection: renders shift_summary when present", () => {
+  const section = gexPostureSection({
+    play: fixturePlay(),
+    asOf: "2026-09-06 10:00 ET",
+    sessionDate: "2026-09-06",
+    scanAsOf: null,
+    scanSessionDay: null,
+    laneRows: [],
+    meridian: null,
+    ecosystem: {
+      gex_positioning: {
+        spot: 100,
+        gamma_posture: "long",
+        net_gex: 5_000_000,
+        shift_summary: "Gamma is migrating higher as dealers chase the rally",
+        matrix_age_sec: 30,
+        freshness: "live",
+      },
+    } as EcosystemContext,
+    vector: null,
+  });
+  assert.ok(section);
+  assert.match(
+    section!.body,
+    /Intraday gamma shift: Gamma is migrating higher as dealers chase the rally/,
+  );
+});
+
+test("gexPostureSection: omits shift_summary cleanly when null, never fabricates a line (Largo C3 omission discipline)", () => {
+  const section = gexPostureSection({
+    play: fixturePlay(),
+    asOf: "2026-09-06 10:00 ET",
+    sessionDate: "2026-09-06",
+    scanAsOf: null,
+    scanSessionDay: null,
+    laneRows: [],
+    meridian: null,
+    ecosystem: {
+      gex_positioning: {
+        spot: 100,
+        gamma_posture: "long",
+        net_gex: 5_000_000,
+        shift_summary: null,
+        matrix_age_sec: 30,
+        freshness: "live",
+      },
+    } as EcosystemContext,
+    vector: null,
+  });
+  assert.ok(section);
+  assert.doesNotMatch(section!.body, /Intraday gamma shift/);
+});
+
+test("gexPostureSection: shift_summary is suppressed while the matrix is stale, same as gamma posture/net GEX/VEX/DEX/CHARM (Largo C2)", () => {
+  const section = gexPostureSection({
+    play: fixturePlay(),
+    asOf: "2026-09-06 10:00 ET",
+    sessionDate: "2026-09-06",
+    scanAsOf: null,
+    scanSessionDay: null,
+    laneRows: [],
+    meridian: null,
+    ecosystem: {
+      gex_positioning: {
+        spot: 100,
+        gamma_posture: "long",
+        net_gex: 5_000_000,
+        shift_summary: "Gamma is migrating higher as dealers chase the rally",
+        matrix_age_sec: 200,
+        freshness: "cached",
+      },
+    } as EcosystemContext,
+    vector: null,
+  });
+  assert.ok(section);
+  assert.doesNotMatch(
+    section!.body,
+    /Intraday gamma shift/,
+    "a stale matrix's intraday shift read must not render as describing today's move",
+  );
+});
+
 test("gexPostureSection: future-skewed GEX matrix age renders 'clock-skewed', not a negative number (Largo C2, 2026-09-16)", () => {
   const section = gexPostureSection({
     play: fixturePlay(),

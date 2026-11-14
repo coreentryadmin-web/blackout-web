@@ -3403,6 +3403,17 @@ export function gexPostureSection(ctx: SwingPlayBriefContext): RichSection | nul
       `Net CHARM (pinning): **${formatDealerDollars(gex.net_charm)}**${gex.charm_regime_read ? ` — ${gex.charm_regime_read}` : ""}`,
     );
   }
+  // BUG FIX (Ask Largo standing mandate, 2026-11-14, 5-engine monitor cycle): shift_summary (the
+  // intraday gamma-migration one-liner) rides the SAME gex_positioning object the VEX/DEX/CHARM
+  // fix above already reads — loaded into every swing brief's ctx.ecosystem with no extra fetch,
+  // but it was the one sibling field on this object that never got that 2026-10-14 treatment.
+  // Dead-wired identically to that fix's own repro (confirmed by a repo-wide grep: zero consumers
+  // anywhere under src/lib/swing/ outside a test fixture that stubs it to null), even though
+  // Largo's own ad-hoc tool path (gex-heatmap-for-largo.ts, largo-live-feed.ts) and SPX's desk
+  // diff narration (spx-desk-intel.ts) both already surface it. Gated on `!stale` like every
+  // other field in this block — an intraday shift read off a cold matrix would misrepresent
+  // itself as describing TODAY's move.
+  if (!stale && gex.shift_summary) lines.push(`Intraday gamma shift: ${gex.shift_summary}`);
   // Recompute "nearest wall" from the SAME preferred (Vector-ladder-first) call/put walls
   // "Levels on chart" renders, instead of the raw `gex.nearest_wall` (GEX-matrix-only call_wall/
   // put_wall) — see preferredGexWalls' header for the live MSTR:33 evidence this fixes.
