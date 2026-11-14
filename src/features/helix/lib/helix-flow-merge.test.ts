@@ -79,6 +79,42 @@ test("mergeFlowAlerts with no fallback returns the primary untouched", () => {
   assert.deepEqual(mergeFlowAlerts(sse, undefined), sse);
 });
 
+// ── gex_proximity / gex_evaluated PAIRING ────────────────────────────────────────────────────
+//
+// These two fields are not independent — `gex_evaluated: true` with `gex_proximity` absent means
+// "evaluated THIS round and genuinely found no nearby level," a real negative, not a gap (see
+// flow-gex-proximity.ts / flow-gex-enrichment.ts). A later, fresher re-evaluation of the SAME
+// print (GEX walls move through a session, so the same alerted_at/strike/ticker print can be
+// re-graded against different levels at different times — real path: SSE re-broadcast of a print
+// already in the REST-seeded pool) can correctly clear a previously-set proximity. The old
+// field-by-field `primary.gex_proximity ?? fallback.gex_proximity` could not tell "cleared" apart
+// from "not evaluated," so a stale wall badge set by an earlier merge could never be removed by a
+// later one — it always won the `??` over a fresh `undefined`, no matter how that undefined arose.
+test("mergeFlowAlerts does not resurrect a stale gex_proximity once a fresh evaluation clears it", () => {
+  const staleNearWall = flow({ gex_evaluated: true, gex_proximity: "near_put_wall" } as Partial<FlowAlert>);
+  // Primary WAS evaluated this round (gex_evaluated: true) and genuinely found nothing — the
+  // correct, fresh state is "evaluated, not near anything," not "inherit the old wall label."
+  const freshCleared = flow({ gex_evaluated: true } as Partial<FlowAlert>);
+  const merged = mergeFlowAlerts(freshCleared, staleNearWall);
+  assert.equal(merged.gex_evaluated, true);
+  assert.equal(
+    merged.gex_proximity,
+    undefined,
+    "a fresh, fully-evaluated 'not near anything' must not be overwritten by a stale proximity"
+  );
+});
+
+test("mergeFlowAlerts DOES fall back to the stale pair when primary itself was never evaluated", () => {
+  const staleNearWall = flow({ gex_evaluated: true, gex_proximity: "near_put_wall" } as Partial<FlowAlert>);
+  // Primary was NOT evaluated this round (e.g. SSE's per-flow lookup timed out) — unlike the case
+  // above, there is no fresh verdict to trust, so the older evaluated pair should still carry
+  // forward wholesale rather than being discarded.
+  const unevaluated = flow({ gex_evaluated: false } as Partial<FlowAlert>);
+  const merged = mergeFlowAlerts(unevaluated, staleNearWall);
+  assert.equal(merged.gex_evaluated, true);
+  assert.equal(merged.gex_proximity, "near_put_wall");
+});
+
 // ── RATCHET ───────────────────────────────────────────────────────────────────────────────────
 //
 // The composite existed FOUR times in three files, all byte-identical — so no value test could

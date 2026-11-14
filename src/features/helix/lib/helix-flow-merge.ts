@@ -1,8 +1,28 @@
 import type { FlowAlert } from "@/lib/api";
 
-/** Merge a sparse SSE row with a richer REST row (same print). Prefer non-null chain fields. */
+/** Merge a sparse SSE row with a richer REST row (same print). Prefer non-null chain fields.
+ *
+ * BUG FIX (2026-11-14): `gex_proximity`/`gex_evaluated` are a PAIRED fact, not two independent
+ * fields — `gex_evaluated: true` with `gex_proximity` absent means "evaluated THIS round and
+ * genuinely found no nearby level," a real negative, not a missing-data gap (see
+ * flow-gex-proximity.ts / flow-gex-enrichment.ts, and api.ts's own doc comment on the field).
+ * GEX walls move through a session, so the SAME print (matched by `findMatchingFlow`'s
+ * ticker/strike/option_type/alerted_at identity) can legitimately be re-graded against different
+ * levels at different times — e.g. an SSE re-broadcast of a print the REST-seeded pool already
+ * holds. The old code merged these two fields independently (`primary.gex_proximity ??
+ * fallback.gex_proximity`, plus whatever the blind `...fallback, ...primary` spread happened to
+ * leave for `gex_evaluated`), so a fresh, fully-evaluated "not near anything" (`gex_evaluated:
+ * true`, `gex_proximity: undefined`) could never clear a STALE wall badge a prior merge had set —
+ * `??` always preferred the old truthy value over the new falsy one, with no way to tell "cleared"
+ * apart from "not evaluated." Decide the pair from ONE source: when primary carries a real
+ * evaluation this round, trust it completely (even a cleared result); only inherit fallback's pair
+ * wholesale when primary itself was not evaluated this round.
+ */
 export function mergeFlowAlerts(primary: FlowAlert, fallback?: FlowAlert | null): FlowAlert {
   if (!fallback) return primary;
+  const primaryEvaluated = primary.gex_evaluated === true;
+  const gexProximity = primaryEvaluated ? primary.gex_proximity : fallback.gex_proximity;
+  const gexEvaluated = primaryEvaluated ? true : fallback.gex_evaluated;
   return {
     ...fallback,
     ...primary,
@@ -13,7 +33,8 @@ export function mergeFlowAlerts(primary: FlowAlert, fallback?: FlowAlert | null)
     implied_volatility: primary.implied_volatility ?? fallback.implied_volatility,
     otm_pct: primary.otm_pct ?? fallback.otm_pct,
     alert_rule: primary.alert_rule ?? fallback.alert_rule,
-    gex_proximity: primary.gex_proximity ?? fallback.gex_proximity,
+    gex_proximity: gexProximity,
+    gex_evaluated: gexEvaluated,
     score: primary.score > 0 ? primary.score : fallback.score,
     alerted_at: primary.alerted_at || fallback.alerted_at,
     event_at: primary.event_at ?? fallback.event_at,
