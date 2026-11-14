@@ -154,10 +154,17 @@ async function spxCrossEndpointCheck() {
     const issues = [];
     // Heatmap/GEX share one spot lane; merged desk uses the ~1s pulse lane — allow ≤1 pt
     // during fast tape when the 8s heatmap cache is mid-refresh.
-    if (!spotsAgree(liveSpot, hmSpot, hmSpot)) {
+    // Number.isFinite pre-guard matches every other spotsAgree/flipsAgree call site in this repo
+    // (this file's own deskLaneCheck below, spx-dashboard-e2e-audit.mjs, vector-rth-minute-audit.mjs,
+    // grid-rth-all-day-audit.mjs, zerodte-integration-audit.mjs) — these two calls were the only
+    // ones relying on spotsAgree's own internal "non-finite input -> treat as agreeing" fallback
+    // instead of declaring the fail-closed intent explicitly at the call site, so a missing/NaN
+    // spot from either endpoint would silently satisfy the comparison rather than being guarded the
+    // same way every sibling check in this file already is.
+    if (Number.isFinite(liveSpot) && Number.isFinite(hmSpot) && !spotsAgree(liveSpot, hmSpot, hmSpot)) {
       issues.push(`merged spot ${liveSpot} vs heatmap ${hmSpot} Δ=${spotDelta(liveSpot, hmSpot).toFixed(3)}`);
     }
-    if (!spotsAgree(hmSpot, posSpot, hmSpot)) {
+    if (Number.isFinite(hmSpot) && Number.isFinite(posSpot) && !spotsAgree(hmSpot, posSpot, hmSpot)) {
       issues.push(`heatmap spot ${hmSpot} vs positioning ${posSpot}`);
     }
     if (Number.isFinite(hmSpot) && heatmap?.gex?.flip != null && positioning?.flip != null) {
