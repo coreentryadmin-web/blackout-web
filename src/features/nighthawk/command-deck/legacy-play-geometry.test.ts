@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { legacyZoneLabel } from "./legacy-play-geometry.tsx";
+import {
+  legacyZoneLabel,
+  signedDistanceDollars,
+  signedDistancePct,
+} from "./legacy-play-geometry.tsx";
 
 // The bug: LegacyManageGeometry's zoneLabel always rendered live-position command language for
 // the two extreme progress zones ("below stop — cut the position" / "at/above target — take
@@ -59,4 +63,35 @@ test("legacyZoneLabel: null/undefined progress returns null regardless of status
 test("legacyZoneLabel: boundary values 0.3 and 0.7 land in the mid-range bucket (exclusive comparisons preserved)", () => {
   assert.equal(legacyZoneLabel(0.3, "OPEN"), "mid-range — hold per plan");
   assert.equal(legacyZoneLabel(0.7, "OPEN"), "mid-range — hold per plan");
+});
+
+// REGRESSION (2026-11-14 audit finding): the stop/target distance readout built its "+"/"" prefix
+// off the RAW signed dollars/pct value and handed that same raw value to a separate toFixed()
+// call. Native toFixed preserves the original sign even when the rounded magnitude is exactly
+// zero, so a live spot sitting a fraction of a cent on either side of a round stop/target level
+// (a routine occurrence — stop/target levels are round numbers, spot is a continuously-moving
+// live price) rendered a self-contradictory "-0.00 / -0.0%" instead of "0.00 / 0.0%".
+test("signedDistanceDollars: a tiny negative distance that rounds to 0.00 never prints a self-contradictory '-0.00'", () => {
+  // stop $190.00, spot $190.0003 -> dollars = -0.0003 -> rounds to 0.00 in magnitude
+  assert.equal(signedDistanceDollars(-0.0003), "0.00");
+});
+
+test("signedDistanceDollars: a tiny positive distance that rounds to 0.00 never prints a stray '+0.00'", () => {
+  assert.equal(signedDistanceDollars(0.0003), "0.00");
+});
+
+test("signedDistanceDollars: genuine nonzero signed distances are unaffected", () => {
+  assert.equal(signedDistanceDollars(1.236), "+1.24");
+  assert.equal(signedDistanceDollars(-1.236), "-1.24");
+});
+
+test("signedDistancePct: a tiny negative pct that rounds to 0.0 never prints a self-contradictory '-0.0%'", () => {
+  const pct = ((190.0 - 190.0003) / 190.0003) * 100;
+  assert.ok(pct < 0 && pct > -0.05, `fixture must be a genuine tiny-negative near-zero pct, got ${pct}`);
+  assert.equal(signedDistancePct(pct), "0.0%");
+});
+
+test("signedDistancePct: genuine nonzero signed percents are unaffected", () => {
+  assert.equal(signedDistancePct(2.34), "+2.3%");
+  assert.equal(signedDistancePct(-2.34), "-2.3%");
 });
