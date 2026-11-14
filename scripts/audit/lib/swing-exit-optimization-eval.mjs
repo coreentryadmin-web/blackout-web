@@ -318,14 +318,28 @@ export function runGrid(rows, { currentOf, evalOf, runnerStyle = "thesis_risk", 
 
 /** Splits rows into two halves by a date-extracting function, for a walk-forward/holdout check —
  *  NOT a k-fold cross-validation, just the coarsest defensible "does the early winner still win
- *  late" split this population size supports. Ties on the median date go to the earlier half. */
+ *  late" split this population size supports. Ties on the median date go to the earlier half.
+ *
+ *  BUG FIX: the naive `slice(0, mid)`/`slice(mid)` split by ARRAY POSITION (not by the actual date
+ *  VALUE) silently violated that same documented guarantee whenever a duplicate date straddled the
+ *  cut index — e.g. three rows all dated "2026-08-05" at sorted positions 1/2/3 with mid=3 put the
+ *  first two in `early` and the third in `late`, splitting same-day rows across both halves. Every
+ *  caller passes day-level granularity (`sessionDate`/`session_date`/a `committedAt` ISO stamp), so
+ *  many real rows legitimately share an exact date — this was not a rare edge case. Splitting a
+ *  single calendar day's rows across the "early"/"late" cohorts is a genuine leak for the exact
+ *  question this function exists to answer ("does the early winner still win late"): a same-day row
+ *  judged against `current` in one half and the "late" distribution in the other is not a clean
+ *  holdout. Fix: cut on the BOUNDARY DATE VALUE itself (`t <= boundaryT`), not on array position, so
+ *  every row sharing that date lands in `early` together, exactly as documented. */
 export function splitByDateHalves(rows, dateOf) {
   const withDates = rows.map((r) => ({ row: r, t: Date.parse(dateOf(r) ?? "") })).filter((x) => Number.isFinite(x.t));
   withDates.sort((a, b) => a.t - b.t);
+  if (withDates.length === 0) return { early: [], late: [], splitDate: null };
   const mid = Math.ceil(withDates.length / 2);
+  const boundaryT = withDates[mid - 1].t;
   return {
-    early: withDates.slice(0, mid).map((x) => x.row),
-    late: withDates.slice(mid).map((x) => x.row),
-    splitDate: withDates.length ? new Date(withDates[mid - 1]?.t ?? withDates[withDates.length - 1].t).toISOString().slice(0, 10) : null,
+    early: withDates.filter((x) => x.t <= boundaryT).map((x) => x.row),
+    late: withDates.filter((x) => x.t > boundaryT).map((x) => x.row),
+    splitDate: new Date(boundaryT).toISOString().slice(0, 10),
   };
 }

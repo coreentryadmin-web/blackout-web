@@ -198,3 +198,28 @@ test("splitByDateHalves: chronological split, ties go to the earlier half, inval
   assert.equal(late[late.length - 1].id, 4);
   assert.equal(splitDate, "2026-08-05");
 });
+
+test("splitByDateHalves: rows genuinely tied on the boundary date all land in early, never split across both halves", () => {
+  // Real callers pass day-level dates (sessionDate/session_date/committedAt), so many rows
+  // legitimately share an exact calendar date. A naive array-position slice would put some of a
+  // tied date's rows in `early` and others in `late` -- splitting a single day's population across
+  // both sides of the walk-forward holdout, a real leak for "does the early winner still win late".
+  const rows = [
+    { id: 1, d: "2026-08-01" },
+    { id: 2, d: "2026-08-05" },
+    { id: 3, d: "2026-08-05" },
+    { id: 4, d: "2026-08-05" },
+    { id: 5, d: "2026-08-10" },
+  ];
+  const { early, late, splitDate } = splitByDateHalves(rows, (r) => r.d);
+  assert.deepEqual(early.map((r) => r.id).sort(), [1, 2, 3, 4], "all three 2026-08-05 rows must land together in early");
+  assert.deepEqual(late.map((r) => r.id), [5]);
+  assert.equal(splitDate, "2026-08-05");
+});
+
+test("splitByDateHalves: no usable dates at all returns empty halves and a null splitDate, never throws", () => {
+  const { early, late, splitDate } = splitByDateHalves([{ d: "not-a-date" }], (r) => r.d);
+  assert.deepEqual(early, []);
+  assert.deepEqual(late, []);
+  assert.equal(splitDate, null);
+});
