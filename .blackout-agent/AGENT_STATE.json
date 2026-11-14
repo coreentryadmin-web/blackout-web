@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T16:56:02.075Z",
+  "updated_at": "2026-11-14T17:15:11.422Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T16:55:40.676Z"
+      "released_at": "2026-11-14T17:14:50.413Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T16:55:45.879Z",
-      "lease_until": "2026-11-14T16:56:45.879Z",
+      "claimed_at": "2026-11-14T17:14:55.601Z",
+      "lease_until": "2026-11-14T17:15:55.601Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T16:55:45.884Z"
+      "released_at": "2026-11-14T17:14:55.611Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "97b17ba2bba97c854ea9652d25d9731033d06a41",
+    "last_main_sha": "49d25aeb0cb4a0dfc2a73e9b820116068c499442",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T16:54:18Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43618139720",
-    "last_deploy_sha": "97b17ba2bba97c854ea9652d25d9731033d06a41"
+    "last_deploy_at": "2026-11-14T17:13:38Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43619941501",
+    "last_deploy_sha": "49d25aeb0cb4a0dfc2a73e9b820116068c499442"
   },
   "events": [
-    {
-      "at": "2026-11-01T23:08:00.444Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T23:08:05.199Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-02T00:36:26.911Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 28
-    },
-    {
-      "at": "2026-11-02T00:36:44.441Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 28
-    },
-    {
-      "at": "2026-11-02T00:37:01.991Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 29
-    },
-    {
-      "at": "2026-11-02T00:55:59.307Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 14
-    },
     {
       "at": "2026-11-02T00:56:09.855Z",
       "type": "context_sync",
@@ -1289,28 +1253,74 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T17:14:50.413Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:14:55.604Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T17:14:55.611Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T17:15:00.809Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T17:15:06.073Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T17:15:11.422Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
     }
   ],
   "open_prs": [
     {
-      "number": 7990,
-      "title": "fix: GexHeatmap matrix strike-column drift badge tone must match its own rounded label",
-      "branch": "fix/round572-gexheatmap-matrix-shift-tone",
+      "number": 7994,
+      "title": "fix(audit): close sentinel gaps in helix-score-eval's bucketForScore",
+      "branch": "fix/round576-helix-score-bucket-gap",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T16:49:14Z"
+      "verify": "unknown",
+      "updated_at": "2026-11-14T17:15:04Z"
     },
     {
-      "number": 7989,
-      "title": "fix: Vector ODTE matrix drift chip tone must match its own rounded label",
-      "branch": "fix/round572-vector-chart-sign-sweep",
+      "number": 7993,
+      "title": "fix(db): add id tiebreaker to fetchClosedPlayOutcomes ORDER BY",
+      "branch": "fix/round576-db-order-and-eval-sweep",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T16:46:34Z"
+      "updated_at": "2026-11-14T17:13:37Z"
+    },
+    {
+      "number": 7992,
+      "title": "fix(gex): close 3 more raw-shiftDelta tone call sites (GexHeatmap 3rd site, SPX, Vector)",
+      "branch": "fix/round575-shiftdelta-wallbead",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T17:14:04Z"
     },
     {
       "number": 5547,
