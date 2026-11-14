@@ -13,10 +13,24 @@ import { PlayLifecycleStrip } from "./TerminalPremiumPanels";
 
 const REPLAY_STEP_MS = 900;
 
+// BUG FIX (Ask Largo standing mandate, round 557, 2026-11-14 — same tone-vs-text contradiction
+// class as #7945/#7946/#7947/#7948/#7955/#7966/#7968/#7969/#7970): this used to be a bare
+// `(event.pnlPct ?? 0) >= 0 ? "up" : "dn"` split with no flat/neutral branch. A "now" node's
+// `pnlPct` is a live play's live P&L (play-timeline.ts, pushed whenever it is a finite number —
+// including a genuine, routine 0, e.g. right after commit before the underlying has moved) and
+// is rendered via `formatSignedPct`, which already renders a flat value as bare "0%" (its own
+// `n > 0` sign check is strict). The old tone check read the raw, un-guarded value with `>= 0`,
+// so that same flat "0%" node was painted hard bullish green — the color asserted a direction
+// the text never claimed. `null`/`undefined` (defensively possible on a reconstructed "doubled"
+// milestone's `exit_pnl_pct`) is now its own neutral case rather than being silently coerced to
+// `0` and then painted bullish.
 function eventTone(event: PlayTimelineEvent): string {
   if (event.kind === "stop") return "stop";
   if (event.kind === "milestone" || event.kind === "now") {
-    return (event.pnlPct ?? 0) >= 0 ? "up" : "dn";
+    if (event.pnlPct == null) return "neutral";
+    if (event.pnlPct > 0) return "up";
+    if (event.pnlPct < 0) return "dn";
+    return "flat";
   }
   if (event.kind === "trim") return "trim";
   if (event.kind === "close") return "sched";
