@@ -172,7 +172,13 @@ function renderCell(
               onTickerClick?.(flow.ticker);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              // BUG FIX (2026-11-14 a11y sweep): only "Enter" was wired — the WAI-ARIA button
+              // pattern (and this row's own sibling, HelixMobileFlowTape's flow card) activates
+              // on BOTH Enter and Space, since this is role="button" and a keyboard user has no
+              // way to know a role="button" element only honors half of a real <button>'s keys.
+              // preventDefault on Space also stops the page from scrolling, same as a real button.
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
                 e.stopPropagation();
                 onTickerClick?.(flow.ticker);
               }
