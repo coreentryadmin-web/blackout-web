@@ -117,3 +117,52 @@ test("VectorContractPicksCard: premium-drift color/text must route through the s
     "drawer tile text must use the shared, rounding-consistent formatter"
   );
 });
+
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): the "no contract cleared the bar"
+// empty-state branch used to fire identically whether the pick-rank fetch genuinely succeeded
+// with zero qualifying contracts OR the fetch itself failed (useVectorContractPicks's `.catch`
+// silently collapsed both to the same `picks: []`). A member reading "No contract in the chain
+// cleared our setup-quality bar" during a real outage was being told something false and
+// specific. `error` (now threaded from useVectorActionablePicks) must be checked FIRST, before
+// that confident copy, and rendered distinctly.
+test("VectorContractPicksCard: a real fetch error renders distinctly, checked before the quality-bar-empty copy", () => {
+  const src = readFileSync(join(root, "components/VectorContractPicksCard.tsx"), "utf8");
+  assert.match(src, /error\?:\s*boolean/, "Props must accept an optional error flag");
+  const emptyBranchIdx = src.indexOf("if (!picks.length && !closedPicks.length) {");
+  assert.ok(emptyBranchIdx >= 0, "expected the combined-empty branch");
+  const loadingIdx = src.indexOf("if (loading) {", emptyBranchIdx);
+  const errorIdx = src.indexOf("if (error) {", emptyBranchIdx);
+  const qualityBarIdx = src.indexOf("const effBias = play ? effectivePickBias(play, spot, gammaFlip) : null;", emptyBranchIdx);
+  assert.ok(loadingIdx >= 0 && errorIdx >= 0 && qualityBarIdx >= 0, "all three branches must exist inside the combined-empty block");
+  assert.ok(loadingIdx < errorIdx, "loading must still be checked before error (an in-flight retry keeps its own loading copy)");
+  assert.ok(errorIdx < qualityBarIdx, "error must be checked BEFORE the confident quality-bar-empty copy");
+  const errorBlockMatch = src.slice(errorIdx).match(/if \(error\) \{[\s\S]*?\n {4}\}/);
+  assert.ok(errorBlockMatch, "error branch body must exist");
+  assert.doesNotMatch(
+    errorBlockMatch![0],
+    /cleared our setup-quality bar/,
+    "the error branch must not reuse the confident 'no contract cleared the bar' copy"
+  );
+});
+
+test("VectorContractPicksCard: both call sites thread the new `error` prop through (blast radius)", () => {
+  const shell = readFileSync(join(root, "components/VectorPageShell.tsx"), "utf8");
+  const compareStrip = readFileSync(join(root, "components/VectorComparePlayStrip.tsx"), "utf8");
+  for (const [label, src] of [
+    ["VectorPageShell", shell],
+    ["VectorComparePlayStrip", compareStrip],
+  ] as const) {
+    assert.match(
+      src,
+      /error:\s*contractPicksError/,
+      `${label}: must destructure \`error\` off useVectorActionablePicks's return`
+    );
+    const callMatch = src.match(/<VectorContractPicksCard[\s\S]*?\/>/);
+    assert.ok(callMatch, `${label}: VectorContractPicksCard call site must exist`);
+    assert.match(
+      callMatch![0],
+      /error=\{contractPicksError\}/,
+      `${label}: must pass error into VectorContractPicksCard`
+    );
+  }
+});

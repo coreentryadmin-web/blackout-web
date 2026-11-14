@@ -28,7 +28,10 @@
  * - ALB tail latency p99 (from CloudWatch if available)
  */
 
-import fetch from 'node:fetch';
+// `node:fetch` is not a real built-in module (confirmed live: `import('node:fetch')` throws
+// `ERR_INVALID_MODULE_SPECIFIER`/"No such built-in module") — this import made the script throw
+// at startup on every invocation, before it ever reached `main()`. Node 18+ (this repo runs
+// Node 20) already exposes `fetch` as a global, so the fix is simply not importing anything.
 import { URL } from 'node:url';
 import { writeFileSync } from 'node:fs';
 
@@ -81,8 +84,18 @@ function extractPhase1Metrics(cronHealth) {
     phase1_crons: {}
   };
 
+  // `GET /api/admin/cron-health` (admin-cron-health.ts's CronHealthPayload) has never had a
+  // top-level key per cron name — every job lives in the `jobs` ARRAY, each entry carrying its
+  // own `key`/`name`. `cronHealth[cronName]` always read `undefined`, so (combined with the
+  // `node:fetch` import bug fixed above) this script has silently never reported a single real
+  // metric. Confirmed live 2026-11-14: `cronHealth.jobs.find(j => j.key === 'vector-pick-sweep')`
+  // resolves; `cronHealth['vector-pick-sweep']` does not.
+  const jobsByKey = new Map(
+    Array.isArray(cronHealth.jobs) ? cronHealth.jobs.map(j => [j.key ?? j.name, j]) : []
+  );
+
   PHASE1_CRONS.forEach(cronName => {
-    const cron = cronHealth[cronName];
+    const cron = jobsByKey.get(cronName);
     if (cron) {
       metrics.phase1_crons[cronName] = {
         last_status: cron.last_status,
@@ -116,7 +129,18 @@ function extractNumber(text, pattern) {
 async function main() {
   const args = Object.fromEntries(
     process.argv.slice(2).map(arg => {
-      const [k, v] = arg.split('=');
+      // Split on the FIRST `=` only. `arg.split('=')` with array destructuring silently drops
+      // everything after the second `=` — confirmed live: `--cookie=__session=<jwt>;
+      // __client_uat=<epoch>` (this repo's standard two-cookie admin-auth recipe, documented in
+      // CLAUDE.md's "Access reality" section and returned verbatim by mintClerkPremiumSession's
+      // cookieHeader) parsed down to the literal truncated string `"__session"`, so every real
+      // invocation sent `Cookie: __session` with no value and no `__client_uat`, auth always
+      // failed, `fetchCronHealth` returned `{error:"HTTP 401"}`, and this monitor silently
+      // reported an empty `phase1_crons: {}` on every tick — indistinguishable from "no crons
+      // configured" rather than "never authenticated".
+      const eq = arg.indexOf('=');
+      const k = eq === -1 ? arg : arg.slice(0, eq);
+      const v = eq === -1 ? undefined : arg.slice(eq + 1);
       return [k.replace(/^--/, ''), v];
     })
   );
