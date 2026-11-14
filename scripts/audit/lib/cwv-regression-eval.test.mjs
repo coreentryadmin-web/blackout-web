@@ -62,3 +62,23 @@ test("compare skips a metric that regressed to/from null (missing data)", () => 
   const current = { scores: {}, metrics: { lcpMs: 5000 } };
   assert.deepEqual(compare(baseline, current), []);
 });
+
+// Regression: a literal 0 baseline (clsScore/tbtMs can genuinely start at a perfect 0 — it's
+// this file's own default test fixture value above) made `(val - base) / base` divide by zero,
+// and the old guard (`|| base === 0`) silently skipped the metric entirely rather than handling
+// it — so a page that regressed from a perfect 0 CLS/TBT to a badly broken one reported ZERO
+// regressions, no matter how severe the real-world regression was.
+test("compare flags a regression away from a perfect (zero) baseline instead of silently skipping it", () => {
+  const baseline = { scores: {}, metrics: { clsScore: 0, tbtMs: 0 } };
+  const current = { scores: {}, metrics: { clsScore: 0.35, tbtMs: 900 } };
+  const regressions = compare(baseline, current);
+  assert.equal(regressions.length, 2, "both the clsScore and tbtMs regressions must be flagged");
+  assert.match(regressions.find((r) => r.startsWith("clsScore")) ?? "", /clsScore regressed 0 -> 0\.35/);
+  assert.match(regressions.find((r) => r.startsWith("tbtMs")) ?? "", /tbtMs regressed 0 -> 900/);
+});
+
+test("compare does not flag a zero baseline that stayed at zero", () => {
+  const baseline = { scores: {}, metrics: { clsScore: 0 } };
+  const current = { scores: {}, metrics: { clsScore: 0 } };
+  assert.deepEqual(compare(baseline, current), []);
+});
