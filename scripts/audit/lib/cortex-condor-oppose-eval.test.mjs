@@ -9,7 +9,24 @@ import {
   CONVICTION_A_MIN_SCORE,
   CONVICTION_B_MIN_SCORE,
   GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT,
+  REGIME_STYLE_OPPOSE_WEIGHT,
 } from "./cortex-condor-oppose-eval.mjs";
+// ORACLE PARITY imports (the check this file's header/comments claimed but never actually ran —
+// see the "ORACLE PARITY" tests at the bottom). Real production sources, not re-exports:
+import {
+  CONVICTION_A_MIN_SCORE as realConvictionAMinScore,
+  CONVICTION_B_MIN_SCORE as realConvictionBMinScore,
+} from "../../../src/lib/nighthawk/cortex/compose.ts";
+import {
+  REGIME_STYLE_OPPOSE_WEIGHT as realRegimeStyleOpposeWeight,
+  deriveGexWallsEvidence,
+} from "../../../src/lib/nighthawk/cortex/sources/gex-walls.ts";
+import {
+  THIN_EVIDENCE_MIN_SOURCES as realThinEvidenceMinSources,
+  THIN_EVIDENCE_SCORE_FLOOR as realThinEvidenceScoreFloor,
+  GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT as realGexWallsOpposePresenceMinWeight,
+} from "../../../src/lib/zerodte/cortex-gate.ts";
+import { THIN_EVIDENCE_MIN_SOURCES, THIN_EVIDENCE_SCORE_FLOOR } from "./cortex-condor-oppose-eval.mjs";
 
 const regimeOpposeItem = (weight = 0.58) => ({
   source: "gex-walls",
@@ -151,4 +168,90 @@ test("GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT stays in lockstep with cortex-gate.ts
   // header) -- if the real constant ever changes, this test's failure is the trigger to update
   // BOTH this file and the mirror comment citing it.
   assert.equal(GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT, 0.2);
+});
+
+// ── ORACLE PARITY (the check this file's header/comments claimed but never actually ran) ──
+//
+// cortex-condor-oppose-eval.mjs's own module header says plainly: "Keep these in lockstep with
+// the real sources named on each constant/function below -- if the real value or detail-string
+// changes, this mirror goes stale silently." The test immediately above this block ("stays in
+// lockstep with cortex-gate.ts:98") looks like it enforces that, but it only ever compares the
+// mirror's own exported constant against a SECOND hardcoded copy (0.2) written into the test --
+// never against the real `src/lib/zerodte/cortex-gate.ts` constant. Same shape for
+// CONVICTION_A_MIN_SCORE/CONVICTION_B_MIN_SCORE (real source: compose.ts) and
+// REGIME_STYLE_OPPOSE_WEIGHT (real source: gex-walls.ts): every existing test only exercises the
+// mirror against itself.
+//
+// Proven live (temporarily edited the REAL src/lib/zerodte/cortex-gate.ts constant from 0.2 to
+// 0.35, reverted after -- never committed): ALL 9 pre-existing tests in this file, including the
+// "stays in lockstep" one directly above, stayed GREEN. A real future PR that re-tunes any of
+// these thresholds in production ships the exact same way: green CI here, this audit tool
+// silently measuring against a stale threshold from then on -- the "wrong but quiet" failure mode
+// the mirror's own header names as the risk, with no test actually watching for it.
+test("ORACLE PARITY: conviction-band score floors match compose.ts's real exported constants", () => {
+  assert.equal(CONVICTION_A_MIN_SCORE, realConvictionAMinScore, "CONVICTION_A_MIN_SCORE drifted from compose.ts");
+  assert.equal(CONVICTION_B_MIN_SCORE, realConvictionBMinScore, "CONVICTION_B_MIN_SCORE drifted from compose.ts");
+});
+
+test("ORACLE PARITY: REGIME_STYLE_OPPOSE_WEIGHT matches gex-walls.ts's real exported constant", () => {
+  assert.equal(
+    REGIME_STYLE_OPPOSE_WEIGHT,
+    realRegimeStyleOpposeWeight,
+    "REGIME_STYLE_OPPOSE_WEIGHT drifted from gex-walls.ts"
+  );
+});
+
+test("ORACLE PARITY: THIN_EVIDENCE_MIN_SOURCES / THIN_EVIDENCE_SCORE_FLOOR / GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT match cortex-gate.ts's real exported constants", () => {
+  assert.equal(THIN_EVIDENCE_MIN_SOURCES, realThinEvidenceMinSources, "THIN_EVIDENCE_MIN_SOURCES drifted from cortex-gate.ts");
+  assert.equal(THIN_EVIDENCE_SCORE_FLOOR, realThinEvidenceScoreFloor, "THIN_EVIDENCE_SCORE_FLOOR drifted from cortex-gate.ts");
+  assert.equal(
+    GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT,
+    realGexWallsOpposePresenceMinWeight,
+    "GEX_WALLS_OPPOSE_PRESENCE_MIN_WEIGHT drifted from cortex-gate.ts"
+  );
+});
+
+test("ORACLE PARITY: isRegimeStyleOppose's hardcoded detail-string mark actually matches what the REAL deriveGexWallsEvidence emits", () => {
+  // Minimal CortexInputs: long-gamma posture, no walls close enough to trip the
+  // block/support path, so deriveGexWallsEvidence emits exactly one item -- the
+  // regime-style-mismatch oppose this tool's whole classification depends on recognizing.
+  const input = {
+    ticker: "SPX",
+    direction: "long",
+    now: "2026-11-14T15:00:00Z",
+    spot: 6800,
+    expectedMovePts: 30,
+    gex: {
+      asOf: "2026-11-14T15:00:00Z",
+      spot: 6800,
+      // Walls present but far from both the block (0.5x EM = 15pts) and support
+      // (0.25x EM = 7.5pts) radii, so the ladder isn't empty (which would read as an
+      // honest "absent" gap instead) but also doesn't trip the block/support items --
+      // isolating the regime-style-oppose item this test is actually about.
+      callWalls: [{ strike: 7200, pct: 5 }],
+      putWalls: [{ strike: 6400, pct: 5 }],
+      gammaFlip: 6750,
+      regimePosture: "long",
+    },
+    wallTrend: null,
+    flow: null,
+    sector: null,
+    news: null,
+    vex: null,
+    darkPool: null,
+    opening: null,
+    errors: {},
+  };
+  const realItems = deriveGexWallsEvidence(input);
+  assert.equal(realItems.length, 1, "expected exactly one regime-style-oppose item from this fixture");
+  const [realItem] = realItems;
+  assert.equal(realItem.stance, "opposes");
+  assert.equal(realItem.weight, realRegimeStyleOpposeWeight);
+  assert.equal(
+    isRegimeStyleOppose(realItem),
+    true,
+    "the mirror's hardcoded REGIME_OPPOSE_DETAIL_MARK no longer matches the REAL detail string " +
+      "gex-walls.ts emits -- classifyCondorCortexRow would now silently stop recognizing every " +
+      "real regime-style oppose"
+  );
 });
