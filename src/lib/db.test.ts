@@ -1065,3 +1065,25 @@ test("deleteUserDataForClerkId: deletes every table keyed by clerk_user_id, and 
     "must not regress to the old bare try/catch pattern that cannot contain an aborted transaction"
   );
 });
+
+// Regression: AdminBieDashboard's "Duplicate check" line used to derive its headline count
+// straight from fetchDuplicateAlertGroups' `ORDER BY n DESC LIMIT 20` sample
+// (duplicateAlerts.length), which can never exceed 20 no matter how many real duplicate
+// groups the dedup invariant has actually broken into — the same "total silently plateaus at
+// the sample LIMIT" bug class as error-sink.ts's countAuthFailures and this file's own
+// countGexRegimeEventsSince (both fixed for the identical reason; see its own test above).
+// countDuplicateAlertGroups is the exact-count sibling the admin UI's headline must use instead.
+test("countDuplicateAlertGroups runs a real, unbounded COUNT(*) — never a LIMIT-capped sample", () => {
+  const src = readFileSync(fileURLToPath(new URL("./db.ts", import.meta.url)), "utf8");
+  const start = src.indexOf("export async function countDuplicateAlertGroups");
+  assert.ok(start > 0, "countDuplicateAlertGroups exists");
+  const nextExport = src.indexOf("\nexport async function", start + 1);
+  const body = src.slice(start, nextExport > 0 ? nextExport : undefined);
+  assert.match(body, /COUNT\(\*\)/, "must run a real COUNT(*) aggregate");
+  assert.doesNotMatch(body, /LIMIT \$?\d/, "must not cap the count by an arbitrary row limit");
+  // Must count the SAME (alert_type, source_key) grouping/HAVING shape as
+  // fetchDuplicateAlertGroups, or the two numbers could disagree for a reason other than
+  // sample truncation.
+  assert.match(body, /GROUP BY alert_type, source_key/);
+  assert.match(body, /HAVING COUNT\(\*\) > 1/);
+});

@@ -96,6 +96,10 @@ type BieReportPayload = {
     source_api_attribution_pct: number;
   } | null;
   duplicate_alerts?: Array<{ alert_type: string; source_key: Record<string, unknown>; count: number }>;
+  // Real, unbounded COUNT(*) sibling of duplicate_alerts' LIMIT-20-capped sample — see
+  // countDuplicateAlertGroups' doc comment in db.ts. null = the count query failed (unknown),
+  // never conflated with a real zero.
+  duplicate_alert_groups_total?: number | null;
   stage5_proposals?: Array<{ kind: string; component: string; file: string; detail: string }>;
   auth_failures?: { total_24h: number; by_mode: Record<string, number>; recent_messages: string[] };
   confluence_outcomes?: Array<{
@@ -585,6 +589,11 @@ export function AdminBieDashboard() {
   const openIssueCount = incidents.length + (correctness?.flags.length ?? 0);
   const auditTrail = data?.audit_trail ?? null;
   const duplicateAlerts = data?.duplicate_alerts ?? [];
+  // The real, unbounded total — falls back to the capped sample's own length only when the
+  // dedicated count query itself failed (data?.duplicate_alert_groups_total is undefined/null
+  // for a reason OTHER than "zero duplicates"), so the UI never reports fewer groups than it
+  // can see in the sample it's about to render.
+  const duplicateAlertGroupsTotal = data?.duplicate_alert_groups_total ?? duplicateAlerts.length;
   const confluenceOutcomes = data?.confluence_outcomes ?? null;
   const hotTickers = data?.hot_tickers ?? [];
   const spxPlay = spxHealth?.play ?? null;
@@ -811,13 +820,13 @@ export function AdminBieDashboard() {
               total · source-API attribution: {auditTrail.source_api_attribution_pct}%{" "}
               (unpopulated by any write-path yet — honest 0, not a guess).
             </p>
-            <p className={clsx("admin-bie-coverage-note", duplicateAlerts.length > 0 && "admin-bie-error-text")}>
-              Duplicate check: {duplicateAlerts.length === 0
+            <p className={clsx("admin-bie-coverage-note", duplicateAlertGroupsTotal > 0 && "admin-bie-error-text")}>
+              Duplicate check: {duplicateAlertGroupsTotal === 0
                 ? "0 duplicate rows found — the xmax=0 / unique-index dedup on all three write-paths is holding."
-                : `${duplicateAlerts.length} duplicate group(s) found — a dedup write-path has a bug: ${duplicateAlerts
+                : `${duplicateAlertGroupsTotal} duplicate group(s) found — a dedup write-path has a bug: ${duplicateAlerts
                     .slice(0, 3)
                     .map((d) => `${d.alert_type} ×${d.count}`)
-                    .join(", ")}.`}
+                    .join(", ")}${duplicateAlertGroupsTotal > duplicateAlerts.length ? `, +${duplicateAlertGroupsTotal - duplicateAlerts.length} more group(s) not shown` : ""}.`}
             </p>
           </>
         )}
