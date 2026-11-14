@@ -33,6 +33,7 @@ export function VectorComparePlayStrip({ ticker, snapshot, liveSession, replayPa
     active: contractPicks,
     closed: closedContractPicks,
     loading: contractPicksLoading,
+    error: contractPicksError,
   } = useVectorActionablePicks(ticker, playEmit, helixFlows, liveSession, chartReplayMode);
 
   if (!snapshot && !play) return null;
@@ -66,6 +67,7 @@ export function VectorComparePlayStrip({ ticker, snapshot, liveSession, replayPa
           picks={contractPicks}
           closedPicks={closedContractPicks}
           loading={contractPicksLoading}
+          error={contractPicksError}
           spot={playEmit?.spot ?? null}
           gammaFlip={playEmit?.gammaFlip ?? null}
           replayPaused={chartReplayMode}
