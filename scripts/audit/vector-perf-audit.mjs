@@ -13,6 +13,23 @@
  * Requires instrumentation in:
  * - fetchVectorFullState (cache hit/miss logging)
  * - buildVectorStreamPayload (latency timing)
+ *
+ * **CORRECTED 2026-11-14 — this script's target endpoint, `/api/market/vector/metrics`, DOES NOT
+ * EXIST in the codebase (confirmed by `find`/`grep` across `src/app/api/market/vector/`, and
+ * across the whole `src/` tree for any cache-hit-rate/SSE-latency instrumentation matching this
+ * sample shape — none found).** This script was nonetheless marked "✓ DONE" in
+ * `docs/audit/VECTOR-PHASE2-STATUS.md`'s "All Scripts Complete" summary, alongside its own inline
+ * comment admitting the target is "hypothetical" ("In real implementation, this would be an
+ * actual instrumented endpoint"). Run as originally written, this collects ZERO real samples for
+ * its entire configured duration (default 6 hours) and writes an empty output file — which then
+ * reads as "the audit ran clean" rather than "the audit never had anything to measure", exactly
+ * the absence-as-fact trap this repo's own CLAUDE.md warns about elsewhere. Fixed to fail loudly
+ * and fast instead of silently running to completion with nothing collected: a startup warning
+ * states the endpoint is unconfirmed, and the collector aborts with a clear non-zero exit after a
+ * run of consecutive failures rather than looping for the full duration. This is NOT a rebuild —
+ * building the real `fetchVectorFullState`/`buildVectorStreamPayload` instrumentation and the
+ * route that serves it is genuine new production work, out of scope for this fix. See the status
+ * doc's corrected UNKNOWN #6 entry.
  */
 
 import fs from 'fs';
@@ -34,10 +51,17 @@ const log = (msg, level = 'INFO') => {
 };
 
 let sampleCount = 0;
+let consecutiveFailures = 0;
+// After this many consecutive unavailable/error responses (~1 minute at the default 5s interval),
+// stop looping and exit loudly instead of silently running for the full configured duration (up
+// to 6 hours) and writing an empty output file. An empty-but-clean-looking run is worse than a
+// loud failure: see the header correction above.
+const MAX_CONSECUTIVE_FAILURES = 12;
 const samples = [];
 
 (async () => {
   log('Vector performance audit — metric collection phase', 'AUDIT');
+  log('⚠ WARNING: /api/market/vector/metrics is NOT a confirmed-existing endpoint as of this writing — see the header correction note. If it 404s/errors consistently, this script will abort early rather than run silently with zero samples.', 'WARN');
   log(`Collecting samples every ${flags.interval}ms for ${flags.duration}ms (${(flags.duration / 3600000).toFixed(1)} hours)`, 'INFO');
   log(`Output: ${flags.out}`, 'INFO');
 
@@ -55,8 +79,6 @@ const samples = [];
     }
 
     try {
-      // Fetch metrics from /api/market/vector/metrics (hypothetical endpoint)
-      // In real implementation, this would be an actual instrumented endpoint
       const metricsRes = await fetch(`${flags.base}/api/market/vector/metrics`, {
         signal: AbortSignal.timeout(5000),
       }).catch(() => null);
@@ -75,15 +97,24 @@ const samples = [];
         stream.write(JSON.stringify(sample) + '\n');
         samples.push(sample);
         sampleCount++;
+        consecutiveFailures = 0;
 
         if (!flags.quiet && sampleCount % 12 === 0) { // Log every 60s at 5s interval
           log(`Sample ${sampleCount}: cache=${sample.cache_hit_rate}, sse_p50=${sample.sse_latency_p50_ms}ms`, 'INFO');
         }
       } else {
-        log(`Metrics endpoint unavailable (${metricsRes?.status || 'no response'})`, 'WARN');
+        consecutiveFailures++;
+        log(`Metrics endpoint unavailable (${metricsRes?.status || 'no response'}) — ${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES} consecutive failures`, 'WARN');
       }
     } catch (err) {
-      log(`Collection error: ${err.message}`, 'WARN');
+      consecutiveFailures++;
+      log(`Collection error: ${err.message} — ${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES} consecutive failures`, 'WARN');
+    }
+
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      console.error(`[FAIL] Aborting: ${MAX_CONSECUTIVE_FAILURES} consecutive failures fetching /api/market/vector/metrics — this endpoint likely does not exist (see header correction note). Collected ${sampleCount} real sample(s) before aborting. This is a HARD FAILURE, not a clean "no data" run — do not read the resulting (likely empty) ${flags.out} as evidence of anything.`);
+      stream.end();
+      process.exit(1);
     }
 
     // Schedule next collection
