@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmtPrice } from "@/lib/api";
 import {
+  fmtSignedDistPct,
   screenUniverse,
   screenerRegimeOf,
   type ScreenerPreset,
@@ -23,12 +24,6 @@ type Props = {
 function distPct(spot: number | null, level: number | null): number | null {
   if (spot == null || level == null || spot <= 0) return null;
   return ((level - spot) / spot) * 100;
-}
-
-function fmtDist(pct: number | null): string {
-  if (pct == null) return "—";
-  const s = pct >= 0 ? "+" : "";
-  return `${s}${pct.toFixed(1)}%`;
 }
 
 const PRESETS: Array<{ key: ScreenerPreset; label: string; hint: string }> = [
@@ -154,15 +149,15 @@ export function VectorScanner({ activeTicker, onSelect }: Props) {
                 </td>
                 <td className="vs-num">
                   {fmtPrice(row.gammaFlip)}
-                  <span className="vs-dist">{fmtDist(flipDist)}</span>
+                  <span className="vs-dist">{fmtSignedDistPct(flipDist)}</span>
                 </td>
                 <td className="vs-num vs-call">
                   {fmtPrice(row.topCallWall)}
-                  <span className="vs-dist">{fmtDist(callDist)}</span>
+                  <span className="vs-dist">{fmtSignedDistPct(callDist)}</span>
                 </td>
                 <td className="vs-num vs-put">
                   {fmtPrice(row.topPutWall)}
-                  <span className="vs-dist">{fmtDist(putDist)}</span>
+                  <span className="vs-dist">{fmtSignedDistPct(putDist)}</span>
                 </td>
               </tr>
             );

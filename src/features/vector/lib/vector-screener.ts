@@ -34,6 +34,28 @@ export function absFlipDistancePct(row: VectorUniverseRow): number | null {
   return d == null ? null : Math.abs(d);
 }
 
+/**
+ * Signed one-decimal percent for distance-to-level displays, e.g. "+1.2%" / "-0.8%" / "0.0%".
+ *
+ * BUG FIX (2026-11-14, round 551 sign-ternary audit): both call sites that render this metric
+ * (`VectorScanner.tsx`, `VectorTickerComparisonStrip.tsx`) used to compute it inline as
+ * `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`. Native `toFixed` preserves the sign of a value
+ * whose ROUNDED magnitude lands on zero (`(-0.006).toFixed(1) === "-0.0"`), so a flip/wall
+ * distance that is genuinely near-zero — spot sitting almost exactly on the level, an entirely
+ * ordinary live state, not a contrived edge case — rendered the self-contradictory "-0.0%" (or
+ * the mirror "+0.0%"): a sign asserting a direction the "0.0" magnitude itself contradicts. Same
+ * bug class, same fix already shipped for `signedWholePct` (vector-pick-live-status.ts) and
+ * `fmtPct` (fmt-money.ts): round the MAGNITUDE first, at the SAME precision as the display, then
+ * reapply the sign only if the rounded value is still nonzero — so `-0.006` and `0.006` both
+ * collapse to the honest "0.0%" with no stray prefix.
+ */
+export function fmtSignedDistPct(pct: number | null): string {
+  if (pct == null || !Number.isFinite(pct)) return "—";
+  const rounded = (Math.sign(pct) * Math.round(Math.abs(pct) * 10)) / 10;
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(1)}%`;
+}
+
 /** Strongest wall on either side (0–100 net-gamma share) — the row's structural conviction. */
 export function wallStrength(row: VectorUniverseRow): number {
   return Math.max(row.topCallPct ?? 0, row.topPutPct ?? 0);
