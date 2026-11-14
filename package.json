@@ -130,7 +130,7 @@
     "validate:spx-e2e": "node scripts/spx-dashboard-e2e-audit.mjs",
     "validate:vector-e2e": "node scripts/vector-e2e-audit.mjs",
     "validate:vector-invalidation-edge": "node --import tsx scripts/audit/vector-invalidation-edge-cases.mjs",
-    "validate:vector-pivot-scenario": "node scripts/audit/vector-pivot-scenario-drill.mjs",
+    "validate:vector-pivot-scenario": "node --import tsx scripts/audit/vector-pivot-scenario-drill.mjs",
     "validate:helix-score-signal": "node --import tsx scripts/audit/helix-score-signal.mjs",
     "validate:csp-wiring": "node scripts/check-csp-wiring.mjs",
     "validate:vector-play-invariants": "node --import tsx scripts/audit/vector-play-invariants.mjs",

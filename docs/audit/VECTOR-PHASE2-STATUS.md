@@ -185,6 +185,19 @@ unstarted** — that is genuine new production work, out of scope for this corre
 **When**: RTH after 11:30 ET (15:30 UTC) — requires spot movement  
 **Owner**: Build scenario simulator for next open
 
+**CORRECTED 2026-11-14:** Phase 1 (offline logic) previously tested a hand-rolled REIMPLEMENTATION
+of `effectivePickBias` inline in the script instead of importing the real function from
+`src/features/vector/lib/vector-pick-effective-bias.ts` — and the reimplementation had already
+drifted from production: its local epsilon was hardcoded to `0.001` vs the real `0.0008`, and it
+never checked `play.setup === "pivot"` at all, so a non-pivot play with raw bias `"neutral"` would
+have been silently misclassified by the drill's own logic (it could never have caught this, since
+it was comparing its own code to itself). Fixed to import and exercise the REAL
+`effectivePickBias`/`PIVOT_PICK_COMMIT_EPS` (requires `node --import tsx`, now reflected in the
+`validate:vector-pivot-scenario` npm script) — added scenario 5 for the previously-untested
+non-pivot-setup guard. **Phase 2 (live RTH validation against `/vector`, invalidation gates firing)
+is still genuinely not implemented** — the script's own `--live` flag still prints "not implemented
+yet" rather than silently claiming coverage it doesn't have.
+
 ### Invalidation Edge Cases (5 classes)
 
 | Case | Test | Status | Script |
@@ -310,7 +323,11 @@ and the REAL `buildGexDepthLadder`/`netDollarGammaAt` functions: **`scripts/audi
    screenshot — never actually measured CLS, tap targets, or overflow. Fixed to an honest
    capture-only check (real screenshot, no fabricated verdict). See the corrected UNKNOWN #5 table
    above.
-4. ✓ `vector-pivot-scenario-drill.mjs` — DONE
+4. `vector-pivot-scenario-drill.mjs` — Phase 1 (offline logic) **CORRECTED 2026-11-14**: now
+   imports the real `effectivePickBias`, was previously testing a stale hand-rolled copy with a
+   wrong epsilon and a missing `setup` guard. Phase 2 (live RTH) still genuinely not implemented —
+   not "DONE" in the sense this line previously implied. See the corrected "Pivot Play Scenarios"
+   entry above.
 5. `vector-invalidation-edge-cases.mjs` — **CORRECTED 2026-11-14**: was marked DONE while testing a
    hand-rolled regex against itself instead of the real `parseInvalidationLevel`. Now imports and
    calls the real function; all 11 assertions genuinely exercise production. See the corrected
