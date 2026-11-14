@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { fmtPct } from "@/lib/fmt-money";
+import { fmtPct, pctSign } from "@/lib/fmt-money";
 import type { TerminalPlay } from "./types";
 import { targetReachabilityNote } from "@/features/nighthawk/lib/target-reachability";
 import { formatPremiumCapLabel } from "@/features/nighthawk/lib/play-constraints";
@@ -84,10 +84,15 @@ export function LegacyPlayDetailPanel({ play }: { play: TerminalPlay }) {
           <span className="nh-deck-verdict-band__pnl">
             ${spot.toFixed(2)}
             {movePct != null && (
+              // BUG FIX (round 570, 2026-11-14): tone used to read the RAW movePct's sign while
+              // the text above already used the sign-safe `fmtPct` — a value like -0.03% rounds
+              // to flat "0.0%" in text but `-0.03 < 0` is still true, so the badge painted red on
+              // top of text that read zero. `pctSign` shares fmtPct's exact rounding so they can
+              // never disagree again (see fmt-money.ts's `pctSign` header for the full repro).
               <span
                 className={clsx(
-                  movePct > 0 && "nh-deck-pos",
-                  movePct < 0 && "nh-deck-neg",
+                  pctSign(movePct, 1) === "pos" && "nh-deck-pos",
+                  pctSign(movePct, 1) === "neg" && "nh-deck-neg",
                   markFlash && "neon",
                 )}
               >
@@ -96,13 +101,23 @@ export function LegacyPlayDetailPanel({ play }: { play: TerminalPlay }) {
               </span>
             )}
             {movePct == null && sinceFlagPct != null && (
-              <span className={clsx(sinceFlagPct > 0 && "nh-deck-pos", sinceFlagPct < 0 && "nh-deck-neg")}>
+              <span
+                className={clsx(
+                  pctSign(sinceFlagPct, 1) === "pos" && "nh-deck-pos",
+                  pctSign(sinceFlagPct, 1) === "neg" && "nh-deck-neg",
+                )}
+              >
                 {" "}
                 {fmtPct(sinceFlagPct, 1)} · Since flag
               </span>
             )}
             {movePct == null && sinceFlagPct == null && dayChg != null && (
-              <span className={clsx(dayChg > 0 && "nh-deck-pos", dayChg < 0 && "nh-deck-neg")}>
+              <span
+                className={clsx(
+                  pctSign(dayChg, 1) === "pos" && "nh-deck-pos",
+                  pctSign(dayChg, 1) === "neg" && "nh-deck-neg",
+                )}
+              >
                 {" "}
                 {fmtPct(dayChg, 1)} today
               </span>

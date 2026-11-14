@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   legacyZoneLabel,
+  roundedSigned1dp,
   signedDistanceDollars,
   signedDistancePct,
 } from "./legacy-play-geometry.tsx";
@@ -94,4 +95,50 @@ test("signedDistancePct: a tiny negative pct that rounds to 0.0 never prints a s
 test("signedDistancePct: genuine nonzero signed percents are unaffected", () => {
   assert.equal(signedDistancePct(2.34), "+2.3%");
   assert.equal(signedDistancePct(-2.34), "-2.3%");
+});
+
+// REGRESSION (round 570, 2026-11-14 — repo-wide toFixed(0|1)-adjacent-sign-ternary grep,
+// PlayTerminal.tsx's ManagePanel/PnlPanel and CommandDeck.tsx's session P&L cockpit). Each of
+// those call sites built a "+"/"" text prefix AND a separate bull/bear tone class off the SAME
+// raw, unrounded value, then independently truncated that raw value via `.toFixed(1)` for
+// display — so a tiny negative value (e.g. session P&L of -0.03%, or -0.03R) painted a decisive
+// "nh-deck-neg" (red) tone while its own text rendered the self-contradictory "-0.0" (native
+// `toFixed` preserves the original sign even once the rounded magnitude is exactly zero).
+// `roundedSigned1dp` is the fix: round ONCE, then derive both the sign prefix and the tone from
+// that single rounded value, so a magnitude that rounds to zero is always a signless, toneless 0.
+test("roundedSigned1dp: a tiny negative value that rounds to 0.0 collapses to a signless zero", () => {
+  const r = roundedSigned1dp(-0.03);
+  // `r` may be JS negative zero (Math.sign(-0.03) * 0 === -0) — that's fine and expected; what
+  // matters is that it behaves as zero for every comparison/formatting a call site performs.
+  assert.equal(Math.abs(r), 0, "magnitude 0.03 rounds to 0 at 1dp");
+  assert.equal(r.toFixed(1), "0.0", "never the self-contradictory '-0.0'");
+  assert.equal(r > 0 ? "+" : "", "", "no stray '+' prefix");
+  // The exact tone ternary every fixed call site now uses — must land neutral, not bear.
+  const tone = r > 0 ? "nh-deck-pos" : r < 0 ? "nh-deck-neg" : "";
+  assert.equal(tone, "", "a value that rounds to zero must never paint bull/bear — it's flat");
+});
+
+test("roundedSigned1dp: a tiny positive value that rounds to 0.0 never gets a stray '+' or bull tone", () => {
+  const r = roundedSigned1dp(0.03);
+  assert.equal(Math.abs(r), 0);
+  assert.equal(r.toFixed(1), "0.0");
+  const tone = r > 0 ? "nh-deck-pos" : r < 0 ? "nh-deck-neg" : "";
+  assert.equal(tone, "");
+});
+
+test("roundedSigned1dp: genuine nonzero signed values round normally and keep their tone", () => {
+  const pos = roundedSigned1dp(5.46);
+  assert.equal(pos, 5.5);
+  assert.equal(pos > 0 ? "nh-deck-pos" : "nh-deck-neg", "nh-deck-pos");
+
+  const neg = roundedSigned1dp(-5.46);
+  assert.equal(neg, -5.5);
+  assert.equal(neg < 0 ? "nh-deck-neg" : "nh-deck-pos", "nh-deck-neg");
+});
+
+test("roundedSigned1dp: unit-less — works identically for R-multiples (CommandDeck's session P&L)", () => {
+  // A session that is flat to within rounding (e.g. +0.02R on one leg, -0.04R on another netting
+  // to -0.02R) must never render a colored "-0.0R".
+  assert.equal(Math.abs(roundedSigned1dp(-0.02)), 0);
+  assert.equal(roundedSigned1dp(-0.02).toFixed(1), "0.0");
 });

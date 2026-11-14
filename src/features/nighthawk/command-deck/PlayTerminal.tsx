@@ -17,7 +17,7 @@ import { showsTimeStopClock, showsTrimScaleLadder } from "./terminal-guards";
 import { managementFor } from "./adapters";
 import { markStreamKind } from "./deck-session-ui";
 import { legacyPrimaryPnlPct } from "@/features/nighthawk/lib/legacy-primary-pnl";
-import { fmtPct } from "@/lib/fmt-money";
+import { fmtPct, pctSign } from "@/lib/fmt-money";
 import { useFlash, useSecondTick } from "./use-deck-live";
 import { isZeroDtePremiumTerminal, swingStatusLine } from "./terminal-display";
 import { etClock as formatEtClock } from "@/lib/et-clock";
@@ -323,7 +323,13 @@ export function PlayTerminal({
               {" · "}{play.ticker}{" "}
               <span className={clsx((markFlash || stockFlash) && "neon", stale && "nh-deck-stale-mark")}>${play.stockPrice.toFixed(2)}</span>
               {legacyPrimaryPnlPct(play) != null ? (
-                <span className={clsx(legacyPrimaryPnlPct(play)! > 0 ? "nh-deck-pos" : legacyPrimaryPnlPct(play)! < 0 ? "nh-deck-neg" : "")}>
+                // BUG FIX (round 570, 2026-11-14): tone used to read the RAW legacyPrimaryPnlPct
+                // sign while the text already used the sign-safe `fmtPct` below — the 2026-11-14
+                // fix two branches down only fixed the TEXT (via fmtPct), not the TONE, so a value
+                // that rounds to flat "0.0%" could still paint a decisive nh-deck-pos/neg badge.
+                // `pctSign` shares fmtPct's exact rounding so tone and text can never disagree —
+                // see fmt-money.ts's `pctSign` header for the full repro.
+                <span className={clsx(pctSign(legacyPrimaryPnlPct(play), 1) === "pos" && "nh-deck-pos", pctSign(legacyPrimaryPnlPct(play), 1) === "neg" && "nh-deck-neg")}>
                   {" "}{fmtPct(legacyPrimaryPnlPct(play), 1)} from entry
                 </span>
               ) : (play.status === "WATCH" || play.status === "SKIP") && play.stockMovePct != null ? (
@@ -333,17 +339,22 @@ export function PlayTerminal({
                 // Reuses the exact "Since flag" framing instead of the "from entry" text above.
                 //
                 // BUG FIX (2026-11-14, same audit pass as LegacyPlayDetailPanel.tsx's sibling fix):
-                // this and the two branches below used to build their "+"/"" prefix off the RAW
+                // this and the branch above used to build their "+"/"" prefix off the RAW
                 // signed value and hand that same raw value to a separate toFixed(1) — native
                 // toFixed preserves the original sign even when the rounded magnitude is exactly
                 // zero (`(-0.03).toFixed(1) === "-0.0"`), rendering a self-contradictory "-0.0%"
                 // for a position/underlying that has barely moved. `fmtPct` rounds the magnitude
                 // first and reapplies sign (src/lib/fmt-money.ts, fixed 2026-10-26).
-                <span className={clsx(play.stockMovePct > 0 ? "nh-deck-pos" : play.stockMovePct < 0 ? "nh-deck-neg" : "")}>
+                //
+                // BUG FIX (round 570, 2026-11-14): that fix only covered the TEXT — the TONE
+                // below still read the raw `play.stockMovePct`'s sign, so a value that rounds to
+                // flat "0.0%" (e.g. -0.03) could still paint red/green. Switched to `pctSign`,
+                // which shares fmtPct's exact rounding.
+                <span className={clsx(pctSign(play.stockMovePct, 1) === "pos" && "nh-deck-pos", pctSign(play.stockMovePct, 1) === "neg" && "nh-deck-neg")}>
                   {" "}{fmtPct(play.stockMovePct, 1)} · Since flag
                 </span>
               ) : play.stockChangePct != null ? (
-                <span className={clsx(play.stockChangePct > 0 ? "nh-deck-pos" : play.stockChangePct < 0 ? "nh-deck-neg" : "")}>
+                <span className={clsx(pctSign(play.stockChangePct, 1) === "pos" && "nh-deck-pos", pctSign(play.stockChangePct, 1) === "neg" && "nh-deck-neg")}>
                   {" "}{fmtPct(play.stockChangePct, 1)} today
                 </span>
               ) : null}

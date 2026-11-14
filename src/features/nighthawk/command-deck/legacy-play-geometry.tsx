@@ -39,9 +39,26 @@ export function signedDistanceDollars(n: number): string {
   return `${rounded > 0 ? "+" : ""}${rounded.toFixed(2)}`;
 }
 
+/**
+ * Rounds a signed value to 1dp and reapplies the true sign — a magnitude that rounds to zero
+ * collapses onto a signless 0 rather than preserving `toFixed`'s original-sign quirk. Unit-less
+ * on purpose (percent, R-multiple, dollars — any 1dp-displayed signed metric) and exported (not
+ * just inlined into `signedDistancePct` below) so a caller that needs to derive a bull/bear TONE
+ * from the exact same value its text is built from can do so without re-deriving sign from the
+ * raw, pre-rounded number — the round-569/570 Meridian/admin/command-deck audit's recurring
+ * finding: a tone ternary reading the raw sign while the adjacent text truncates via `.toFixed()`
+ * produces a self-contradictory colored "-0.0%"/"+0.0%" (or "-0.0R") for any value whose rounded
+ * magnitude is exactly zero. See `PlayTerminal.tsx`'s `ManagePanel`/`PnlPanel` and
+ * `CommandDeck.tsx`'s session P&L cockpit, which both import this to keep text and tone in
+ * lockstep.
+ */
+export function roundedSigned1dp(n: number): number {
+  return Math.sign(n) * (Math.round(Math.abs(n) * 10) / 10);
+}
+
 /** Signed 1dp percent distance, e.g. "+1.2%" / "-0.5%" / "0.0%" — never a self-contradictory "-0.0%". */
 export function signedDistancePct(n: number): string {
-  const rounded = Math.sign(n) * (Math.round(Math.abs(n) * 10) / 10);
+  const rounded = roundedSigned1dp(n);
   return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}%`;
 }
 

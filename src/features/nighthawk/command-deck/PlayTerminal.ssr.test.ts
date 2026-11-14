@@ -507,10 +507,64 @@ test("Legacy single panel: OPEN status near-zero pnlPct renders a bare '0.0% fro
   assert.match(html, /(?<!-)0\.0% from entry/);
 });
 
-test("Legacy single panel: WATCH status near-zero stockMovePct renders a bare '0.0% · Since flag', never '-0.0%'", async () => {
+// REGRESSION (round 570, 2026-11-14 — repo-wide toFixed(0|1)-adjacent-sign-ternary grep): the
+// text fix above (switching to `fmtPct`) only closed half the bug. BOTH render sites — the
+// PlayTerminal header stream (line ~325) and LegacyPlayDetailPanel's verdict band (line ~86) —
+// still derived their bull/bear TONE class from the RAW, pre-rounding `movePct`/
+// `legacyPrimaryPnlPct(play)` value, so a value like -0.03 (which `fmtPct` correctly renders as
+// flat "0.0%") still painted a decisive "nh-deck-neg" (red) badge — a flat position reading as
+// a loser. Fixed by deriving tone from `pctSign`, which shares `fmtPct`'s exact rounding.
+test("Legacy single panel: near-zero pnlPct that renders flat '0.0% from entry' paints NEITHER nh-deck-pos NOR nh-deck-neg, in both the header stream and the verdict band", async () => {
+  const html = await render(legacyPlay({ status: "OPEN", stockMovePct: -0.03, pnlPct: -0.03 }));
+  const spans = [...html.matchAll(/<span([^>]*)>\s*0\.0% from entry<\/span>/g)];
+  assert.ok(spans.length >= 2, `expected the text in both PlayTerminal's header AND LegacyPlayDetailPanel's verdict band, got ${spans.length} occurrence(s): ${html}`);
+  for (const m of spans) {
+    assert.ok(
+      !m[1].includes("nh-deck-neg") && !m[1].includes("nh-deck-pos"),
+      `a flat-rounding value must never paint a bull/bear tone, got attrs="${m[1]}"`,
+    );
+  }
+});
+
+test("Legacy single panel: a genuine negative pnlPct (-5.2%, well clear of the zero-rounding boundary) still paints nh-deck-neg — the fix doesn't neuter real signal", async () => {
+  const html = await render(legacyPlay({ status: "OPEN", stockMovePct: -5.2, pnlPct: -5.2 }));
+  const spans = [...html.matchAll(/<span([^>]*)>\s*-5\.2% from entry<\/span>/g)];
+  assert.ok(spans.length >= 2, `expected both render sites, got ${spans.length}: ${html}`);
+  for (const m of spans) {
+    assert.ok(m[1].includes("nh-deck-neg"), `a genuine loss must still paint nh-deck-neg, got attrs="${m[1]}"`);
+  }
+});
+
+test("Legacy single panel: WATCH status near-zero stockMovePct renders a bare '0.0% · Since flag', never '-0.0%', and paints neither tone", async () => {
   const html = await render(legacyPlay({ status: "WATCH", stockMovePct: -0.03, pnlPct: null }));
   assert.doesNotMatch(html, /-0\.0%/, `must never render a self-contradictory signed zero, got: ${html}`);
   assert.match(html, /0\.0% · Since flag/);
+  // Same round-570 tone gap as the "from entry" test above, now on the WATCH/SKIP "Since flag"
+  // branch in both PlayTerminal's header and LegacyPlayDetailPanel's verdict band.
+  const spans = [...html.matchAll(/<span([^>]*)>\s*0\.0% · Since flag<\/span>/g)];
+  assert.ok(spans.length >= 2, `expected both render sites, got ${spans.length}: ${html}`);
+  for (const m of spans) {
+    assert.ok(
+      !m[1].includes("nh-deck-neg") && !m[1].includes("nh-deck-pos"),
+      `a flat-rounding value must never paint a bull/bear tone, got attrs="${m[1]}"`,
+    );
+  }
+});
+
+test("Legacy single panel: near-zero stockChangePct ('today' branch) renders flat and toneless in both render sites", async () => {
+  const html = await render(
+    legacyPlay({ status: "OPEN", pnlPct: null, stockMovePct: null, stockChangePct: -0.03 }),
+  );
+  assert.doesNotMatch(html, /-0\.0% today/, `must never render a self-contradictory signed zero, got: ${html}`);
+  assert.match(html, /0\.0% today/);
+  const spans = [...html.matchAll(/<span([^>]*)>\s*0\.0% today<\/span>/g)];
+  assert.ok(spans.length >= 2, `expected both render sites, got ${spans.length}: ${html}`);
+  for (const m of spans) {
+    assert.ok(
+      !m[1].includes("nh-deck-neg") && !m[1].includes("nh-deck-pos"),
+      `a flat-rounding value must never paint a bull/bear tone, got attrs="${m[1]}"`,
+    );
+  }
 });
 
 // Mobile fallback for the Structure Ladder / Ask Largo read (2026-09-13, operator report: tapping
