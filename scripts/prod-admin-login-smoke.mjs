@@ -142,7 +142,11 @@ async function main() {
     report.ok =
       report.steps.every((s) => s.ok !== false) &&
       report.adminMe.status === 200 &&
-      report.adminMe.body?.role === "admin" &&
+      // GET /api/admin/me (admin-access.ts's getAdminStatus) returns { admin: boolean, email },
+      // never a `role` string — confirmed live 2026-11-14 (admin.body === {"admin":true,"email":
+      // "..."}) . The old `.role === "admin"` check read `undefined === "admin"` on every real
+      // run, so this smoke test reported FAIL on a fully successful admin login, every time.
+      report.adminMe.body?.admin === true &&
       !hasErrorBoundary;
 
     await browser.close();
