@@ -4,8 +4,39 @@ import useSWR from "swr";
 import { clsx } from "clsx";
 import { fetchMarketIndices } from "@/lib/api";
 
-function fmtPct(n: number): string {
-  return `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
+/**
+ * Round to one decimal FIRST, then decide the sign/tone from that rounded value — not from the
+ * raw `n`.
+ *
+ * BUG FIX (2026-11-14, round 551 sign-ternary audit): `fmtPct` used to read the "+" prefix off
+ * the RAW `n >= 0`, then feed that same raw value to `.toFixed(1)` separately. Native `toFixed`
+ * preserves the sign of a value whose rounded magnitude is exactly zero
+ * (`(-0.03).toFixed(1) === "-0.0"`), so a VIX session move that is genuinely near-flat — an
+ * ordinary, frequent state, not a contrived edge case — rendered the self-contradictory "-0.0%"
+ * text. Worse, the color span below keyed off that SAME raw `n >= 0` with only a two-way
+ * red/green split and no neutral option, so the identical near-flat move also painted the figure
+ * a hard color despite its own text reading as flat. `roundedPct`/`vixChangeTone` share the one
+ * rounding step so text and color can never disagree again.
+ */
+export function roundedPct(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export function fmtPct(n: number): string {
+  const rounded = roundedPct(n);
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(1)}%`;
+}
+
+/** VIX has no bull/bear sense of its own — "rising" (fear) reads as a warning color, "falling"
+ *  as calm, and a genuinely flat session reads as neutral, never defaulting to either hard color. */
+export type VixChangeTone = "rising" | "falling" | "flat";
+
+export function vixChangeTone(n: number): VixChangeTone {
+  const rounded = roundedPct(n);
+  if (rounded > 0) return "rising";
+  if (rounded < 0) return "falling";
+  return "flat";
 }
 
 /**
@@ -52,10 +83,11 @@ export function HelixRegimeRibbon({ className }: { className?: string }) {
         VIX {vix.price.toFixed(1)}
       </span>
       <span
-        className={clsx(
-          "font-mono text-[10px] tabular-nums",
-          vix.change_pct != null && vix.change_pct >= 0 ? "text-[#ff5c78]" : "text-emerald-400"
-        )}
+        className={clsx("font-mono text-[10px] tabular-nums", {
+          "text-[#ff5c78]": vix.change_pct != null && vixChangeTone(vix.change_pct) === "rising",
+          "text-emerald-400": vix.change_pct != null && vixChangeTone(vix.change_pct) === "falling",
+          "text-mute": vix.change_pct == null || vixChangeTone(vix.change_pct) === "flat",
+        })}
       >
         {vix.change_pct != null ? fmtPct(vix.change_pct) : "—"}
       </span>
