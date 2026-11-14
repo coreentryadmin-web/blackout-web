@@ -7,7 +7,7 @@ import type {
   MeridianTimelineItem,
 } from "@/features/meridian/lib/meridian-types";
 import { LargoPreEarningsPackCard } from "@/features/largo/components/LargoPreEarningsPackCard";
-import { fmtPct } from "./MeridianDesk";
+import { fmtPct, pctBullBearTone } from "./MeridianDesk";
 import {
   MeridianAnalyticsBanner,
   MeridianDataCard,
@@ -35,11 +35,6 @@ export const EARNINGS_TABS: Array<{ id: EarningsTab; label: string }> = [
   { id: "positioning", label: "Positioning" },
   { id: "history", label: "History" },
 ];
-
-function fmtSurprisePct(n: number | null): string {
-  if (n == null || !Number.isFinite(n)) return "—";
-  return `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
-}
 
 function methodLabel(method: string | null): string | null {
   if (!method) return null;
@@ -268,15 +263,15 @@ export function MeridianEarningsTabs({
                   {cal.eps_surprise_pct != null && (
                     <MeridianKV
                       label="EPS surprise"
-                      value={fmtSurprisePct(cal.eps_surprise_pct)}
-                      tone={cal.eps_surprise_pct >= 0 ? "bull" : "bear"}
+                      value={fmtPct(cal.eps_surprise_pct)}
+                      tone={pctBullBearTone(cal.eps_surprise_pct)}
                     />
                   )}
                   {cal.revenue_surprise_pct != null && (
                     <MeridianKV
                       label="Rev surprise"
-                      value={fmtSurprisePct(cal.revenue_surprise_pct)}
-                      tone={cal.revenue_surprise_pct >= 0 ? "bull" : "bear"}
+                      value={fmtPct(cal.revenue_surprise_pct)}
+                      tone={pctBullBearTone(cal.revenue_surprise_pct)}
                     />
                   )}
                   {(cal.eps_method || cal.revenue_method) && (
@@ -305,14 +300,14 @@ export function MeridianEarningsTabs({
                     <MeridianKV
                       label="EPS est YoY"
                       value={fmtPct(enrichment.earnings_yoy.eps_yoy_pct)}
-                      tone={enrichment.earnings_yoy.eps_yoy_pct >= 0 ? "bull" : "bear"}
+                      tone={pctBullBearTone(enrichment.earnings_yoy.eps_yoy_pct)}
                     />
                   )}
                   {enrichment.earnings_yoy.revenue_yoy_pct != null && (
                     <MeridianKV
                       label="Revenue est YoY"
                       value={fmtPct(enrichment.earnings_yoy.revenue_yoy_pct)}
-                      tone={enrichment.earnings_yoy.revenue_yoy_pct >= 0 ? "bull" : "bear"}
+                      tone={pctBullBearTone(enrichment.earnings_yoy.revenue_yoy_pct)}
                     />
                   )}
                 </ul>

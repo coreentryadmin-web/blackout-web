@@ -61,9 +61,33 @@ const fetcher = (url: string) =>
 type FilterKind = "all" | MeridianEventKind | "watchlist" | "board" | "mega_cap";
 type DeskView = "timeline" | "analytics";
 
+/**
+ * BUG FIX (2026-11-14, round 551 sign-ternary audit): `fmtPct` used to read the "+" prefix off
+ * the RAW `n >= 0`, then feed that same raw value to `.toFixed(1)` separately. Native `toFixed`
+ * preserves the sign of a value whose rounded magnitude is exactly zero
+ * (`(-0.02).toFixed(1) === "-0.0"`), so a genuinely near-flat EPS/revenue delta — ordinary, not
+ * contrived — rendered the self-contradictory "-0.0%". `MeridianEarningsTabs.tsx` compounded
+ * this: several call sites there ALSO derived a `bull`/`bear` tone off the SAME raw `n >= 0`
+ * with no neutral option, so the same near-flat value painted a hard color despite its own text
+ * reading flat. `pctBullBearTone` shares this rounding so text and tone can never disagree.
+ */
+function roundedPct1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
 function fmtPct(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  return `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
+  const rounded = roundedPct1(n);
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(1)}%`;
+}
+
+export function pctBullBearTone(n: number | null | undefined): "bull" | "bear" | "neutral" {
+  if (n == null || !Number.isFinite(n)) return "neutral";
+  const rounded = roundedPct1(n);
+  if (rounded > 0) return "bull";
+  if (rounded < 0) return "bear";
+  return "neutral";
 }
 
 
