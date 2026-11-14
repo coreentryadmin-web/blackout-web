@@ -63,9 +63,39 @@ function fmtPrice(v: number | null): string {
   if (v === null) return "—";
   return v >= 1000 ? v.toFixed(0) : v >= 10 ? v.toFixed(2) : v.toFixed(3);
 }
-function fmtSignedPct(v: number | null, dp = 1): string {
-  if (v === null) return "—";
-  return `${v >= 0 ? "+" : ""}${v.toFixed(dp)}%`;
+/** Round to `dp` decimals FIRST, then decide sign/tone off that rounded value. */
+export function roundedPctAt(v: number, dp: number): number {
+  const factor = 10 ** dp;
+  return Math.round(v * factor) / factor;
+}
+
+/**
+ * BUG FIX (2026-11-14, round 551 sign-ternary audit): `fmtSignedPct` used to read the "+" prefix
+ * off the RAW `v >= 0`, then feed that same raw value to `.toFixed(dp)` separately. Native
+ * `toFixed` preserves the sign of a value whose rounded magnitude is exactly zero
+ * (`(-0.02).toFixed(1) === "-0.0"`), so a genuinely near-flat distance/reaction/upside — ordinary
+ * live-market noise, not a contrived edge case — rendered the self-contradictory "-0.0%". Worse,
+ * three call sites in this file (gamma-wall ladder distance, earnings-reaction bar, price-target
+ * upside) each independently keyed their own color off the SAME raw `v >= 0` with only a two-way
+ * bull/bear split, so the identical near-flat value also painted a hard color despite its own
+ * text reading flat. `pctTone` derives from the SAME rounded value `fmtSignedPct` uses, so text
+ * and color can never disagree again.
+ */
+export function fmtSignedPct(v: number | null, dp = 1): string {
+  if (v === null || !Number.isFinite(v)) return "—";
+  const rounded = roundedPctAt(v, dp);
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded.toFixed(dp)}%`;
+}
+
+export type PctTone = "bull" | "bear" | "flat";
+
+export function pctTone(v: number | null, dp = 1): PctTone {
+  if (v === null || !Number.isFinite(v)) return "flat";
+  const rounded = roundedPctAt(v, dp);
+  if (rounded > 0) return "bull";
+  if (rounded < 0) return "bear";
+  return "flat";
 }
 
 /* ── Count-up number ──────────────────────────────────────────────────────────────────
@@ -416,7 +446,9 @@ export function MeridianStructureLadder({
             </span>
             <span className="mv-ladder-bar" />
             <span className="mv-ladder-value">{fmtPrice(l.value)}</span>
-            <span className={`mv-ladder-dist ${l.distPct === null ? "" : l.distPct >= 0 ? "mv-bull" : "mv-bear"}`}>
+            <span
+              className={`mv-ladder-dist ${l.distPct === null ? "" : pctTone(l.distPct) === "flat" ? "mv-neutral" : pctTone(l.distPct) === "bull" ? "mv-bull" : "mv-bear"}`}
+            >
               {l.key === "spot" ? "" : fmtSignedPct(l.distPct)}
             </span>
           </button>
@@ -465,7 +497,9 @@ export function MeridianBeatHistory({
               <span className={`mv-beat-surprise ${p.beat === null ? "" : p.beat ? "mv-bull" : "mv-bear"}`}>
                 {p.surprisePct === null ? "—" : fmtSignedPct(p.surprisePct)}
               </span>
-              <span className={`mv-beat-reaction ${p.reactionPct === null ? "" : p.reactionPct >= 0 ? "mv-bull" : "mv-bear"}`}>
+              <span
+                className={`mv-beat-reaction ${p.reactionPct === null ? "" : pctTone(p.reactionPct) === "flat" ? "mv-neutral" : pctTone(p.reactionPct) === "bull" ? "mv-bull" : "mv-bear"}`}
+              >
                 {fmtSignedPct(p.reactionPct)}
                 {/* An assumed anchoring is marked, never silently presented as measured. */}
                 {p.reactionAssumed && <span className="mv-beat-assumed" aria-hidden="true">~</span>}
@@ -563,7 +597,7 @@ export function MeridianTargetRail({
       <div className="mv-rail-head">
         <span className="mv-rail-title">Price targets</span>
         {rail.upsidePct !== null && (
-          <span className={rail.upsidePct >= 0 ? "mv-bull" : "mv-bear"}>
+          <span className={pctTone(rail.upsidePct) === "flat" ? "mv-neutral" : pctTone(rail.upsidePct) === "bull" ? "mv-bull" : "mv-bear"}>
             {fmtSignedPct(rail.upsidePct)} to consensus
           </span>
         )}
