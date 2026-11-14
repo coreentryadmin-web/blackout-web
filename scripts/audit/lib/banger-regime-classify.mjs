@@ -13,6 +13,17 @@
  * fabricated label — same discipline as production's own comment on this exact point.
  *
  * PURE AND TOTAL: no IO, no clock, no throw.
+ *
+ * FINDINGS 2026-11-14: the two constants below were a silent, un-verified copy of production's
+ * own module-private `MIN_BARS_FOR_STACK`/`EMA_SLOPE_WINDOW` (`swing-ingest.ts`) — correct when
+ * written, but nothing would have caught either one drifting out of sync with production (those
+ * constants aren't exported, so a direct import/assertion on the number itself isn't possible).
+ * `banger-regime-classify.test.mjs` now carries a BEHAVIORAL oracle-parity test instead: it
+ * imports the REAL `emaStackFromCloses` live from `swing-ingest.ts` and asserts this file's own
+ * `emaStackFromCloses` agrees byte-for-byte across the MIN_BARS_FOR_STACK boundary (54 vs 55
+ * bars) and on a representative longer series — pinning both constants against drift without
+ * needing them exported, same discipline as every other "copy, not import" reconstruction this
+ * toolkit uses (see `swing-loss-taxonomy-segment.mjs`'s regime reconstruction).
  */
 
 const MIN_BARS_FOR_STACK = 55; // 50-EMA + a slope window, same threshold production uses.
