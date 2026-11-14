@@ -52,10 +52,23 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-/** True when `spot` is usable as a side constraint. Mirrors production's own guard exactly. */
+/**
+ * True when `spot` is usable as a side constraint. Mirrors production's own guard exactly —
+ * `typeof spot === "number"`, not merely "coercible to one".
+ *
+ * DRIFT FOUND 2026-11-14: this used to be `num(spot) != null && num(spot) > 0`, which — unlike
+ * production's strict `typeof` check — accepts a numeric STRING (e.g. `"100"`) as constrained.
+ * Every actual caller today pre-coerces `spot` to a real number before it reaches this module
+ * (`data-validator.mjs`'s own `num()`, or a JSON `spot` field that already deserializes as a JS
+ * number), so this never fired in practice — but the file's own header says this "MUST STAY
+ * BYTE-FOR-BYTE EQUIVALENT to production's `wallsFromStrikeTotals`", and on a string spot it
+ * silently wasn't: a numeric-string spot made this module side-constrain when production would
+ * not, which flips which strike wins the wall on an asymmetric book (proven in
+ * gex-wall-invariants.test.mjs's ORACLE PARITY case). Tightened to match production exactly so a
+ * future caller that passes an unparsed field can't silently disagree with the server.
+ */
 export function canConstrain(spot) {
-  const s = num(spot);
-  return s != null && s > 0;
+  return typeof spot === "number" && Number.isFinite(spot) && spot > 0;
 }
 
 /**
@@ -81,7 +94,6 @@ export function canConstrain(spot) {
  */
 export function wallsFromStrikeTotals(strikeTotals, spot) {
   const constrained = canConstrain(spot);
-  const s = num(spot);
   let callWall = null;
   let putWall = null;
   let maxPos = 0;
@@ -98,16 +110,23 @@ export function wallsFromStrikeTotals(strikeTotals, spot) {
   const sortedEntries = Object.entries(strikeTotals || {}).sort(
     ([sa], [sb]) => Number(sa) - Number(sb)
   );
+  // Number(...) directly, exactly like production — NOT the lenient `num()` helper above (which
+  // treats null/undefined/"" as "absent" and skips them). Production's `Number(gRaw)` on a null
+  // yields 0 (finite) and keeps scanning the strike with g=0; that never changes callWall/putWall
+  // here (accumulators start at 0 and the comparisons are strict > / <), so this is a difference
+  // in `n` bookkeeping only, not in the returned wall — but matching the real parsing exactly is
+  // what makes the byte-for-byte claim actually true rather than "true for every input tried so
+  // far".
   for (const [strikeStr, gRaw] of sortedEntries) {
-    const strike = num(strikeStr);
-    const g = num(gRaw);
-    if (strike == null || g == null) continue;
+    const strike = Number(strikeStr);
+    const g = Number(gRaw);
+    if (!Number.isFinite(strike) || !Number.isFinite(g)) continue;
     n += 1;
-    if (g > maxPos && (!constrained || strike > s)) {
+    if (g > maxPos && (!constrained || strike > spot)) {
       maxPos = g;
       callWall = strike;
     }
-    if (g < maxNeg && (!constrained || strike < s)) {
+    if (g < maxNeg && (!constrained || strike < spot)) {
       maxNeg = g;
       putWall = strike;
     }
