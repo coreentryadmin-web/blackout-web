@@ -29,7 +29,7 @@ const HISTORY_DIR = new URL("../../../docs/audit/history/zerodte-flow/", import.
 // what `dteFromExpiry`'s optional `nowMs` parameter exists for) — point-in-time correct
 // regardless of how long ago the collector actually ran. Every consumer of this loader gets the
 // fix automatically; no call site needs to change.
-function dteFromExpiryAsOf(expiryYmd, asOfMs) {
+export function dteFromExpiryAsOf(expiryYmd, asOfMs) {
   const expiryMs = Date.parse(`${String(expiryYmd ?? "").slice(0, 10)}T00:00:00Z`);
   if (!Number.isFinite(expiryMs) || !Number.isFinite(asOfMs)) return undefined;
   // Mirror flow-dte.ts's dteFromExpiry exactly (ET-session-anchored whole-day diff), just with
