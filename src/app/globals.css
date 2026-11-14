@@ -13668,9 +13668,6 @@ html.product-shell .nav-mega {
   .vector-contract-pick-drift-down {
     @apply text-rose-300;
   }
-  .vector-contract-pick-drift-flat {
-    @apply text-white/50;
-  }
   .vector-pick-action-chip {
     @apply shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide;
   }
@@ -13763,9 +13760,6 @@ html.product-shell .nav-mega {
   }
   .vector-pick-stat-delta--down {
     @apply text-rose-300;
-  }
-  .vector-pick-stat-delta--flat {
-    @apply text-white/50;
   }
   .vector-contract-pick-rank {
     @apply font-mono text-[10px] text-white/40;
@@ -24314,6 +24308,10 @@ html.product-shell .nav-mega {
 .thermal-triple-spot-chg.is-down {
   color: #ff2d55;
   text-shadow: 0 0 10px rgba(255, 45, 85, 0.28);
+}
+
+.thermal-triple-spot-chg.is-flat {
+  color: #9fb4d4;
 }
 
 .thermal-triple-spot--head {
