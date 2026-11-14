@@ -1139,12 +1139,19 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 });
 
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
+  // Rolling relative dates — a fixed calendar as_of goes "ancient" once wall-clock passes the
+  // 60-day FUNDAMENTALS_ANCIENT_CEILING_MS (this test failed on main 2026-11-14 with as_of 2026-09-15).
+  const baseDateMs = Date.now() - 5 * 24 * 60 * 60 * 1000;
+  const asOfDate = new Date(baseDateMs).toISOString().slice(0, 10);
+  const readMs = baseDateMs + 24 * 60 * 60 * 1000;
+
   const line = shortInterestCoaching(
     ctx({
+      readMs,
       ecosystem: {
         ticker: "NRG",
         arsenal: {
-          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: "2026-09-15" },
+          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: asOfDate },
         },
       } as SwingPlayBriefContext["ecosystem"],
     }),
