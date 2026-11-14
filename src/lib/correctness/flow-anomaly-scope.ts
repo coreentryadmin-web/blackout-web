@@ -5,6 +5,7 @@ import {
   SKEW_RATIO_THRESHOLD,
   SKEW_RATIO_NEAR_MISS_FLOOR,
   SKEW_MIN_TOTAL_PREMIUM,
+  ONE_SIDED_RATIO,
 } from "@/app/api/cron/market-regime-detector/flow-anomaly-detection";
 
 // ---------------------------------------------------------------------------
@@ -27,14 +28,28 @@ import {
 // detectFlowAnomalies' classification loop (own grouping, own accumulation, own
 // branch order) — it does NOT import or call detectFlowAnomalies, so a bug
 // introduced into that loop cannot also be present here by construction. It DOES
-// import the four exported THRESHOLD CONSTANTS from flow-anomaly-detection.ts —
-// those are policy numbers ($2M, 10:1, $500k, the 50% near-miss factor), not
-// logic, and route.ts / flow-anomaly-near-misses.ts already treat that file as
-// the single source of truth for them (route.ts imports LARGE_PRINT_THRESHOLD /
-// SKEW_RATIO_THRESHOLD directly for its own DEDUP_SUPPRESSED near-miss path).
-// Duplicating the numbers instead of importing them would make a DELIBERATE
-// threshold change (e.g. $2M -> $2.5M) look like a bug here until this file was
-// separately edited — a maintenance hazard, not an independence gain.
+// import the exported THRESHOLD CONSTANTS (and the ONE_SIDED_RATIO sentinel) from
+// flow-anomaly-detection.ts — those are policy numbers ($2M, 10:1, $500k, the 50%
+// near-miss factor, the 99:1 one-sided-book stand-in), not logic, and route.ts /
+// flow-anomaly-near-misses.ts already treat that file as the single source of truth
+// for them (route.ts imports LARGE_PRINT_THRESHOLD / SKEW_RATIO_THRESHOLD directly
+// for its own DEDUP_SUPPRESSED near-miss path). Duplicating the numbers instead of
+// importing them would make a DELIBERATE threshold change (e.g. $2M -> $2.5M) look
+// like a bug here until this file was separately edited — a maintenance hazard, not
+// an independence gain.
+//
+// BUG FIX (2026-11-14): ONE_SIDED_RATIO was exactly this maintenance hazard until now
+// — the one-sided-book sentinel (the opposite side has zero premium, so the true
+// ratio is undefined) was a bare literal `99` in classifyFlowAnomalies() below
+// instead of the imported constant, even though this comment block already names
+// "duplicating the numbers" as the failure mode to avoid. It happened to equal 99
+// when this file was written, so the duplication was silent; a future retune of the
+// real ONE_SIDED_RATIO sentinel would make this shadow recompute disagree with
+// detectFlowAnomalies on every one-sided-book ticker, and flows-verifier.ts's
+// cross-tool diff (diffClassifiedLists/classificationDiffIsClean) would FLAG a
+// value mismatch that is really this file's own drift, not a real regression — a
+// false positive wasting a future audit cycle on a phantom. Fixed by importing the
+// real constant, same as its threshold siblings.
 // ---------------------------------------------------------------------------
 
 export type FlowAnomalyType = "LARGE_PREMIUM_PRINT" | "DIRECTIONAL_FLOW_SKEW";
@@ -117,8 +132,8 @@ export function classifyFlowAnomalies(rows: FlowPrintInput[]): {
     // the real detector requires before it computes a ratio at all.
     const total = callPrem + putPrem;
     if (total >= SKEW_MIN_TOTAL_PREMIUM) {
-      const callRatio = putPrem > 0 ? callPrem / putPrem : callPrem > 0 ? 99 : 0;
-      const putRatio = callPrem > 0 ? putPrem / callPrem : putPrem > 0 ? 99 : 0;
+      const callRatio = putPrem > 0 ? callPrem / putPrem : callPrem > 0 ? ONE_SIDED_RATIO : 0;
+      const putRatio = callPrem > 0 ? putPrem / callPrem : putPrem > 0 ? ONE_SIDED_RATIO : 0;
 
       if (callRatio >= SKEW_RATIO_THRESHOLD) {
         anomalies.push({ anomaly_type: "DIRECTIONAL_FLOW_SKEW", ticker, direction: "bullish", metric_value: round2(callRatio) });
