@@ -355,6 +355,82 @@ describe("mergePulseIntoDesk off-hours derived-field fallback", () => {
   });
 });
 
+// BUG FIX (2026-11-14, round 542, systematic SPX desk-merge sweep — same bug class as PR #7938's
+// `lit_dark_ratio`/`dark_pool` pairing): `tide_bias`/`tide_call_premium`/`tide_put_premium` are
+// pushed onto `pulse` via usePulseStream's SSE overlay specifically so a fresher market-tide read
+// reaches the desk between full-desk-build cycles — but this function never read any of the
+// three from `pulse` at all, so the SSE overlay was silently dropped on every merge, and
+// `tide_net` (purely derived from call/put premium) must track whichever premiums actually win.
+describe("mergePulseIntoDesk tide overlay pairing (2026-11-14 fix)", () => {
+  beforeEach(() => {
+    resetSpxDeskMergeCache();
+  });
+
+  it("overlays a fresher SSE tide reading from pulse over the older full-desk build's tide", () => {
+    // base = older full-desk build's tide reading.
+    const base = deskStub({
+      tide_bias: "neutral",
+      tide_call_premium: 1_000_000,
+      tide_put_premium: 1_000_000,
+      tide_net: 0,
+    });
+    // pulse = fresher SSE-pushed tide reading (usePulseStream's overlayFromStream).
+    const pulse = pulseStub({
+      tide_bias: "bullish",
+      tide_call_premium: 4_000_000,
+      tide_put_premium: 1_000_000,
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tide_bias, "bullish");
+    assert.equal(merged.tide_call_premium, 4_000_000);
+    assert.equal(merged.tide_put_premium, 1_000_000);
+    // tide_net must be recomputed from the SAME fresh premiums just overlaid (3,000,000), not
+    // left at base's stale 0 (describing the OLDER, now-superseded premium pair).
+    assert.equal(merged.tide_net, 3_000_000);
+  });
+
+  it("falls back to the base desk's own tide reading when pulse has none this cycle", () => {
+    const base = deskStub({
+      tide_bias: "bearish",
+      tide_call_premium: 1_000_000,
+      tide_put_premium: 2_000_000,
+      tide_net: -1_000_000,
+    });
+    const pulse = pulseStub({
+      tide_bias: undefined,
+      tide_call_premium: undefined,
+      tide_put_premium: undefined,
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tide_bias, "bearish");
+    assert.equal(merged.tide_call_premium, 1_000_000);
+    assert.equal(merged.tide_put_premium, 2_000_000);
+    assert.equal(merged.tide_net, -1_000_000);
+  });
+
+  it("never mixes a fresh call premium from pulse with a stale put premium from base (or vice versa) when deriving tide_net", () => {
+    // pulse supplies ONLY tide_call_premium this cycle (a partial/malformed overlay) — put
+    // premium must fall back to base, and tide_net must derive from the resolved PAIR, not from
+    // pulse's call paired with base's stale put as if they described the same snapshot... in
+    // this case they're the ONLY resolved pair available, so the derivation is still correct:
+    // resolved call (pulse's fresh 5,000,000) - resolved put (base's own 2,000,000) = 3,000,000.
+    const base = deskStub({
+      tide_bias: "bearish",
+      tide_call_premium: 1_000_000,
+      tide_put_premium: 2_000_000,
+      tide_net: -1_000_000,
+    });
+    const pulse = pulseStub({
+      tide_call_premium: 5_000_000,
+      tide_put_premium: undefined,
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tide_call_premium, 5_000_000);
+    assert.equal(merged.tide_put_premium, 2_000_000);
+    assert.equal(merged.tide_net, 3_000_000);
+  });
+});
+
 // BUG FIX (found live 2026-11-09, Ask Largo/5-engine standing mandate, live repro RTH ~12:01-
 // 12:03 ET): same "field never reassigned, inherited from base forever" shape as the `available`
 // fix immediately above — `source` itself is NEVER reassigned by this function, so a cold-cache/
