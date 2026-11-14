@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T20:41:42.081Z",
+  "updated_at": "2026-11-14T22:31:31.857Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T20:41:04.421Z"
+      "released_at": "2026-11-14T22:31:11.386Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T20:41:14.330Z",
-      "lease_until": "2026-11-14T20:42:14.330Z",
+      "claimed_at": "2026-11-14T22:31:16.725Z",
+      "lease_until": "2026-11-14T22:32:16.725Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T20:41:14.334Z"
+      "released_at": "2026-11-14T22:31:16.734Z"
     }
   },
   "reviews": {
@@ -83,85 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "c59467bd88edfcff70e8185baecf8b0cfc8eb6b2",
+    "last_main_sha": "86de6a25bff31cc9e1ada6d048e1d2e14fbcaf1e",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T20:25:33Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43637327499",
-    "last_deploy_sha": "c59467bd88edfcff70e8185baecf8b0cfc8eb6b2"
+    "last_deploy_at": "2026-11-14T22:28:25Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43648265370",
+    "last_deploy_sha": "c183e3b25b7c77d15e629dd5ec1cd0d7dcc38531"
   },
   "events": [
-    {
-      "at": "2026-11-01T05:37:29.455Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T05:37:33.690Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T06:37:40.397Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T06:37:44.463Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T06:37:48.031Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T09:04:40.725Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T09:04:46.412Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T09:04:51.931Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T10:08:44.534Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:08:48.808Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:08:52.773Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:19:09.283Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
     {
       "at": "2026-11-01T10:19:14.746Z",
       "type": "context_sync",
@@ -1289,108 +1217,100 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-14T22:21:53.783Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T22:21:58.505Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T22:21:58.510Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T22:22:03.458Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T22:22:08.198Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T22:22:12.789Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T22:31:11.386Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T22:31:16.732Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T22:31:16.734Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T22:31:21.871Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T22:31:26.945Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T22:31:31.857Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
     }
   ],
   "open_prs": [
     {
-      "number": 8054,
-      "title": "fix(audit): vector-phase1-rth-monitor.mjs could never produce a real metric",
-      "branch": "fix/round599-vector-phase1-monitor-bugs",
+      "number": 8062,
+      "title": "fix(a11y): GEX heatmap native ticker sheet gains a real focus trap",
+      "branch": "fix/round613-gex-ticker-sheet-focus-trap",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T20:27:16Z"
+      "updated_at": "2026-11-14T22:28:38Z"
     },
     {
-      "number": 8052,
-      "title": "fix(audit): vector-bead-probe.mjs read admin health at field paths that never existed",
-      "branch": "fix/round599-admin-route-drift-2",
+      "number": 8061,
+      "title": "chore: agent-state heartbeat sync",
+      "branch": "chore/agent-state-sync-20261114-2222",
       "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
+      "agent": "human",
+      "draft": true,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T20:26:25Z"
-    },
-    {
-      "number": 8048,
-      "title": "fix(audit): spx-tape-aggressor.mjs now imports the real aggressor rule instead of a hand-copied mirror, and its stale \"shipped rule\" framing is corrected",
-      "branch": "fix/round598-spx-tape-aggressor-mirror",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/FAILURE",
-      "updated_at": "2026-11-14T20:31:16Z"
-    },
-    {
-      "number": 8030,
-      "title": "fix(audit): heatmap-matrix-audit.mjs's deriveWalls never got heatmap-verifier.ts's 2026-11-01 tie-break fix",
-      "branch": "fix/round598-oracle-parity-batch3",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/FAILURE",
-      "updated_at": "2026-11-14T20:30:48Z"
-    },
-    {
-      "number": 8027,
-      "title": "fix(audit): prod-admin-login-smoke checked a role field /api/admin/me never returns",
-      "branch": "fix/round597-admin-route-drift",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T20:23:13Z"
-    },
-    {
-      "number": 8025,
-      "title": "fix(audit): gex-wall-invariants.mjs's wallsFromStrikeTotals had an unverified type-coercion drift from production",
-      "branch": "fix/round596-oracle-parity-batch2",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/FAILURE",
-      "updated_at": "2026-11-14T20:15:30Z"
-    },
-    {
-      "number": 8024,
-      "title": "fix(audit): thermal-matrix-validator.mjs's ported zeroGammaFlip/wallsFromStrikeTotals had drifted from production",
-      "branch": "fix/round595-thermal-matrix-mirror-parity",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/FAILURE",
-      "updated_at": "2026-11-14T20:14:10Z"
-    },
-    {
-      "number": 8023,
-      "title": "docs(audit): fix dangling thermal-wall-divergence-probe.mjs reference in Thermal RTH plan",
-      "branch": "fix/round595-thermal-doc-and-parity",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/FAILURE",
-      "updated_at": "2026-11-14T20:12:08Z"
-    },
-    {
-      "number": 8018,
-      "title": "fix: vector-pivot-scenario-drill.mjs now imports real effectivePickBias",
-      "branch": "fix/round593-vector-pivot-drill-stale-logic",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/FAILURE",
-      "updated_at": "2026-11-14T20:14:07Z"
-    },
-    {
-      "number": 8008,
-      "title": "fix(audit): surface error_spike warning/critical in cron-watchdog mirror",
-      "branch": "fix/round588-mirror-audit",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "COMPLETED/SUCCESS",
-      "updated_at": "2026-11-14T18:26:19Z"
+      "updated_at": "2026-11-14T22:23:57Z"
     },
     {
       "number": 5547,
