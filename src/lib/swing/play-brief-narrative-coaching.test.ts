@@ -1139,12 +1139,13 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 });
 
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
+  const recentAsOf = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const line = shortInterestCoaching(
     ctx({
       ecosystem: {
         ticker: "NRG",
         arsenal: {
-          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: "2026-09-15" },
+          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: recentAsOf },
         },
       } as SwingPlayBriefContext["ecosystem"],
     }),
