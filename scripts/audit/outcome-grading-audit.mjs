@@ -96,9 +96,13 @@ async function loadPlays() {
 }
 
 async function main() {
-  // The REAL production predicate — imported live, never reimplemented, so this audit measures
-  // the ACTUAL shipped feature-store.ts function, not a copy that could silently drift from it.
+  // The REAL production predicates — imported live, never reimplemented, so this audit measures
+  // the ACTUAL shipped functions, not a copy that could silently drift from them. isZeroDteWin/
+  // isGradedZeroDteRow are passed into evaluatePlayAgreement so the "record" side reads the SAME
+  // raw entry_context value feature-store's side already does, instead of the rounded display
+  // field `/record` serves — see the FINDINGS note on evaluatePlayAgreement (2026-11-14).
   const { labelFromPlanOutcome } = await import(new URL("../../src/lib/zerodte/feature-store.ts", import.meta.url).pathname);
+  const { isZeroDteWin, isGradedZeroDteRow } = await import(new URL("../../src/lib/zerodte/record.ts", import.meta.url).pathname);
 
   const { plays, source, fetchError } = await loadPlays();
   if (plays == null) {
@@ -115,7 +119,7 @@ async function main() {
     return;
   }
 
-  const results = plays.map((p) => evaluatePlayAgreement(p, labelFromPlanOutcome));
+  const results = plays.map((p) => evaluatePlayAgreement(p, labelFromPlanOutcome, isZeroDteWin, isGradedZeroDteRow));
   const bothGraded = results.filter((r) => r.both_graded);
   const disagreements = bothGraded.filter((r) => r.agree === false);
   const legacyN = results.filter((r) => r.mid_source === "legacy_fallback").length;

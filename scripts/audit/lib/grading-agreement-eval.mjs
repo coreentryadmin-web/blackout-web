@@ -53,6 +53,11 @@ export function reconstructMidGrade(play) {
  * fields `/record` already resolved as official) when it carries a non-null, non-"ungradeable"
  * outcome AND a finite pnl. Mirrors record.ts's predicate exactly (it just reads pre-resolved
  * fields instead of re-resolving entry_context, since /record already did that resolution).
+ *
+ * DEPRECATED FALLBACK ONLY — see the FINDINGS note on `evaluatePlayAgreement` below.
+ * `evaluatePlayAgreement` no longer calls this for rows carrying `entry_context`; it is kept
+ * (and still unit-tested) only as the no-entry_context degenerate case, to document what the
+ * pre-2026-11-14 "mirror" used to compute.
  */
 export function isOfficialGraded(play) {
   return (
@@ -63,17 +68,36 @@ export function isOfficialGraded(play) {
   );
 }
 
-/** record.ts `isZeroDteWin`: win iff OFFICIAL pnl > 0. Only meaningful once `isOfficialGraded`. */
+/** record.ts `isZeroDteWin`: win iff OFFICIAL pnl > 0. Only meaningful once `isOfficialGraded`.
+ *  DEPRECATED FALLBACK ONLY — see the FINDINGS note on `evaluatePlayAgreement` below. */
 export function officialWinLabel(play) {
   return (play?.plan_pnl_pct ?? 0) > 0 ? "win" : "loss";
 }
 
 /**
- * Compare one play's two grader views. `labelFromPlanOutcome` is the REAL feature-store.ts
- * function (imported live by the caller — never reimplemented here) applied to the reconstructed
- * mid grade. Returns a verdict object; never mutates input.
+ * Compare one play's two grader views. `labelFromPlanOutcome`, `isZeroDteWinFn` and
+ * `isGradedZeroDteRowFn` are the REAL feature-store.ts / record.ts functions (imported live by
+ * the caller — never reimplemented here). Returns a verdict object; never mutates input.
+ *
+ * FINDINGS 2026-11-14 (rounding-boundary false disagreement): `record_label` used to be computed
+ * by this module's own `isOfficialGraded`/`officialWinLabel`, which read `play.plan_pnl_pct` — the
+ * member-facing field record.ts's `toPlay()` ROUNDS to 2dp (`round2(officialPlanPnlPct(r))`)
+ * before `/record` ever serves it. The real `isZeroDteWin`/`isGradedZeroDteRow` never see that
+ * rounded value for a WS-10/WS-11 row: `officialPlanPnlPct` prefers the UNROUNDED
+ * `entry_context.executable.plan_pnl_pct` (scan.ts's `executableBlob` stamps `execGrade.pnl_pct`
+ * straight off the grader, no rounding) over the row's own `plan_pnl_pct` fallback whenever an
+ * executable blob is present. So a row whose TRUE raw official pnl sits in `(0, 0.005)` — a real,
+ * reachable near-breakeven time_stop, not a contrived value — rounds to display `0.00`, which the
+ * old mirror read as "not > 0" (loss), while the real `isZeroDteWin` (and feature-store's
+ * `labelFromPlanOutcome`, which already reads the same raw entry_context value once
+ * `entry_context` is passed) both correctly call it a win. That is a FALSE DISAGREEMENT this audit
+ * would have reported even though the two real graders agree — the identical "non-faithful call
+ * site measures a path nobody runs" failure shape the NH-R14 note above already describes once,
+ * found a second time one layer down. Fixed by passing the REAL `isZeroDteWin`/`isGradedZeroDteRow`
+ * in and calling them over a row that carries `entry_context`, so the record side reads the exact
+ * same raw value the feature-store side already does — never the display rounding.
  */
-export function evaluatePlayAgreement(play, labelFromPlanOutcome) {
+export function evaluatePlayAgreement(play, labelFromPlanOutcome, isZeroDteWinFn, isGradedZeroDteRowFn) {
   const mid = reconstructMidGrade(play);
   // CALL IT THE WAY PRODUCTION DOES — three arguments, entry_context included.
   //
@@ -92,8 +116,28 @@ export function evaluatePlayAgreement(play, labelFromPlanOutcome) {
   // learning store WOULD have labelled if a future refactor dropped the entry_context argument at
   // the call site. That is the regression this audit now actually guards against.
   const midOnlyLabel = labelFromPlanOutcome(mid.outcome, mid.pnlPct);
-  const officialGraded = isOfficialGraded(play);
-  const recordLabel = officialGraded ? officialWinLabel(play) : null;
+
+  // The row record.ts's own predicates expect — the SAME shape labelFromPlanOutcome builds
+  // internally for fsLabel above — so officialPlanPnlPct/officialPlanOutcome read
+  // entry_context's RAW executable value when present, never play.plan_pnl_pct's rounded
+  // display value. When isZeroDteWinFn/isGradedZeroDteRowFn aren't supplied (old call sites,
+  // or a caller that genuinely has no live import), fall back to the pre-fix approximation so
+  // this never throws — but that fallback re-introduces the rounding-boundary false-disagreement
+  // risk documented above, so every live caller should pass the real functions.
+  const officialRow = {
+    plan_outcome: play?.plan_outcome ?? null,
+    plan_pnl_pct: typeof play?.plan_pnl_pct === "number" ? play.plan_pnl_pct : null,
+    entry_context: play?.entry_context ?? null,
+  };
+  const officialGraded =
+    typeof isGradedZeroDteRowFn === "function" ? isGradedZeroDteRowFn(officialRow) : isOfficialGraded(play);
+  const recordLabel = officialGraded
+    ? typeof isZeroDteWinFn === "function"
+      ? isZeroDteWinFn(officialRow)
+        ? "win"
+        : "loss"
+      : officialWinLabel(play)
+    : null;
 
   const bothGraded = fsLabel != null && recordLabel != null;
   const agree = bothGraded ? fsLabel === recordLabel : null;
