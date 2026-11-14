@@ -53,7 +53,22 @@ export function bucketForScore(score) {
   // into "0-39" — a setup nobody scored counted as a setup scored zero. Reject non-numbers first,
   // before coercion (same absence-as-measurement trap helix-score-eval.mjs documents and guards).
   if (typeof score !== "number" || !Number.isFinite(score)) return null;
-  return SCORE_BUCKETS.find((b) => score >= b.min && score <= b.max)?.label ?? null;
+  // BUG FIX (same pattern as helix-score-eval.mjs's bucketForScore, round576): SCORE_BUCKETS' own
+  // hand-picked sentinel `max` values (39.999/54.999/64.999/69.999/74.999/84.999) leave a genuine
+  // gap between one bucket's own max and the next bucket's own min — e.g. (64.999, 65). `score` is
+  // a continuous real number (board.ts's own formula), not a hand-picked round value, so a real
+  // setup whose score lands in one of these ~0.001-wide gaps (e.g. 64.9995) used to fall through
+  // EVERY bucket's `score >= min && score <= max` test and come back null — silently dropped from
+  // the histogram this backtest's whole headline (crossFloorComparison / g17BandSeparation) reads
+  // off of. Match half-open against the NEXT bucket's own `min` (not this bucket's own `max`) so
+  // the buckets are gapless by construction; only the final bucket (85-100) stays closed/inclusive.
+  for (let i = 0; i < SCORE_BUCKETS.length; i++) {
+    const b = SCORE_BUCKETS[i];
+    const next = SCORE_BUCKETS[i + 1];
+    if (score < b.min) continue;
+    if (next ? score < next.min : score <= b.max) return b.label;
+  }
+  return null;
 }
 
 /**
