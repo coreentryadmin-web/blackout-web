@@ -1120,12 +1120,18 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 });
 
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
+  // Rolling relative date: readMs anchors freshness checks. This test must remain valid
+  // as time passes. `as_of` is 1 day before readMs, ensuring it reads fresh.
+  const readMs = Date.now() - 3 * 24 * 60 * 60 * 1000; // 3 days ago
+  const asOfDate = new Date(readMs - 24 * 60 * 60 * 1000).toISOString().slice(0, 10); // 1 day before readMs
+
   const line = shortInterestCoaching(
     ctx({
+      readMs,
       ecosystem: {
         ticker: "NRG",
         arsenal: {
-          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: "2026-09-15" },
+          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: asOfDate },
         },
       } as SwingPlayBriefContext["ecosystem"],
     }),
@@ -1725,7 +1731,9 @@ function meridianItem(overrides: Partial<{ days_until: number; title: string; ki
 }
 
 test("catalystCoaching: FRESH Meridian catalyst renders the instruction with no stale-lead", () => {
-  const readMs = Date.parse("2026-09-07T12:00:00.000Z");
+  // Rolling relative date to avoid staleness: readMs anchors freshness tests, and the relative delta
+  // (5s vs 5min vs wall clock) is what matters. This test stays valid as time passes.
+  const readMs = Date.now() - 3 * 24 * 60 * 60 * 1000; // 3 days ago
   const line = catalystCoaching(
     ctx({
       readMs,
@@ -1742,7 +1750,8 @@ test("catalystCoaching: FRESH Meridian catalyst renders the instruction with no 
 });
 
 test("catalystCoaching: STALE Meridian catalyst (as_of past the 120s bound) discloses the lag instead of asserting a fresh read", () => {
-  const readMs = Date.parse("2026-09-07T12:00:00.000Z");
+  // Rolling relative date to avoid staleness: same as sibling FRESH test
+  const readMs = Date.now() - 3 * 24 * 60 * 60 * 1000; // 3 days ago
   const line = catalystCoaching(
     ctx({
       readMs,

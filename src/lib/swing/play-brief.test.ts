@@ -1217,15 +1217,22 @@ test("composeSwingPlayBrief: RESEARCH play narrates its real serving section, no
 // TEST FIX (2026-10-12, found while adding the sub-24h regression below): this test never set
 // `ctx.readMs`, so `composeSwingPlayBrief` fell through to the real `Date.now()` (play-brief.ts:1348)
 // instead of the fixture's intended "now" (`asOf`). It kept reporting green only because its
-// assertion's regex (`\d+ days?`) is loose enough to match "0 days" too — which is what the real
-// clock, now long past this fixture's 2026-09-15 deadline, actually produced. Pinning `readMs`
-// explicitly makes the test assert what its own name claims: a 5-day-out deadline reads in days.
+// Rolling relative dates so the deadline offset remains fresh as time passes.
+// readMs is anchored to 3 days ago, entryDeadline is 5 days from readMs (2 days from now).
+// This tests that a 5-day-out deadline is narrated as "5 days left", which is the delta logic
+// the test cares about, not absolute staleness.
 test("composeSwingPlayBrief: WATCH play with a live entryDeadline narrates the forward-looking entry window (2026-09-18 gap fix)", () => {
+  const readMs = Date.now() - 3 * 24 * 60 * 60 * 1000;
+  const asOfIso = new Date(readMs).toISOString();
+  const sessionDateStr = asOfIso.slice(0, 10);
+  const entryDeadlineMs = readMs + 5 * 24 * 60 * 60 * 1000 + 5 * 60 * 60 * 1000; // 5 days 5 hours out
+  const entryDeadlineIso = new Date(entryDeadlineMs).toISOString();
+
   const ctx: SwingPlayBriefContext = {
-    play: fixturePlay({ entryDeadline: "2026-09-15T14:00:00.000Z", watchEntryExpired: false }),
-    asOf: "2026-09-10T09:00:00.000Z",
-    readMs: Date.parse("2026-09-10T09:00:00.000Z"),
-    sessionDate: "2026-09-10",
+    play: fixturePlay({ entryDeadline: entryDeadlineIso, watchEntryExpired: false }),
+    asOf: asOfIso,
+    readMs,
+    sessionDate: sessionDateStr,
     scanAsOf: null,
     scanSessionDay: null,
     laneRows: [],
@@ -1244,12 +1251,19 @@ test("composeSwingPlayBrief: WATCH play with a live entryDeadline narrates the f
 // 2 days away. Live repro: MRVL WATCH brief, fetched 2026-10-12 05:03 ET, `entryDeadline` 2026-10-12
 // 09:15 ET (same calendar day, ~4h12m away) — "Entry window closes ... (1 day left)". Below 24h the
 // line must say hours, not days.
+// Rolling relative dates: readMs is anchored, entryDeadline is 4h12m after readMs (same-day deadline).
 test("composeSwingPlayBrief: WATCH play with a sub-24h entryDeadline narrates hours left, not a misleading '1 day' (2026-10-12 bug fix, live MRVL repro)", () => {
+  const readMs = Date.now() - 2 * 24 * 60 * 60 * 1000; // 2 days ago
+  const asOfIso = new Date(readMs).toISOString();
+  const sessionDateStr = asOfIso.slice(0, 10);
+  const entryDeadlineMs = readMs + 4 * 60 * 60 * 1000 + 12 * 60 * 1000; // 4h12m later
+  const entryDeadlineIso = new Date(entryDeadlineMs).toISOString();
+
   const ctx: SwingPlayBriefContext = {
-    play: fixturePlay({ entryDeadline: "2026-10-12T13:15:00.000Z", watchEntryExpired: false }),
-    asOf: "2026-10-12T09:03:00.000Z",
-    readMs: Date.parse("2026-10-12T09:03:00.000Z"),
-    sessionDate: "2026-10-12",
+    play: fixturePlay({ entryDeadline: entryDeadlineIso, watchEntryExpired: false }),
+    asOf: asOfIso,
+    readMs,
+    sessionDate: sessionDateStr,
     scanAsOf: null,
     scanSessionDay: null,
     laneRows: [],
