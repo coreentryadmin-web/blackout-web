@@ -152,20 +152,29 @@ function pnlPct(entry, mark) {
   return round2(((mark - entry) / entry) * 100);
 }
 
-/** sessionHeat — byte-for-byte the logic in src/lib/zerodte/board.ts:29. */
+/**
+ * sessionHeat — byte-for-byte the logic in src/lib/zerodte/board.ts's `sessionHeat` (exported,
+ * ~line 32). CORRECTED 2026-11-14: this clone had drifted from production — it used a stale
+ * 15:00/15:30 RTH→"POWER_HOUR"→"LATE_SESSION" split (and a `POWER_HOUR` state that was never a
+ * valid `SessionHeatState` member to begin with) instead of production's real 15:30 G-14 commit
+ * cutoff / 15:50 time-stop split (RTH -> POST_COMMIT -> LATE_SESSION). A simulated session run
+ * through 15:00-16:00 ET therefore rendered the wrong phase label, heat_pct and note for that
+ * whole last hour, and emitted a `state` value the real UI/type never recognizes. Every
+ * threshold/state/label/heat_pct/note below now matches board.ts's sessionHeat exactly.
+ */
 function sessionHeat(etMinutes, isTradingDay) {
   if (!isTradingDay) {
     return { state: "CLOSED", label: "Market closed", heat_pct: 0, note: "No session today — Night Hawk's evening playbook covers the next open." };
   }
-  const OPEN = 9 * 60 + 30, TEN = 10 * 60, PH = 15 * 60, PH_END = 15 * 60 + 30, CLOSE = 16 * 60;
+  const OPEN = 9 * 60 + 30, TEN = 10 * 60, COMMIT_CUTOFF = 15 * 60 + 30, TIME_STOP = 15 * 60 + 50, CLOSE = 16 * 60;
   if (etMinutes < OPEN) {
     const ramp = Math.max(0, Math.min(1, (etMinutes - (OPEN - 120)) / 120));
     return { state: "PRE_MARKET", label: "Warming up", heat_pct: Math.round(40 * ramp), note: "Pre-market: feeds warming, overnight plays confirming, lotto scan pending." };
   }
   if (etMinutes < TEN) return { state: "OPENING_DRIVE", label: "Opening drive", heat_pct: 70, note: "Ranges forming — engines arming. Best entries usually come after 9:50." };
-  if (etMinutes < PH) return { state: "RTH", label: "Desk hot", heat_pct: 100, note: "All engines live — plays fire when gates align." };
-  if (etMinutes < PH_END) return { state: "POWER_HOUR", label: "Power hour", heat_pct: 100, note: "Power-hour engine window — closing-drive setups." };
-  if (etMinutes < CLOSE) return { state: "LATE_SESSION", label: "Winding down", heat_pct: 50, note: "Late session — managing open risk, no fresh entries." };
+  if (etMinutes < COMMIT_CUTOFF) return { state: "RTH", label: "Desk hot", heat_pct: 100, note: "All engines live — new 0DTE commits until 3:30 PM ET." };
+  if (etMinutes < TIME_STOP) return { state: "POST_COMMIT", label: "Managing", heat_pct: 70, note: "No new 0DTE commits after 3:30 PM ET — managing open risk to the 3:50 PM hard exit." };
+  if (etMinutes < CLOSE) return { state: "LATE_SESSION", label: "Winding down", heat_pct: 50, note: "Past the 3:50 PM time stop — everything should be flat." };
   return { state: "CLOSED", label: "Session closed", heat_pct: 0, note: "Session done — Night Hawk builds tomorrow's playbook after the close." };
 }
 
