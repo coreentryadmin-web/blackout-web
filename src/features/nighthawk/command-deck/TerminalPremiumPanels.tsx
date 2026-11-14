@@ -43,7 +43,7 @@ import { signColorClass } from "@/lib/zerodte/terminal-edge";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { AgeDecayBadge, StatusPill } from "./DeckStatusBadges";
 import { etNowParts } from "@/features/nighthawk/lib/session";
-import { etClock, signPct } from "./PlayTerminal";
+import { signPct } from "./PlayTerminal";
 import { timeStopClock } from "@/lib/zerodte/terminal-ladder";
 import type { Recommendation } from "./types";
 
