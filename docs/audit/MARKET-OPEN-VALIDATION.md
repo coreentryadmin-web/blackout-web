@@ -16,6 +16,11 @@
   future Saturday/Sunday or market holiday and confirm `thesis`/the closed-market play idea names
   the actual next trading day, not a bare "resumes 6:30 AM PT"; on an ordinary weeknight after
   close, confirm the text is unchanged (no day prefix).
+- **CONFIRMED LIVE, same day, 2026-11-14 12:52 UTC**: re-fetched `GET /api/market/spx/play` after
+  the deploy carrying this fix completed — `thesis` now reads `"Desk offline · CLOSED · resumes
+  Monday 6:30 AM PT"`, correctly naming the next trading day on this same Saturday. Closes this
+  entry's own check — no further action needed unless a future weeknight run shows the day prefix
+  firing when it shouldn't.
 
 ## WATCH LIST — 2026-11-14 Ask Largo swing play-brief: negative (expired) DTE no longer silently flips to a false positive DTE in "Trade manager read" / "Hold plan" (`fix/swing-largo-negative-dte-sign-drop`)
 
@@ -43,6 +48,14 @@
   section says **expired**, not a false "N DTE ... don't over-hold" — and separately confirm
   these positions actually get closed/rolled by the exit-management cron once the entitlement
   outage clears, since "expired" text alone doesn't resolve the underlying stuck-open-past-expiry
+  state, only the honesty of what's said about it.
+- **CONFIRMED LIVE, same day, 2026-11-14 13:01 UTC**: re-fetched the real play-brief for all
+  three positions (PLTR/74, GOOG/73, MRVL/70). All three now render `"expired (-1 DTE) — confirm
+  settlement/close, don't manage as if still live"` in the Trade manager read section — the sign
+  is preserved and the framing is correct on every affected position, not just the one originally
+  reproduced. The Polygon entitlement outage itself (see the dedicated watch-list entry below) is
+  still unresolved, so these three legs remain stuck open past expiry — that half of this entry's
+  check is still pending Monday's open, only the text-honesty half is closed.
   state, only the honesty of what's said about it.
 
 ## WATCH LIST — 2026-11-14 Polygon/Massive.com real-time `/v3/snapshot` entitlement — RECONFIRMED STILL DOWN, 8 days into the outage first found 2026-11-07 (no code change — operator action needed)
