@@ -50,6 +50,7 @@
  * non-zero if any check FAILs.
  */
 import { mintClerkPremiumSession } from "./lib/prod-clerk-session.mjs";
+import { zeroGammaFlip, cumulativeGammaFlip, wallsFromStrikeTotals } from "./lib/thermal-matrix-mirror.mjs";
 
 const APP = process.env.AUDIT_APP_URL || "https://blackouttrades.com";
 const POLY_KEY = process.env.POLYGON_API_KEY || "";
@@ -92,84 +93,9 @@ function scanMalformed(obj, path, out) {
 /* ── Faithful ports of src/lib/providers/gex-cross-validation-core.ts ──────────────
    These MUST mirror the server exactly — this validator's whole point is comparing
    the server's reported flip/zero_level against an independent recompute, so any
-   drift here would silently defeat the check rather than catch a real bug. */
-
-/** Per-strike sign-crossing nearest spot (used for vex.flip, dex/charm.zero_level). */
-function zeroGammaFlip(strikeTotals, spot = 0) {
-  const rows = Object.entries(strikeTotals)
-    .map(([s, g]) => ({ strike: Number(s), gamma: g }))
-    .filter((r) => Number.isFinite(r.strike) && Number.isFinite(r.gamma))
-    .sort((a, b) => a.strike - b.strike);
-  if (rows.length < 2) return null;
-
-  const crossings = [];
-  for (let i = 1; i < rows.length; i++) {
-    const a = rows[i - 1], b = rows[i];
-    if ((a.gamma < 0 && b.gamma > 0) || (a.gamma > 0 && b.gamma < 0)) {
-      const frac = (0 - a.gamma) / (b.gamma - a.gamma);
-      crossings.push(Number((a.strike + (b.strike - a.strike) * frac).toFixed(2)));
-    }
-  }
-  if (crossings.length) {
-    return spot > 0
-      ? crossings.reduce((best, c) => (Math.abs(c - spot) < Math.abs(best - spot) ? c : best))
-      : crossings[crossings.length - 1];
-  }
-
-  const cum = [];
-  let running = 0;
-  for (const r of rows) { running += r.gamma; cum.push(running); }
-  for (let i = 1; i < cum.length; i++) {
-    const prevCum = cum[i - 1], curCum = cum[i];
-    if ((prevCum < 0 && curCum > 0) || (prevCum > 0 && curCum < 0)) {
-      const frac = (0 - prevCum) / (curCum - prevCum);
-      return Number((rows[i - 1].strike + (rows[i].strike - rows[i - 1].strike) * frac).toFixed(2));
-    }
-  }
-  return null;
-}
-
-/** Cumulative net-short→net-long crossing — lowest plausible within 12% of spot (gex.flip). */
-function cumulativeGammaFlip(strikeTotals, spot = 0) {
-  const rows = Object.entries(strikeTotals)
-    .map(([s, g]) => ({ strike: Number(s), gamma: g }))
-    .filter((r) => Number.isFinite(r.strike) && Number.isFinite(r.gamma))
-    .sort((a, b) => a.strike - b.strike);
-  if (rows.length < 2) return null;
-
-  const crossings = [];
-  let cum = 0, prevStrike = rows[0].strike, prevCum = 0;
-  for (const r of rows) {
-    cum += r.gamma;
-    if (prevCum <= 0 && cum > 0) {
-      const frac = -prevCum / (cum - prevCum);
-      crossings.push(Number((prevStrike + frac * (r.strike - prevStrike)).toFixed(2)));
-    }
-    prevStrike = r.strike;
-    prevCum = cum;
-  }
-  if (crossings.length === 0) return null;
-  if (!(spot > 0)) return crossings[crossings.length - 1];
-
-  const FLIP_MAX_DIST_PCT = 0.12;
-  const plausible = crossings.filter((c) => Math.abs(c - spot) <= spot * FLIP_MAX_DIST_PCT);
-  if (plausible.length === 0) return null;
-  // Lowest plausible crossing — mirrors cumulativeGammaFlipDetail on server (#2417+).
-  return plausible.reduce((lowest, c) => (c < lowest ? c : lowest));
-}
-
-/** Side-constrained max +/- strike above/below spot (wallsFromStrikeTotals rule). */
-function wallsFromStrikeTotals(strikeTotals, spot) {
-  const constrained = typeof spot === "number" && Number.isFinite(spot) && spot > 0;
-  let callWall = null, putWall = null, maxPos = 0, maxNeg = 0;
-  for (const [s, g] of Object.entries(strikeTotals)) {
-    const strike = Number(s);
-    if (!Number.isFinite(strike) || !Number.isFinite(g)) continue;
-    if (g > maxPos && (!constrained || strike > spot)) { maxPos = g; callWall = strike; }
-    if (g < maxNeg && (!constrained || strike < spot)) { maxNeg = g; putWall = strike; }
-  }
-  return { pos: callWall, neg: putWall };
-}
+   drift here would silently defeat the check rather than catch a real bug.
+   Extracted to ./lib/thermal-matrix-mirror.mjs (imported above) so they can be unit-tested
+   directly against the real production functions — see that file's companion .test.mjs. */
 
 const FLIP_TOL = 0.05; // linear-interpolation is deterministic; allow float noise only
 
