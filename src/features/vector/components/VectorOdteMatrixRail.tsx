@@ -283,12 +283,22 @@ const MatrixRow = memo(function MatrixRow({
   const hasVal = row.value !== 0;
   const cellStyle = hasVal ? heatmapCellStyle(row.value, peak, lens) : {};
   const textStyle = hasVal ? heatmapCellTextStyle(row.value, peak) : {};
+  // BUG FIX (round 572, 2026-11-14): tone (and the ▲/▼ glyph below) used to be decided off the
+  // RAW, un-rounded `row.shiftDelta` (`shiftDelta >= 0` → green ▲, else red ▼, no neutral branch)
+  // while `driftLabel` a few lines below already rounds first via `fmtShiftPercentForStrike` — so
+  // a strike whose shift rounds to a displayed "0%" (including an exactly-unchanged $0 delta)
+  // still painted green/▲ because `0 >= 0` is true. `row.shiftTone` is now precomputed from the
+  // SAME rounded percent the label uses (`shiftToneForStrike`, shift-math.ts — the identical fix
+  // already applied to this file's sibling call sites in GexHeatmap.tsx/ThermalCompactMatrix.tsx
+  // earlier this session), so color/glyph and text can't disagree.
   const pctTone =
     row.driftLabel == null || row.driftLabel === "—"
       ? ""
-      : row.shiftDelta != null && row.shiftDelta >= 0
+      : row.shiftTone === "pos"
         ? "is-pct-pos"
-        : "is-pct-neg";
+        : row.shiftTone === "neg"
+          ? "is-pct-neg"
+          : "is-pct-flat";
 
   return (
     <tr
@@ -339,9 +349,11 @@ const MatrixRow = memo(function MatrixRow({
         </span>
         {row.driftLabel != null && row.driftLabel !== "—" ? (
           <span className={clsx("vector-odte-matrix-pct-inline", pctTone)}>
-            {row.shiftDelta != null && row.shiftDelta >= 0 ? "▲" : "▼"}
+            {row.shiftTone === "pos" ? "▲" : row.shiftTone === "neg" ? "▼" : null}
             {/* driftLabel already carries its own +/− sign (fmtShiftPercentForStrike) — the arrow
-                above is the direction cue, so strip that leading sign glyph rather than show both. */}
+                above is the direction cue, so strip that leading sign glyph rather than show both.
+                A flat (rounds-to-0%) label has no leading sign to strip, so this is a no-op there
+                and the glyph above is correctly omitted instead of a stale ▲/▼. */}
             {row.driftLabel.replace(/^[+−-]/, "")}
           </span>
         ) : null}
