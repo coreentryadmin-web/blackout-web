@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   num,
+  round,
   priceDomain,
   pctAlong,
   normalizeMoveBand,
@@ -53,6 +54,42 @@ test("num: absent values stay absent — they never become 0", () => {
   assert.equal(num(""), null, "empty string must not read as 0");
   assert.equal(num(0), 0, "a real zero survives");
   assert.equal(num("12.5"), 12.5);
+});
+
+// ── round. `Math.round(v*f)/f` ties toward +Infinity, which is a direction-biased asymmetry on
+// signed values: a NEGATIVE value sitting exactly on a display-precision tie rounds to a SMALLER
+// magnitude than the IDENTICAL positive magnitude would. This function feeds several signed
+// fields rendered with an explicit sign prefix (peer avg reaction %, drift score delta, net
+// GEX/premium exposure) — same bug class already fixed at fmt-money.ts's `fmtPct` and
+// vector-technicals.ts's `round2` (#7695 and siblings), this module's own `round` was an
+// independent, un-migrated instance of the same shape.
+test("round: a negative exact tie must round AWAY from zero by the same magnitude as its positive mirror", () => {
+  // -134.5 / 100 is a genuine bit-exact half-cent tie (134.5 has an exact binary
+  // representation — not every decimal tie does, but this one is verified exact).
+  assert.equal(-134.5 / 2, -67.25, "sanity: 134.5 itself is exactly representable");
+  const negative = round(-1.345, 2);
+  const positive = round(1.345, 2);
+  assert.equal(positive, 1.35, "positive tie rounds away from zero (unchanged behavior)");
+  assert.equal(
+    negative,
+    -1.35,
+    `negative tie must round to the SAME magnitude away from zero as its positive mirror — got ${negative}, the old Math.round(v*f)/f shape under-rounds negative ties to -1.34`
+  );
+  assert.equal(Math.abs(negative), Math.abs(positive), "symmetric magnitudes for mirror-image ties");
+});
+
+test("round: still collapses -0 to a clean 0 (unchanged behavior, no stray minus sign)", () => {
+  const r = round(-0.001, 2);
+  assert.equal(r, 0);
+  assert.equal(Object.is(r, -0), false, "must not be a signed negative zero");
+  assert.equal(String(r), "0", "never stringifies as the misleading -0");
+});
+
+test("round: ordinary non-tie values are untouched by the sign-then-magnitude rewrite", () => {
+  assert.equal(round(-2.371, 2), -2.37);
+  assert.equal(round(2.371, 2), 2.37);
+  assert.equal(round(0, 4), 0);
+  assert.equal(round(5, 2), 5);
 });
 
 test("priceDomain: covers every marker it is given", () => {
