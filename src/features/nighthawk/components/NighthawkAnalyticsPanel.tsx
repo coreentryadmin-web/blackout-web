@@ -84,9 +84,35 @@ function fmtPct(v: number | null | undefined): string {
   return `${v}%`;
 }
 
-function fmtSignedPct(v: number | null | undefined): string {
+/** Null-tolerant P&L tone (up/down/flat), with the same `-0` honesty `fmtSignedPct` below
+ *  needed. BUG FIX (2026-11-14, round 547): the two call sites below used to decide color
+ *  inline as `v >= 0 ? "up" : "down"` — a strict two-way split with no "flat" option, so a real
+ *  `-0` `avg_pnl_pct`/`sessionNet` (same `round2` source documented on `fmtSignedPct`) painted
+ *  a net-negative session's tile GREEN ("up"), compounding the text-side "+0%" bug: the member
+ *  would have seen a green "+0%" tile for a session that actually lost money. Routed through
+ *  one shared, explicitly three-way helper so "exactly zero" (-0 or +0 alike) always reads
+ *  neutral, never a direction nothing in the number actually supports. */
+export function pnlTone(v: number | null | undefined): "up" | "down" | "flat" {
+  if (v == null || !Number.isFinite(v)) return "flat";
+  if (v > 0) return "up";
+  if (v < 0) return "down";
+  return "flat";
+}
+
+// BUG FIX (2026-11-14, round 547 — same bug class as HawkRecordStrip.tsx's identically-named
+// fmtSignedPct): the prefix check was `v >= 0 ? "+" : ""`. `-0 >= 0` is `true` in JS, so a real
+// `-0` input produced a spurious "+" prefix. Every caller of this function feeds `avg_pnl_pct`
+// (or `sessionNet`, built the same way) off `/api/market/zerodte/record`, computed server-side
+// in `record.ts` as `round2(pnls.reduce(...) / pnls.length)` — `round2`'s own documented,
+// intentional behavior (round-floats.ts) is to produce the JS value `-0` for a real negative
+// average whose magnitude lands under half a display-precision step. A losing session averaging
+// e.g. -0.3% would render "avg +0%" — a fabricated gain sign on a net-negative session. Changed
+// to strict `v > 0`, matching the fix already applied to HawkRecordStrip.tsx/VectorBoardScorecard
+// (#7945) and this session's other siblings: `-0 > 0` and `0 > 0` are both `false`. `${v}%` alone
+// was already safe (`${-0}` === "0"), so the prefix check is the only thing that needed to change.
+export function fmtSignedPct(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return EM_DASH;
-  return `${v >= 0 ? "+" : ""}${v}%`;
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
 const json = (u: string) => fetch(u, { cache: "no-store", credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null));
@@ -294,13 +320,13 @@ export function NighthawkAnalyticsPanel() {
             <StatTile
               label="Avg return"
               value={fmtSignedPct(record.avg_pnl_pct)}
-              tone={record.avg_pnl_pct == null ? "flat" : record.avg_pnl_pct >= 0 ? "up" : "down"}
+              tone={pnlTone(record.avg_pnl_pct)}
             />
             <StatTile label="Graded" value={String(record.graded)} tone="flat" />
             <StatTile
               label="Session P&L"
               value={sessionNet == null ? EM_DASH : fmtSignedPct(sessionNet)}
-              tone={sessionNet == null ? "flat" : sessionNet >= 0 ? "up" : "down"}
+              tone={pnlTone(sessionNet)}
             />
           </div>
 
