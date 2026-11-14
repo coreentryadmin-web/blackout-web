@@ -927,8 +927,17 @@ export async function fetchBenzingaCatalysts(
         .slice(0, limit);
     });
   } catch (err) {
+    // CodeQL js/format-string-injection: `sym` must never be interpolated INTO the string that
+    // becomes console.error's own argument 0 — Node's console treats arg 0 as a printf-style
+    // format string whenever further arguments follow it, so a ticker value containing "%s"
+    // would consume the error argument and silently erase it from the log. Passing `sym`
+    // (through logToken(), which also neutralizes log-injection — a newline forging a second log
+    // line) as its own later argument, with argument 0 kept a plain static string, matches the
+    // established pattern at every other console.*() call site in this file that logs an
+    // untrusted value (see e.g. the snapshot-validation warn above, `vector-wall-db.ts`).
     console.error(
-      `[polygon] fetchBenzingaCatalysts(${sym}) failed — returning [] uncached:`,
+      "[polygon] fetchBenzingaCatalysts failed — returning [] uncached:",
+      logToken(sym),
       err instanceof Error ? err.message : err
     );
     return [];
@@ -968,8 +977,10 @@ export async function fetchBenzingaAfterHoursMovers(
         .slice(0, limit);
     });
   } catch (err) {
+    // Same format-string-injection fix as fetchBenzingaCatalysts above — keep argument 0 static.
     console.error(
-      `[polygon] fetchBenzingaAfterHoursMovers(${limit}) failed — returning [] uncached:`,
+      "[polygon] fetchBenzingaAfterHoursMovers failed — returning [] uncached:",
+      limit,
       err instanceof Error ? err.message : err
     );
     return [];
