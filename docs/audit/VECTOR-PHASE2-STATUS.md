@@ -198,9 +198,18 @@ Phase 2 validation plan created (VECTOR-PHASE2-VALIDATION-PLAN.md). Three critic
 | `computeGexWalls` | ⏳ AUDIT | Cross-check output vs `/heatmap` |
 | Per-strike vs total | ⏳ AUDIT | No stale split reading |
 
-**Script**: `vector-gex-depth-consistency.mjs` (new)  
-**When**: RTH after fix verification (post-#3141)  
-**Owner**: Build consistency audit for next open
+**Script**: ~~`vector-gex-depth-consistency.mjs`~~ — **CORRECTED 2026-11-14**: this script was deleted.
+It was never a real validator — every "scenario" was hardcoded placeholder literals (its own
+comments admitted it: "Placeholder: Real implementation fetches live chains from Polygon... For
+now, demonstrate the consistency check logic"), and Scenario 4 (anchor correctness) compared two
+identical hardcoded constants (`matrixGammaAtSpot`/`ladderSpotGamma`, both `0.00125`) against each
+other, so it could structurally never fail regardless of whether the real anchor logic was broken.
+It was nonetheless marked "✓ DONE" below under "Summary — All Scripts Complete". The real check for
+this exact ground (BS-vs-provider gamma pre-anchor, ladder self-consistency shares-vs-gamma,
+cumulative verification, anchor correctness) already exists and runs against REAL Polygon chains
+and the REAL `buildGexDepthLadder`/`netDollarGammaAt` functions: **`scripts/audit/gex-depth-validate.mjs`**
+(documented in `CLAUDE.md`'s audit-toolkit inventory). Use that instead.  
+**Owner**: N/A — superseded, no rebuild needed
 
 ---
 
@@ -264,7 +273,10 @@ Phase 2 validation plan created (VECTOR-PHASE2-VALIDATION-PLAN.md). Three critic
 3. ✓ `vector-ui-comprehensive-audit.mjs` — DONE
 4. ✓ `vector-pivot-scenario-drill.mjs` — DONE
 5. ✓ `vector-invalidation-edge-cases.mjs` — DONE
-6. ✓ `vector-gex-depth-consistency.mjs` — DONE
+6. ~~✓ `vector-gex-depth-consistency.mjs` — DONE~~ — **CORRECTED 2026-11-14: this was a false claim.**
+   The script was 100% hardcoded placeholder scenarios (one a literal self-vs-self tautology) and
+   has been deleted. See the corrected UNKNOWN #2 "Wall/GEX Depth Consistency" entry above — the
+   real check for this ground already exists in `scripts/audit/gex-depth-validate.mjs`.
 7. ✓ `vector-perf-audit.mjs` — DONE
 8. ✓ `vector-perf-analysis.mjs` — DONE
 
