@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T18:24:54.732Z",
+  "updated_at": "2026-11-14T20:41:42.081Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T18:24:38.224Z"
+      "released_at": "2026-11-14T20:41:04.421Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T18:24:42.483Z",
-      "lease_until": "2026-11-14T18:25:42.483Z",
+      "claimed_at": "2026-11-14T20:41:14.330Z",
+      "lease_until": "2026-11-14T20:42:14.330Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T18:24:42.487Z"
+      "released_at": "2026-11-14T20:41:14.334Z"
     }
   },
   "reviews": {
@@ -83,13 +83,505 @@
     }
   },
   "deploy": {
-    "last_main_sha": "a4d64ec0afe75c07e6ea36d08ed1a833fcb23993",
+    "last_main_sha": "c59467bd88edfcff70e8185baecf8b0cfc8eb6b2",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T18:09:26Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43624462769",
-    "last_deploy_sha": "265b7c75c0727e77dbb6a8af80e8a8ec7ac64c17"
+    "last_deploy_at": "2026-11-14T20:25:33Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43637327499",
+    "last_deploy_sha": "c59467bd88edfcff70e8185baecf8b0cfc8eb6b2"
   },
   "events": [
+    {
+      "at": "2026-11-01T05:37:29.455Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T05:37:33.690Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T06:37:40.397Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T06:37:44.463Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T06:37:48.031Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T09:04:40.725Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-01T09:04:46.412Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-01T09:04:51.931Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-01T10:08:44.534Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T10:08:48.808Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T10:08:52.773Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T10:19:09.283Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T10:19:14.746Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-01T10:19:19.969Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 7
+    },
+    {
+      "at": "2026-11-01T14:33:54.148Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T14:33:59.152Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T14:34:04.052Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T15:18:01.845Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T15:18:06.064Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T15:18:10.008Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T15:37:20.827Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T15:37:25.539Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T15:37:29.783Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T16:15:10.796Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-01T16:15:17.742Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-01T16:15:23.886Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-01T16:38:04.840Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-01T16:38:08.296Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-01T16:38:11.572Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-01T17:10:56.198Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T17:11:00.750Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T17:11:04.941Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T17:37:04.463Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-01T17:37:08.364Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-01T17:37:12.001Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-01T18:38:25.738Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T18:38:30.860Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T18:38:35.204Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-01T18:50:11.620Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T18:50:17.878Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T18:50:23.475Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T20:25:27.580Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T20:25:32.611Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T20:25:37.443Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T22:12:17.131Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T22:12:22.260Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T22:12:26.739Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T23:07:55.421Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T23:08:00.444Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-01T23:08:05.199Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-02T00:36:26.911Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 28
+    },
+    {
+      "at": "2026-11-02T00:36:44.441Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 28
+    },
+    {
+      "at": "2026-11-02T00:37:01.991Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 29
+    },
+    {
+      "at": "2026-11-02T00:55:59.307Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-02T00:56:09.855Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-02T00:56:20.126Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-02T01:34:27.451Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-02T01:34:37.449Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-02T01:34:47.310Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 14
+    },
+    {
+      "at": "2026-11-02T04:07:50.757Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-02T04:07:54.580Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-02T04:07:58.210Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-02T05:07:21.531Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-02T05:07:24.804Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-02T05:07:24.806Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-02T05:07:28.271Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-02T05:07:31.758Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-02T05:07:34.921Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-07T11:42:19.362Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-07T11:42:36.276Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 30
+    },
+    {
+      "at": "2026-11-07T11:42:36.282Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-07T11:42:54.186Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 30
+    },
+    {
+      "at": "2026-11-07T11:43:11.700Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 30
+    },
+    {
+      "at": "2026-11-07T11:43:28.831Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 30
+    },
+    {
+      "at": "2026-11-07T12:46:30.751Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-07T12:46:40.824Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 12
+    },
+    {
+      "at": "2026-11-07T12:46:40.826Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-07T12:46:49.255Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 12
+    },
+    {
+      "at": "2026-11-07T12:46:57.638Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 12
+    },
+    {
+      "at": "2026-11-07T12:47:05.729Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 12
+    },
+    {
+      "at": "2026-11-07T13:49:17.156Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-07T13:49:22.851Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
     {
       "at": "2026-11-07T13:49:22.856Z",
       "type": "task_released",
@@ -763,535 +1255,143 @@
       "open_pr_count": 5
     },
     {
-      "at": "2026-11-14T11:28:40.231Z",
+      "at": "2026-11-14T20:41:04.421Z",
       "type": "task_released",
       "task_id": "BO-TEST-0007",
       "owner": "claude"
     },
     {
-      "at": "2026-11-14T11:28:45.860Z",
+      "at": "2026-11-14T20:41:14.332Z",
       "type": "context_sync",
       "expired_locks": [],
-      "open_pr_count": 6
+      "open_pr_count": 14
     },
     {
-      "at": "2026-11-14T11:28:45.861Z",
+      "at": "2026-11-14T20:41:14.334Z",
       "type": "task_released",
       "task_id": "BO-TEST-0009",
       "owner": "claude"
     },
     {
-      "at": "2026-11-14T11:28:52.449Z",
+      "at": "2026-11-14T20:41:23.433Z",
       "type": "context_sync",
       "expired_locks": [],
-      "open_pr_count": 6
+      "open_pr_count": 14
     },
     {
-      "at": "2026-11-14T11:28:57.517Z",
+      "at": "2026-11-14T20:41:32.924Z",
       "type": "context_sync",
       "expired_locks": [],
-      "open_pr_count": 6
+      "open_pr_count": 14
     },
     {
-      "at": "2026-11-14T11:29:02.525Z",
+      "at": "2026-11-14T20:41:42.081Z",
       "type": "context_sync",
       "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T11:33:46.390Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T11:33:52.890Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T11:33:52.891Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T11:34:00.073Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T11:34:06.884Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T11:34:13.547Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T13:16:17.943Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T13:16:24.793Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 9
-    },
-    {
-      "at": "2026-11-14T13:16:24.795Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T13:16:32.096Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 9
-    },
-    {
-      "at": "2026-11-14T13:16:38.819Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 9
-    },
-    {
-      "at": "2026-11-14T13:16:45.376Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 9
-    },
-    {
-      "at": "2026-11-14T13:26:03.110Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T13:26:09.189Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T13:26:09.192Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T13:26:15.570Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T13:26:22.024Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T13:26:28.272Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T14:07:39.340Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T14:07:44.690Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T14:07:44.702Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T14:07:50.346Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T14:07:55.509Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T14:08:00.462Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T15:07:39.373Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T15:07:44.935Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T15:07:44.939Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T15:07:50.238Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T15:07:55.303Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T15:08:00.041Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T15:39:58.614Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T15:40:04.595Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T15:40:04.598Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T15:40:10.478Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T15:40:16.432Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T15:40:22.238Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T16:08:49.501Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T16:08:54.975Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-14T16:08:54.976Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T16:08:59.982Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-14T16:09:04.367Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-14T16:09:08.557Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-14T16:55:40.676Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T16:55:45.881Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T16:55:45.884Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T16:55:51.088Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T16:55:56.967Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T16:56:02.075Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T17:14:50.413Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T17:14:55.604Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T17:14:55.611Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T17:15:00.809Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T17:15:06.073Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T17:15:11.422Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T17:25:23.886Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T17:25:30.262Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:25:30.264Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T17:25:36.633Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:25:42.773Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:25:48.884Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:37:46.532Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T17:37:52.081Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-14T17:55:17.001Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T17:55:23.288Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:55:23.290Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T17:55:29.610Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:55:35.811Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T17:55:41.955Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 8
-    },
-    {
-      "at": "2026-11-14T18:06:22.690Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T18:06:27.645Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T18:13:07.882Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T18:13:13.823Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T18:13:13.829Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T18:13:19.729Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T18:13:25.971Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T18:13:31.712Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-14T18:24:38.224Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T18:24:42.485Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-14T18:24:42.487Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-14T18:24:46.636Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-14T18:24:50.912Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
-    },
-    {
-      "at": "2026-11-14T18:24:54.732Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 4
+      "open_pr_count": 14
     }
   ],
   "open_prs": [
+    {
+      "number": 8054,
+      "title": "fix(audit): vector-phase1-rth-monitor.mjs could never produce a real metric",
+      "branch": "fix/round599-vector-phase1-monitor-bugs",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T20:27:16Z"
+    },
+    {
+      "number": 8052,
+      "title": "fix(audit): vector-bead-probe.mjs read admin health at field paths that never existed",
+      "branch": "fix/round599-admin-route-drift-2",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T20:26:25Z"
+    },
+    {
+      "number": 8048,
+      "title": "fix(audit): spx-tape-aggressor.mjs now imports the real aggressor rule instead of a hand-copied mirror, and its stale \"shipped rule\" framing is corrected",
+      "branch": "fix/round598-spx-tape-aggressor-mirror",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/FAILURE",
+      "updated_at": "2026-11-14T20:31:16Z"
+    },
+    {
+      "number": 8030,
+      "title": "fix(audit): heatmap-matrix-audit.mjs's deriveWalls never got heatmap-verifier.ts's 2026-11-01 tie-break fix",
+      "branch": "fix/round598-oracle-parity-batch3",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/FAILURE",
+      "updated_at": "2026-11-14T20:30:48Z"
+    },
+    {
+      "number": 8027,
+      "title": "fix(audit): prod-admin-login-smoke checked a role field /api/admin/me never returns",
+      "branch": "fix/round597-admin-route-drift",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T20:23:13Z"
+    },
+    {
+      "number": 8025,
+      "title": "fix(audit): gex-wall-invariants.mjs's wallsFromStrikeTotals had an unverified type-coercion drift from production",
+      "branch": "fix/round596-oracle-parity-batch2",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/FAILURE",
+      "updated_at": "2026-11-14T20:15:30Z"
+    },
+    {
+      "number": 8024,
+      "title": "fix(audit): thermal-matrix-validator.mjs's ported zeroGammaFlip/wallsFromStrikeTotals had drifted from production",
+      "branch": "fix/round595-thermal-matrix-mirror-parity",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/FAILURE",
+      "updated_at": "2026-11-14T20:14:10Z"
+    },
+    {
+      "number": 8023,
+      "title": "docs(audit): fix dangling thermal-wall-divergence-probe.mjs reference in Thermal RTH plan",
+      "branch": "fix/round595-thermal-doc-and-parity",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/FAILURE",
+      "updated_at": "2026-11-14T20:12:08Z"
+    },
+    {
+      "number": 8018,
+      "title": "fix: vector-pivot-scenario-drill.mjs now imports real effectivePickBias",
+      "branch": "fix/round593-vector-pivot-drill-stale-logic",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/FAILURE",
+      "updated_at": "2026-11-14T20:14:07Z"
+    },
+    {
+      "number": 8008,
+      "title": "fix(audit): surface error_spike warning/critical in cron-watchdog mirror",
+      "branch": "fix/round588-mirror-audit",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/SUCCESS",
+      "updated_at": "2026-11-14T18:26:19Z"
+    },
     {
       "number": 5547,
       "title": "chore(deps): Bump next from 15.5.25 to 16.3.6",
