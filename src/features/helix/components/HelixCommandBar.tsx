@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { clsx } from "clsx";
+import { useFocusTrap } from "@/components/ui/useFocusTrap";
 import type { HelixDteFilter, HelixTableDensity } from "@/features/helix/lib/helix-table-columns";
 import {
   HELIX_DEFAULT_MIN_PREMIUM,
@@ -182,6 +183,19 @@ export function HelixCommandBar({
   // ChatGPT Problem 8 / Tier 1 item #7). Below 640px (globals.css, this repo's phone
   // breakpoint) the bar collapses into a trigger + this same content as a bottom sheet.
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const mobileSheetRef = useRef<HTMLDivElement>(null);
+
+  // BUG FIX (2026-11-14 a11y sweep): this sheet is marked `role="dialog" aria-modal="true"`
+  // below, which tells assistive tech "focus is trapped inside me" — but nothing here ever
+  // enforced that. Tab walked straight past the sheet into the (visually hidden, but still
+  // in the tab order) desktop filter bar and the rest of the page behind it, and Escape did
+  // nothing at all. Every other hand-rolled dialog/sheet in the codebase (Modal/Drawer, Nav's
+  // mobile sheet, AdminApiEventDetail, VectorAlertsBell) wires the same shared `useFocusTrap`
+  // hook for exactly this — this sheet was the one dialog-labeled surface that skipped it.
+  useFocusTrap(mobileSheetRef, {
+    active: mobileSheetOpen,
+    onEscape: () => setMobileSheetOpen(false),
+  });
 
   const activeFilterCount = countActiveHelixFilters({
     minPremium,
@@ -254,12 +268,15 @@ export function HelixCommandBar({
       )}
 
       <div
+        ref={mobileSheetRef}
         className={clsx(
           "helix-tape-bar-primary",
           mobileSheetOpen && "helix-tape-bar-primary--sheet-open"
         )}
         role={mobileSheetOpen ? "dialog" : undefined}
         aria-modal={mobileSheetOpen ? true : undefined}
+        aria-label={mobileSheetOpen ? "Tape filters" : undefined}
+        tabIndex={mobileSheetOpen ? -1 : undefined}
       >
         {mobileSheetOpen && (
           <div className="helix-tape-mobile-sheet-head">
