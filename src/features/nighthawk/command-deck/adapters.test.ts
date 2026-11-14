@@ -932,6 +932,38 @@ test("0DTE adapter: peak present but trough missing → only trough is null", ()
   assert.equal(p.trough, null);
 });
 
+// Round 536 — ROUNDS BY MAGNITUDE, THEN REAPPLIES SIGN. Plain `Math.round(n)` ties toward
+// +Infinity (`Math.round(-87.5) === -87`, `Math.round(87.5) === 88`), so a NEGATIVE excursion
+// sitting exactly on a whole-percent tie understated the drawdown by one point. entry=$0.08,
+// trough=$0.01 is a GENUINE bit-exact tie, not a fabricated fixture: (0.01/0.08 − 1) × 100 is
+// exactly −87.5 in IEEE-754 double (verified: `(0.01/0.08 - 1) * 100 === -87.5`), so the old
+// `Math.round(-87.5)` printed "-87" (a smaller-looking loss) while the mirror-image +87.5% winner
+// already rounded correctly to "+88" — the exact sign-biased asymmetry this bug class fixes
+// elsewhere in this session. Cheap, near-worthless 0DTE contracts routinely trade at these
+// sub-25-cent prices, so this is not an edge case confined to synthetic inputs.
+test("0DTE adapter: trough excursion ties toward -Infinity (magnitude), not +Infinity — sign-bias regression", () => {
+  assert.equal((0.01 / 0.08 - 1) * 100, -87.5); // confirms the bit-exact tie before trusting the adapter's output
+  const p = terminalPlayFromZeroDte({
+    ticker: "x", status: "OPEN", entry_premium: 0.08, trough_premium: 0.01, setup: { direction: "long" },
+  });
+  assert.equal(p.trough, -88); // was -87 pre-fix (Math.round(-87.5) ties toward +Infinity)
+});
+
+test("0DTE adapter (condor): seller-pct excursion ties toward -Infinity (magnitude) at 1dp — sign-bias regression", () => {
+  // entry=$0.64 credit, mark=$0.76 (seller underwater): ((0.64-0.76)/0.64)×100 is exactly -18.75 in
+  // IEEE-754 double (verified below), a genuine 1dp tie for the condor seller-P&L excursion formula.
+  assert.equal(((0.64 - 0.76) / 0.64) * 100, -18.75);
+  const p = terminalPlayFromZeroDte({
+    ticker: "spx", status: "HOLD", is_condor: true, entry_premium: 0.64,
+    peak_premium: 0.76, trough_premium: 0.64,
+    setup: { direction: "short", dte: 0, play_type: "CONDOR" },
+  });
+  // peak (best for seller) = sellerPct(trough_premium=0.64) = 0% exactly, unaffected.
+  assert.equal(p.peak, 0);
+  // trough (worst for seller) = sellerPct(peak_premium=0.76) = -18.75 → was -18.7 pre-fix.
+  assert.equal(p.trough, -18.8);
+});
+
 // ── mark / pnl / score / regime / occ passthrough + non-finite guards ──────────────────
 test("0DTE adapter: non-finite mark/pnl/score become null/0; NaN never leaks", () => {
   const p = terminalPlayFromZeroDte({
@@ -1600,6 +1632,28 @@ test("horizon adapter: live OPEN row wires entry/mark/pnl from live book fields"
   assert.equal(open.exitPolicy?.policy, "trim_scale");
   assert.ok(open.thesisHealth);
   assert.equal(open.thesisHealth!.health > 0, true);
+});
+
+// Round 536 — same sign-bias regression as the 0DTE adapter above, at the SWING 1dp precision.
+// entryPremium=$0.16, troughPremium=$0.01 is a GENUINE bit-exact tie: (0.01/0.16 − 1) × 100 is
+// exactly −93.75 in IEEE-754 double (confirmed below), so the old `Math.round(-937.5) / 10`
+// printed "-93.7" instead of the correct "-93.8". Cheap early-stage swing contracts (far OTM,
+// newly-flagged) routinely price this low, so this is a reachable real-world input, not a
+// contrived one.
+test("horizon adapter (SWING): trough excursion ties toward -Infinity (magnitude) at 1dp — sign-bias regression", () => {
+  assert.equal((0.01 / 0.16 - 1) * 100, -93.75); // confirms the bit-exact tie before trusting the adapter's output
+  const open = terminalPlayFromHorizon({
+    ticker: "nvda",
+    direction: "LONG",
+    horizon: "SWING",
+    score: 82,
+    status: "COMMIT",
+    liveStatus: "OPEN",
+    contract: { strike: 180, right: "C", expiry: "2026-08-14", dte: 14, mid: 0.16 },
+    entryPremium: 0.16,
+    troughPremium: 0.01,
+  });
+  assert.equal(open.trough, -93.8); // was -93.7 pre-fix (Math.round(-937.5) ties toward +Infinity)
 });
 
 test("refreshSwingManagement maps EXIT manage action to SELL", () => {

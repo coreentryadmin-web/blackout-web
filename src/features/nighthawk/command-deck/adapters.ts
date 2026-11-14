@@ -61,6 +61,25 @@ const asStatus = (s: unknown): DeckStatus => {
 };
 const fin = (n: unknown): number | null => (typeof n === "number" && Number.isFinite(n) ? n : null);
 
+// BUG FIX (round 536, Night Hawk Legacy display-layer sweep): the peak/trough premium-excursion
+// percent (and the condor seller-P&L percent that shares its formula) used a plain
+// `Math.round(n * factor) / factor`, which ties toward +Infinity (ECMA-262 `Math.round`): a
+// positive tie rounds correctly away from zero (`Math.round(0.5) === 1`) but the mirror-image
+// NEGATIVE tie of identical magnitude rounds toward zero instead (`Math.round(-0.5) === -0`),
+// understating the loss by one display unit. Verified bit-exact and realistic for real option
+// premiums (cheap 0DTE/early-swing contracts routinely trade at sub-$0.25 prices, where this ratio
+// lands on an exact tie far more often than it would at a normal multi-dollar entry): entry $0.08 /
+// trough $0.01 → raw -87.5% exactly, old code printed "-87%" (understated), correct is "-88%"; at
+// 1dp precision, entry $0.16 / mark $0.01 → raw -93.75% exactly, old "-93.7%", correct "-93.8%".
+// This is a pure DISPLAY transform of the raw latched premiums (see the comment at its call sites)
+// — never fed into any gating/commit/management decision — so it is fixed at the one shared root
+// rather than at each of its 6 call sites individually. `decimals` defaults to 0 for the 0DTE
+// whole-percent display; swing/condor call sites that display at 1dp pass `1`.
+const roundSignSafePct = (n: number, decimals = 0): number => {
+  const factor = 10 ** decimals;
+  return (Math.sign(n) * Math.round(Math.abs(n) * factor)) / factor;
+};
+
 function cortexPreviewMetrics(cortex: unknown): {
   cortexScore: number | null;
   cortexVetoCount: number | null;
@@ -521,18 +540,20 @@ export function terminalPlayFromZeroDte(src: ZeroDteDeckSource): TerminalPlay {
   // reads the raw premiums (never the already-signed live_pnl_pct), so it is NOT a second invert of
   // the corrected headline number. Directional rows are byte-identical (isCondor !== true).
   const sellerPct = (m: number | null): number | null =>
-    isCondor === true && entry != null && entry > 0 && m != null ? Math.round(((entry - m) / entry) * 1000) / 10 : null;
+    isCondor === true && entry != null && entry > 0 && m != null
+      ? roundSignSafePct(((entry - m) / entry) * 100, 1)
+      : null;
   const peakDisplay =
     isCondor === true
       ? sellerPct(fin(src.trough_premium)) // lowest mark = best for the seller
       : entry && fin(src.peak_premium)
-        ? Math.round((src.peak_premium! / entry - 1) * 100)
+        ? roundSignSafePct((src.peak_premium! / entry - 1) * 100)
         : null;
   const troughDisplay =
     isCondor === true
       ? sellerPct(fin(src.peak_premium)) // highest mark = worst for the seller
       : entry && fin(src.trough_premium)
-        ? Math.round((src.trough_premium! / entry - 1) * 100)
+        ? roundSignSafePct((src.trough_premium! / entry - 1) * 100)
         : null;
 
   const mgmtBase = managementFor(exitModel, status, pnlDisplay);
@@ -1114,7 +1135,7 @@ export function terminalPlayFromHorizon(src: HorizonDeckSource): TerminalPlay {
   // inside computeSwingThesisHealth (see `roundTripSinceCommit`'s doc comment, zerodte/thesis-
   // health.ts), never the pillar scoring itself.
   const peakPctForThesis =
-    entry != null && fin(src.peakPremium) ? Math.round((src.peakPremium! / entry - 1) * 100 * 10) / 10 : null;
+    entry != null && fin(src.peakPremium) ? roundSignSafePct((src.peakPremium! / entry - 1) * 100, 1) : null;
   const thesisHealth = working
     ? computeSwingThesisHealth({
         direction: src.direction,
@@ -1160,11 +1181,11 @@ export function terminalPlayFromHorizon(src: HorizonDeckSource): TerminalPlay {
     : null;
   const peakDisplay =
     entry != null && fin(src.peakPremium)
-      ? Math.round(((src.peakPremium! / entry - 1) * 100) * 10) / 10
+      ? roundSignSafePct((src.peakPremium! / entry - 1) * 100, 1)
       : null;
   const troughDisplay =
     entry != null && fin(src.troughPremium)
-      ? Math.round(((src.troughPremium! / entry - 1) * 100) * 10) / 10
+      ? roundSignSafePct((src.troughPremium! / entry - 1) * 100, 1)
       : null;
   return {
     id: `${src.horizon}:${src.ticker.toUpperCase()}${src.positionId != null ? `:${src.positionId}` : ""}`,
