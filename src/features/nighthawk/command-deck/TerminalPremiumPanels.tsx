@@ -43,7 +43,7 @@ import { signColorClass } from "@/lib/zerodte/terminal-edge";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { AgeDecayBadge, StatusPill } from "./DeckStatusBadges";
 import { etNowParts } from "@/features/nighthawk/lib/session";
-import { etClock } from "./PlayTerminal";
+import { etClock, signPct } from "./PlayTerminal";
 import { timeStopClock } from "@/lib/zerodte/terminal-ladder";
 import type { Recommendation } from "./types";
 
@@ -645,7 +645,6 @@ export function VisualTrimLadder({ play }: { play: TerminalPlay }) {
 export function TradeOutcomePanel({ play }: { play: TerminalPlay }) {
   const outcome = tradeOutcomeDisplay(play);
   const closePct = outcome.closePct;
-  const sign = closePct != null && closePct >= 0 ? "+" : "";
   const mfeCapture = outcome.mfeCapturePct;
   const bestPct = outcome.bestPct;
   const worstPct = outcome.worstPct;
@@ -655,6 +654,20 @@ export function TradeOutcomePanel({ play }: { play: TerminalPlay }) {
       <div className={clsx("nh-deck-outcome__banner", `is-${outcome.verdict.toLowerCase()}`)}>
         {outcome.verdict === "OPEN" ? "LIVE" : outcome.verdict}
       </div>
+      {/*
+       * BUG FIX (Ask Largo standing mandate, round 558, 2026-11-14 — sibling of round 556/557's
+       * tone-vs-text contradiction fixes, #7968/#7971): this used to build its own "+"/"" sign
+       * prefix locally with a strict `n >= 0 ? "+" : ""` check and `.toFixed(0)`, which rendered
+       * a bullish-looking "+0%" at exactly 0 — directly contradicting the `FLAT` verdict banner
+       * `tradeOutcomeDisplay` already computes for this exact case (`p > 0 ? "WIN" : p < 0 ?
+       * "LOSS" : "FLAT"`, terminal-display.ts). Replaced with `signPct` (PlayTerminal.tsx) — the
+       * established convention this codebase already uses for the identical Peak/Trough shape
+       * (its own doc comment names this component by name) and already zero-tested
+       * (`signPct(0) === "0%"`, play-terminal-signpct.test.ts) — so a flat close/peak/trough now
+       * reads "0%" with no sign, matching the FLAT banner instead of fighting it. The color class
+       * below was already correct (strict `> 0`/`< 0`, no `nh-deck-pos` at exactly 0) — only the
+       * TEXT's sign prefix had the bug, the mirror image of round 556/557's color-only bugs.
+       */}
       <div
         className={clsx(
           "nh-deck-outcome__close",
@@ -662,15 +675,12 @@ export function TradeOutcomePanel({ play }: { play: TerminalPlay }) {
           (closePct ?? 0) < 0 && "nh-deck-neg",
         )}
       >
-        {closePct != null ? `${sign}${closePct.toFixed(0)}%` : "—"}
+        {signPct(closePct)}
       </div>
       {outcome.verdict !== "OPEN" && (bestPct != null || worstPct != null || mfeCapture != null) && (
         <div className="nh-deck-outcome__excursion" aria-label="Excursion and capture">
           {bestPct != null && (
-            <span className="nh-deck-outcome__peak">
-              Peak {bestPct >= 0 ? "+" : ""}
-              {bestPct.toFixed(0)}%
-            </span>
+            <span className="nh-deck-outcome__peak">Peak {signPct(bestPct)}</span>
           )}
           {mfeCapture != null && bestPct != null && bestPct > 0 && (
             <span className="nh-deck-outcome__capture">
@@ -678,10 +688,7 @@ export function TradeOutcomePanel({ play }: { play: TerminalPlay }) {
             </span>
           )}
           {worstPct != null && (
-            <span className="nh-deck-outcome__trough">
-              Trough {worstPct >= 0 ? "+" : ""}
-              {worstPct.toFixed(0)}%
-            </span>
+            <span className="nh-deck-outcome__trough">Trough {signPct(worstPct)}</span>
           )}
         </div>
       )}
