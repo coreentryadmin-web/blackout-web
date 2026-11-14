@@ -14,6 +14,7 @@ import { useFlash } from "./use-deck-live";
 import { isZeroDtePremiumTerminal, healthIsCalibrated } from "./terminal-display";
 import {
   ManagementActionCard,
+  pnlToneClass,
   ThesisExpectedMove,
   TradeExcursionGraphic,
   VisualTrimLadder,
@@ -274,7 +275,7 @@ export function ZeroDteCommandPanel({
                 {play.peak != null && (
                   <div>
                     <span className="k">Peak</span>
-                    <span className="v nh-deck-pos">{signPct(play.peak)}</span>
+                    <span className={clsx("v", pnlToneClass(play.peak))}>{signPct(play.peak)}</span>
                   </div>
                 )}
                 {capturePct != null && (
@@ -425,13 +426,13 @@ export function ZeroDteCommandPanel({
                 {play.peak != null && (
                   <div>
                     <span className="k">Peak</span>
-                    <span className="v nh-deck-pos">{signPct(play.peak)}</span>
+                    <span className={clsx("v", pnlToneClass(play.peak))}>{signPct(play.peak)}</span>
                   </div>
                 )}
                 {play.trough != null && (
                   <div>
                     <span className="k">Trough</span>
-                    <span className="v nh-deck-neg">{signPct(play.trough)}</span>
+                    <span className={clsx("v", pnlToneClass(play.trough))}>{signPct(play.trough)}</span>
                   </div>
                 )}
               </div>
