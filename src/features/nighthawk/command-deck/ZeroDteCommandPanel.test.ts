@@ -185,6 +185,66 @@ describe("ZeroDteCommandPanel — verdict band + ratchet marker use the trim-sca
 // is identical every time: `Math.sign(n) * Math.round(Math.abs(n))` instead of a bare
 // `Math.round(n)`, which rounds the magnitude correctly regardless of sign and leaves exact
 // integers and positive values untouched.
+// BUG FIX (round 561, Ask Largo standing mandate, 2026-11-14): this panel had THREE Peak/Trough
+// chips that hardcoded `nh-deck-pos` on Peak and `nh-deck-neg` on Trough with NO sign check at
+// all — the identical bug round 559 (PR #7975) fixed in the sibling PlayTerminal.tsx's PnlPanel,
+// reusing the same `pnlToneClass()` helper from PR #7972. Reachable because `latchLiveExcursion`
+// (use-live-marks.ts) seeds `peak = pnl`/`trough = pnl` on the FIRST live observation whenever the
+// server hasn't latched an extreme yet (`play.peak == null`) — so a position whose very first
+// live tick is negative gets a genuinely negative Peak, and one whose first tick is positive gets
+// a genuinely positive Trough, both of which these three spans used to force into the wrong color.
+describe("ZeroDteCommandPanel — Peak/Trough chips use pnlToneClass, never a hardcoded color regardless of actual sign", () => {
+  it("CLOSED Trade-outcome Peak chip: a genuinely NEGATIVE peak renders nh-deck-neg, never the old hardcoded nh-deck-pos", () => {
+    const closed: TerminalPlay = { ...base, status: "CLOSED", closedReason: "stopped", peak: -8 };
+    const html = render(closed);
+    const peak = html.match(/Peak<\/span><span class="v ([^"]*)">([^<]*)</);
+    assert.ok(peak, "expected a Peak stat in the Trade outcome section");
+    assert.equal(peak![1], "nh-deck-neg", `a -8% peak must render nh-deck-neg, got class "${peak![1]}"`);
+    assert.equal(peak![2], "-8%");
+  });
+
+  // `TradeExcursionGraphic` (TerminalPremiumPanels.tsx), rendered earlier on the SAME page for any
+  // ZERO_DTE/SWING play, has its OWN unrelated "Peak" label using a DIFFERENT class scheme
+  // (`v dn`/`v up`, already sign-correct, not this bug) — scope the match to AFTER the Technicals
+  // section's own heading so these assertions can't accidentally pass against that other label.
+  function technicalsSectionHtml(html: string): string {
+    const marker = "Technicals · gates · factors";
+    const idx = html.indexOf(marker);
+    assert.ok(idx >= 0, "expected the Technicals section to be present");
+    return html.slice(idx);
+  }
+
+  it("Technicals Peak chip: a genuinely NEGATIVE peak renders nh-deck-neg, never the old hardcoded nh-deck-pos", () => {
+    const html = technicalsSectionHtml(render({ ...base, peak: -12, trough: -30 }));
+    const peak = html.match(/Peak<\/span><span class="v ([^"]*)">([^<]*)</);
+    assert.ok(peak, "expected a Peak stat in the Technicals section");
+    assert.equal(peak![1], "nh-deck-neg", `a -12% peak must render nh-deck-neg, got class "${peak![1]}"`);
+    assert.equal(peak![2], "-12%");
+  });
+
+  it("Technicals Trough chip: a genuinely POSITIVE trough renders nh-deck-pos, never the old hardcoded nh-deck-neg", () => {
+    const html = technicalsSectionHtml(render({ ...base, peak: 40, trough: 5 }));
+    const trough = html.match(/Trough<\/span><span class="v ([^"]*)">([^<]*)</);
+    assert.ok(trough, "expected a Trough stat in the Technicals section");
+    assert.equal(trough![1], "nh-deck-pos", `a +5% trough must render nh-deck-pos, got class "${trough![1]}"`);
+    assert.equal(trough![2], "+5%");
+  });
+
+  it("Technicals Peak/Trough: a zero reading renders neutral (no tone class at all), never a fabricated color", () => {
+    const html = technicalsSectionHtml(render({ ...base, peak: 0, trough: 0 }));
+    assert.match(html, /Peak<\/span><span class="v">0%</, "a zero peak must render neutral, no nh-deck-pos/neg class");
+    assert.match(html, /Trough<\/span><span class="v">0%</, "a zero trough must render neutral, no nh-deck-pos/neg class");
+  });
+
+  it("still renders genuinely positive/negative values correctly (unaffected by the fix)", () => {
+    const html = technicalsSectionHtml(render({ ...base, peak: 40, trough: -30 }));
+    const peak = html.match(/Peak<\/span><span class="v ([^"]*)">([^<]*)</);
+    const trough = html.match(/Trough<\/span><span class="v ([^"]*)">([^<]*)</);
+    assert.equal(peak![1], "nh-deck-pos");
+    assert.equal(trough![1], "nh-deck-neg");
+  });
+});
+
 describe("ZeroDteCommandPanel — signPct does not understate negative magnitudes at the .5 rounding boundary", () => {
   it("renders trough -2.5% as -3% (correct magnitude), not -2% (sign-biased Math.round)", () => {
     const html = render({ ...base, trough: -2.5 });
