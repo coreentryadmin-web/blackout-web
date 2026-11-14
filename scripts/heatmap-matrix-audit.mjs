@@ -9,6 +9,7 @@ import { isTradingDayEt, todayEtYmd } from "./gha-et-window.mjs";
 import { resolveNearTermExpiriesForAudit } from "./audit/lib/near-term-expiries.mjs";
 import { fetchAuditJson, releaseAuditClerkSession } from "./audit/lib/audit-auth-fetch.mjs";
 import { auditSecret } from "./audit/lib/prod-secrets.mjs";
+import { deriveWalls } from "./audit/lib/heatmap-matrix-wall-derive.mjs";
 
 const CRON = auditSecret("CRON_SECRET");
 const baseArg = process.argv.find((a) => a.startsWith("--base="));
@@ -31,20 +32,6 @@ function sumTotals(strikeTotals) {
     if (Number.isFinite(n)) t += n;
   }
   return t;
-}
-
-function deriveWalls(strikeTotals, spot) {
-  const constrained = typeof spot === "number" && Number.isFinite(spot) && spot > 0;
-  let callWall = null, putWall = null, king = null;
-  let maxPos = 0, maxNeg = 0, maxAbs = -1;
-  for (const [s, gRaw] of Object.entries(strikeTotals ?? {})) {
-    const strike = Number(s), g = Number(gRaw);
-    if (!Number.isFinite(strike) || !Number.isFinite(g)) continue;
-    if (g > maxPos && (!constrained || strike > spot)) { maxPos = g; callWall = strike; }
-    if (g < maxNeg && (!constrained || strike < spot)) { maxNeg = g; putWall = strike; }
-    if (Math.abs(g) > maxAbs) { maxAbs = Math.abs(g); king = strike; }
-  }
-  return { callWall, putWall, king };
 }
 
 /**
