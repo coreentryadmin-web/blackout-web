@@ -11392,6 +11392,14 @@ html.product-shell .nav-mega {
     color: rgb(251, 113, 133);
   }
 
+  /* BUG FIX (round 575, 2026-11-14): the neutral/flat shift-tone state was previously missing
+     here entirely (see VectorOdteMatrixRail.tsx's `pctTone` — it's now reachable once that raw
+     `shiftDelta >= 0` ternary was fixed to use the rounded `shiftTone`), the same gap
+     `.thermal-compact-cell-pct.is-pct-flat` already fills for its sibling badge. */
+  .vector-odte-matrix-row .is-pct-flat {
+    color: rgba(224, 242, 254, 0.95);
+  }
+
   .vector-odte-matrix-crown {
     color: rgba(255, 214, 10, 0.95);
     font-size: 0.58rem;

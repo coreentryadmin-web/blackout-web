@@ -40,7 +40,11 @@ import { matrixShiftDeltaForStrikeScoped } from "@/lib/gex-shift-scope";
 import { pickGexShiftLeaders, pickGexShiftLeaderCells, gexMatrixShiftCellKey, matrixShiftForLens, matrixShiftSinceMs } from "@/lib/gex-shift-leaders";
 import { GexShiftLeadersStrip } from "@/components/gex/GexShiftLeadersStrip";
 import { GexMatrixShiftBadge } from "@/components/gex/GexMatrixShiftBadge";
-import { fmtShiftPercentForStrike } from "@/features/thermal/lib/gex-heatmap/shift-math";
+import {
+  fmtShiftPercentForStrike,
+  shiftPercentForStrike,
+  shiftToneFromPct,
+} from "@/features/thermal/lib/gex-heatmap/shift-math";
 import { SpxMatrixTapeStrip } from "./SpxMatrixTapeStrip";
 import { SpxStrikeLadderAxis } from "./SpxStrikeLadderAxis";
 import { scrollRowIntoViewCenter } from "@/features/spx/lib/spx-matrix-scroll";
@@ -758,6 +762,14 @@ export function SpxGexMatrixHeatmap({
                   !isSpotRow && shouldShowMatrixDriftPct(si, spotIdx)
                     ? fmtShiftPercentForStrike(rowTotal, shiftDelta)
                     : null;
+                // BUG FIX (round 575, 2026-11-14): sibling of the same bug already fixed in
+                // GexHeatmap.tsx/ThermalCompactMatrix.tsx/VectorOdteMatrixRail.tsx today —
+                // `driftLabel` above rounds first via `fmtShiftPercentForStrike`, but the color
+                // below decided tone off the RAW, un-rounded `shiftDelta` with a bare `>= 0`
+                // ternary (no neutral branch), so a strike whose shift rounds to a displayed
+                // "0%" still painted green ("text-bull") because `0 >= 0` is true. Deriving tone
+                // from the SAME rounded percent the label uses (`shiftToneFromPct`) closes it.
+                const shiftTone = shiftToneFromPct(shiftPercentForStrike(rowTotal, shiftDelta));
 
                 return (
                   <tr
@@ -785,9 +797,11 @@ export function SpxGexMatrixHeatmap({
                           <span
                             className={clsx(
                               "text-[9px] font-semibold tabular-nums",
-                              shiftDelta != null && shiftDelta >= 0
+                              shiftTone === "pos"
                                 ? "text-bull"
-                                : "text-bear"
+                                : shiftTone === "neg"
+                                  ? "text-bear"
+                                  : "text-sky-300"
                             )}
                             title="Intraday gamma build/melt vs prior snapshot"
                           >

@@ -286,9 +286,11 @@ const MatrixRow = memo(function MatrixRow({
   const pctTone =
     row.driftLabel == null || row.driftLabel === "—"
       ? ""
-      : row.shiftDelta != null && row.shiftDelta >= 0
+      : row.shiftTone === "pos"
         ? "is-pct-pos"
-        : "is-pct-neg";
+        : row.shiftTone === "neg"
+          ? "is-pct-neg"
+          : "is-pct-flat";
 
   return (
     <tr
@@ -339,7 +341,7 @@ const MatrixRow = memo(function MatrixRow({
         </span>
         {row.driftLabel != null && row.driftLabel !== "—" ? (
           <span className={clsx("vector-odte-matrix-pct-inline", pctTone)}>
-            {row.shiftDelta != null && row.shiftDelta >= 0 ? "▲" : "▼"}
+            {row.shiftTone === "neg" ? "▼" : row.shiftTone === "pos" ? "▲" : "●"}
             {/* driftLabel already carries its own +/− sign (fmtShiftPercentForStrike) — the arrow
                 above is the direction cue, so strip that leading sign glyph rather than show both. */}
             {row.driftLabel.replace(/^[+−-]/, "")}

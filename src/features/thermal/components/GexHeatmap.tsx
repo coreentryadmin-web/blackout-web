@@ -4008,6 +4008,15 @@ export function GexHeatmap({
                   !isSpot && shouldShowMatrixDriftPct(strikeIdx, spotStrikeIdx)
                     ? fmtShiftPercentForStrike(rowTotal, shiftDelta)
                     : null;
+                // BUG FIX (round 575, 2026-11-14): same sibling bug as the ExposureProfile and
+                // ThermalCompactMatrix call sites fixed earlier today — the label above already
+                // rounds first via `fmtShiftPercentForStrike`, but the color a few lines below
+                // was still deciding tone off the RAW, un-rounded `shiftDelta` with a bare
+                // `>= 0` ternary (no neutral branch), so a strike whose shift rounds to a
+                // displayed "0%" still painted green ("text-bull") because `0 >= 0` is true.
+                // Deriving tone from the SAME rounded percent the label uses
+                // (`shiftToneFromPct`, shift-math.ts) adds the missing flat state.
+                const shiftTone = shiftToneFromPct(shiftPercentForStrike(rowTotal, shiftDelta));
                 const driftTitle = shift?.available
                   ? selectedExpiries != null
                     ? "Intraday gamma build/melt for selected expiries vs prior snapshot"
@@ -4045,7 +4054,11 @@ export function GexHeatmap({
                             className={clsx(
                               "thermal-matrix-strike-pct",
                               !shift?.available && shiftDelta != null && "opacity-75",
-                              shiftDelta != null && shiftDelta >= 0 ? "text-bull" : "text-bear"
+                              shiftTone === "pos"
+                                ? "text-bull"
+                                : shiftTone === "neg"
+                                  ? "text-bear"
+                                  : "text-sky-300"
                             )}
                           >
                             {shiftPctLabel}

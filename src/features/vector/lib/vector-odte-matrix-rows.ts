@@ -3,7 +3,11 @@ import { strikeTotalsForScope } from "@/features/vector/lib/vector-matrix-horizo
 import { shouldShowMatrixDriftPct } from "@/lib/gex-heatmap-display";
 import { matrixShiftDeltaForStrikeScoped } from "@/lib/gex-shift-scope";
 import type { GexShiftLike } from "@/lib/gex-shift-leaders";
-import { fmtShiftPercentForStrike } from "@/features/thermal/lib/gex-heatmap/shift-math";
+import {
+  fmtShiftPercentForStrike,
+  shiftPercentForStrike,
+  shiftToneFromPct,
+} from "@/features/thermal/lib/gex-heatmap/shift-math";
 import type { GexHeatmapLens } from "@/lib/gex-heatmap-display";
 import { rowsInBand } from "@/features/vector/lib/vector-ladder-align";
 
@@ -13,6 +17,17 @@ export type OdteMatrixRow = {
   value: number;
   shiftDelta: number | null;
   driftLabel: string | null;
+  /**
+   * "pos" / "neg" / "flat" tone for `driftLabel`, rounded EXACTLY like
+   * `fmtShiftPercentForStrike` (shift-math.ts). BUG FIX (round 575, 2026-11-14): the consumer
+   * (`VectorOdteMatrixRail.tsx`) used to color/arrow this badge off the RAW, un-rounded
+   * `shiftDelta` with a bare `>= 0` ternary, no neutral branch — the same sibling bug already
+   * fixed today in GexHeatmap.tsx/ThermalCompactMatrix.tsx/SpxGexMatrixHeatmap.tsx — so a strike
+   * whose shift rounds to a displayed "0%" still rendered the bullish arrow/color because
+   * `0 >= 0` is true. Computing tone here, from the SAME rounded percent `driftLabel` uses,
+   * closes it for this call site too.
+   */
+  shiftTone: "pos" | "neg" | "flat";
   isKing: boolean;
   isCallWall: boolean;
   isPutWall: boolean;
@@ -96,6 +111,7 @@ export function buildOdteMatrixRows(input: OdteMatrixBuildInput): OdteMatrixBuil
       value: n,
       shiftDelta,
       driftLabel,
+      shiftTone: shiftToneFromPct(shiftPercentForStrike(n, shiftDelta)),
       isKing: lens === "gex" && levels.king != null && strike === levels.king,
       isCallWall: levels.callWall != null && strike === levels.callWall,
       isPutWall: levels.putWall != null && strike === levels.putWall,
