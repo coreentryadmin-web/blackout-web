@@ -6,7 +6,11 @@ import { Drawer } from "@/components/ui";
 import type { VectorContractPick, VectorPickEvidenceSection } from "@/lib/api";
 import type { VectorPlay } from "@/features/vector/lib/vector-play-engine";
 import { partitionPickEvidence } from "@/features/vector/lib/vector-pick-evidence-rails";
-import { formatPickPremiumDriftPct, formatPickPremiumRange } from "@/features/vector/lib/vector-pick-live-status";
+import {
+  formatPickPremiumDriftPct,
+  formatPickPremiumRange,
+  pickPremiumDriftTone,
+} from "@/features/vector/lib/vector-pick-live-status";
 import { effectivePickBias, pivotPickWaitingCopy } from "@/features/vector/lib/vector-pick-effective-bias";
 
 type Props = {
@@ -188,12 +192,11 @@ export function VectorContractPicksCard({
               {liveRange ? <span className="vector-contract-pick-premium">{liveRange}</span> : null}
               {driftPct ? (
                 <span
-                  className={clsx(
-                    "vector-contract-pick-drift",
-                    (pick.premiumPctFromEntry ?? 0) >= 0
-                      ? "vector-contract-pick-drift-up"
-                      : "vector-contract-pick-drift-down"
-                  )}
+                  className={clsx("vector-contract-pick-drift", {
+                    "vector-contract-pick-drift-up": pickPremiumDriftTone(pick.premiumPctFromEntry) === "up",
+                    "vector-contract-pick-drift-down": pickPremiumDriftTone(pick.premiumPctFromEntry) === "down",
+                    "vector-contract-pick-drift-flat": pickPremiumDriftTone(pick.premiumPctFromEntry) === "flat",
+                  })}
                 >
                   {driftPct}
                 </span>
@@ -402,13 +405,13 @@ export function VectorContractPicksCard({
                     </span>
                     {open.premiumPctFromEntry != null ? (
                       <span
-                        className={clsx(
-                          "vector-pick-stat-delta",
-                          open.premiumPctFromEntry >= 0 ? "vector-pick-stat-delta--up" : "vector-pick-stat-delta--down"
-                        )}
+                        className={clsx("vector-pick-stat-delta", {
+                          "vector-pick-stat-delta--up": pickPremiumDriftTone(open.premiumPctFromEntry) === "up",
+                          "vector-pick-stat-delta--down": pickPremiumDriftTone(open.premiumPctFromEntry) === "down",
+                          "vector-pick-stat-delta--flat": pickPremiumDriftTone(open.premiumPctFromEntry) === "flat",
+                        })}
                       >
-                        {open.premiumPctFromEntry >= 0 ? "+" : ""}
-                        {open.premiumPctFromEntry.toFixed(0)}% vs pick
+                        {formatPickPremiumDriftPct(open.premiumPctFromEntry)} vs pick
                       </span>
                     ) : null}
                   </div>

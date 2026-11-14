@@ -412,3 +412,24 @@ export function formatPickPremiumDriftPct(pct: number | null | undefined): strin
   if (pct == null || !Number.isFinite(pct)) return null;
   return signedWholePct(pct);
 }
+
+/**
+ * Tone (up/down/flat) for the same premium-drift value `formatPickPremiumDriftPct` renders as
+ * text — MUST share its rounding, not just its sign.
+ *
+ * BUG FIX (2026-11-14, round 551 — same bug class #7930 fixed in this file's own
+ * `signedWholePct`/`formatPickPremiumDriftPct`, but #7930 never touched either color call site in
+ * `VectorContractPicksCard.tsx`). Both call sites there colored the chip from the RAW
+ * `premiumPctFromEntry >= 0` — `-0 >= 0` is `true` in JS, and more importantly a small real drift
+ * like -0.3% that `formatPickPremiumDriftPct` already rounds down to the TEXT "0%" still painted
+ * the chip green ("up"), a direction the displayed "0%" magnitude contradicts. Rounding here
+ * exactly as `signedWholePct` does (`Math.sign(pct) * Math.round(Math.abs(pct))`) before the
+ * sign check keeps text and color in lockstep: whatever rounds to a signed zero is always "flat".
+ */
+export function pickPremiumDriftTone(pct: number | null | undefined): "up" | "down" | "flat" {
+  if (pct == null || !Number.isFinite(pct)) return "flat";
+  const rounded = Math.sign(pct) * Math.round(Math.abs(pct));
+  if (rounded > 0) return "up";
+  if (rounded < 0) return "down";
+  return "flat";
+}
