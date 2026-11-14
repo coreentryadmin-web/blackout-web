@@ -52,3 +52,19 @@ test("full-site-deep-audit cron watchdog fails only on RTH stale during session"
   assert.match(src, /evaluateCronWatchdogAudit/);
   assert.match(src, /STALE-RTH-/);
 });
+
+// Found 2026-11-14: evaluateCronWatchdogAudit's error_spike signal (ops-collect-action-items.mjs
+// pages P0 on "critical", P1 on "warning") was computed but never consulted here — a bare error
+// spike with zero stale cron jobs printed a clean "ok" while the live system paged on it. The
+// final "clean board" ok() gate must also be gated on the error-spike flags, not just on
+// failKeys/nonRthProblems, or the same silent drop reappears on the next refactor.
+test("full-site-deep-audit cron watchdog surfaces error_spike instead of silently reporting ok", () => {
+  assert.match(src, /wdVerdict\.criticalErrorSpike/);
+  assert.match(src, /wdVerdict\.warningErrorSpike/);
+  assert.match(src, /watchdog-error-spike/);
+  // The final ok() must be conditioned on both flags being false, not just failKeys/nonRthProblems.
+  const okGateMatch = src.match(
+    /if\s*\(\s*!wdVerdict\.failKeys\.length\s*&&\s*!wdVerdict\.criticalErrorSpike\s*&&\s*!wdVerdict\.warningErrorSpike/
+  );
+  assert.ok(okGateMatch, "final watchdog ok() gate must exclude both criticalErrorSpike and warningErrorSpike");
+});
