@@ -13,10 +13,15 @@ import {
   buildSyntheticBoard,
   syntheticPlays,
   buildOcc,
+  sessionHeat,
   SIM_START_ET,
   SIM_END_ET,
   COMMIT_ET,
 } from "./zerodte-sim-replay.mjs";
+// ORACLE PARITY: sessionHeat's own doc comment claims "byte-for-byte the logic in
+// src/lib/zerodte/board.ts's sessionHeat" — import the REAL production function to prove it,
+// rather than trust the claim. Read-only comparison; this never modifies board.ts.
+import { sessionHeat as realSessionHeat } from "../../src/lib/zerodte/board.ts";
 
 const SESSION = "2026-07-24"; // a Friday — trading day, deterministic
 const EXPIRY = SESSION;
@@ -160,4 +165,22 @@ test("the --reset path is routed through assertSafeTarget", async () => {
     "--reset must call assertSafeTarget BEFORE resetKeys(); without it, pointing --reset at a " +
       "prod Redis silently deletes the live board snapshot"
   );
+});
+
+// ── ORACLE PARITY: sessionHeat vs production's real board.ts sessionHeat ──────────────────
+// Found 2026-11-14: this clone had drifted to a stale 15:00/15:30 RTH->POWER_HOUR->LATE_SESSION
+// split (with a POWER_HOUR state that was never a valid SessionHeatState at all) instead of
+// production's real 15:30 G-14 commit cutoff / 15:50 time-stop split
+// (RTH -> POST_COMMIT -> LATE_SESSION). Sweep every minute of the trading day and the two
+// closed-day cases so no boundary can silently diverge again.
+test("sessionHeat matches production's real board.ts sessionHeat at every minute of a trading day", () => {
+  for (let et = 0; et < 24 * 60; et += 1) {
+    const mine = sessionHeat(et, true);
+    const real = realSessionHeat(et, true);
+    assert.deepEqual(mine, real, `et=${et} diverged: mine=${JSON.stringify(mine)} real=${JSON.stringify(real)}`);
+  }
+});
+
+test("sessionHeat matches production's real board.ts sessionHeat on a non-trading day", () => {
+  assert.deepEqual(sessionHeat(600, false), realSessionHeat(600, false));
 });
