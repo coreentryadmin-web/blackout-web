@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFlowEventSource, fetchFlows, type FlowAlert } from "@/lib/api";
 import { sessionOpenMs } from "@/lib/largo/temporal/timeframe";
-import { findMatchingFlow, mergeFlowAlerts } from "@/features/helix/lib/helix-flow-merge";
 import {
   flowDedupeKey,
   mergeFlowTapeHead,
@@ -11,6 +10,7 @@ import {
 import {
   filterFlowsSinceSessionOpen,
   hoursSinceSessionOpen,
+  insertFlowIntoLiveHelixPool,
   isFlowSinceSessionOpen,
   trimVectorHelixFlowPool,
   VECTOR_HELIX_MIN_PREMIUM,
@@ -107,27 +107,24 @@ export function useVectorHelixFlows(
       const isNew = !seenRef.current.has(key);
       if (isNew) seenRef.current.add(key);
 
+      // Gate the flash/onFlowFlash (chart focus-jump) on whether the print actually SURVIVES the
+      // cap trim, not merely on "never seen before" — see insertFlowIntoLiveHelixPool's doc
+      // comment (round 550, 2026-11-14) for the reproducible bug this closes: a low-premium print
+      // outside the visible cap could flash the chart's focus onto a strike the Live Helix rail
+      // never actually renders.
       setFlows((prev) => {
-        const idx = findMatchingFlow(prev, alert);
-        let next: FlowAlert[];
-        if (idx >= 0) {
-          const merged = mergeFlowAlerts(alert, prev[idx]!);
-          const rest = prev.filter((_, i) => i !== idx);
-          next = [merged, ...rest];
-        } else {
-          next = [alert, ...prev];
+        const { pool, landed } = insertFlowIntoLiveHelixPool(prev, alert, sessionOpenMsRef.current);
+        if (isNew && opts.flash && landed) {
+          markFlash(key);
+          onFlowFlashRef.current?.(alert);
         }
-        return applySessionPool(next);
+        return pool;
       });
 
-      if (isNew && opts.flash) {
-        markFlash(key);
-        onFlowFlashRef.current?.(alert);
-      }
       setLive(true);
       return true;
     },
-    [applySessionPool, markFlash]
+    [markFlash]
   );
 
   const loadSessionTape = useCallback(async () => {

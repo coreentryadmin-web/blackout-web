@@ -1,5 +1,6 @@
 import type { FlowAlert } from "@/lib/api";
 import { flowDedupeKey } from "@/features/helix/lib/helix-flow-tape-merge";
+import { findMatchingFlow, mergeFlowAlerts } from "@/features/helix/lib/helix-flow-merge";
 import { sessionOpenMs } from "@/lib/largo/temporal/timeframe";
 import {
   daysToExpiry,
@@ -213,6 +214,48 @@ export function trimVectorHelixFlowPool(
 ): FlowAlert[] {
   const nearDated = filterByMaxDte(flows, maxDte, cap);
   return [...nearDated].sort(compareLiveHelixByPremium).slice(0, cap);
+}
+
+/**
+ * Merge one incoming live print into the session pool (same insert-or-merge-then-trim the hook
+ * runs on every SSE tick) and report whether the print actually SURVIVES the trim — i.e. whether
+ * it will be visible anywhere in the displayed rail once `trimVectorHelixFlowPool`'s cap runs.
+ *
+ * BUG THIS EXISTS TO PREVENT (found round 550, 2026-11-14, `use-vector-helix-flows.ts`'s
+ * `ingestFlow`). The live hook used to decide "never seen this print before → flash it" purely
+ * from a dedupe-key memory set (`seenRef`), independent of whether the insert-then-trim that runs
+ * right after actually KEEPS the print. `seenRef` is seeded only from the top-`cap` pool that
+ * survived the last fetch/trim (`seedSeen(pool)` in `loadSessionTape`/`setPool`, and again on
+ * every `refreshSessionTape` reseed) — never from the full ~200-row session fetch — so a print
+ * outside the visible cap is NOT remembered as seen. This file's own `mergeFlowAlerts` doc comment
+ * documents that the exact same print CAN legitimately re-broadcast over SSE after the REST-seeded
+ * pool already holds it (a GEX re-evaluation re-grading the same print against moved wall levels).
+ * When that re-broadcast print's premium is below the current top-`cap` cutoff — which is why it
+ * was never in the kept pool to begin with — inserting it bumps the pool to `cap + 1` rows and the
+ * trim's own premium sort immediately slices it back out, in the SAME tick. The old code fired
+ * `markFlash`/`onFlowFlash` (which focuses the chart on the print's strike — see
+ * `VectorPageShell.tsx`'s `handleHelixFlowFlash` → `pushHelixChartFocus`) unconditionally on
+ * `isNew`, so the chart jumped focus to a strike that never actually appeared anywhere in the
+ * Live Helix rail the member was looking at — a visible contradiction between what flashed and
+ * what rendered. Doing the insert-then-trim in one pass here lets the caller gate the flash on the
+ * REAL post-trim outcome (`landed`), not the pre-trim intent to insert.
+ */
+export function insertFlowIntoLiveHelixPool(
+  prev: readonly FlowAlert[],
+  incoming: FlowAlert,
+  sessionOpenMsValue: number,
+  cap = VECTOR_LIVE_HELIX_TAPE_CAP,
+  maxDte = VECTOR_HELIX_POOL_MAX_DTE
+): { pool: FlowAlert[]; landed: boolean } {
+  const key = flowDedupeKey(incoming);
+  const idx = findMatchingFlow(prev as FlowAlert[], incoming);
+  const merged = idx >= 0 ? mergeFlowAlerts(incoming, prev[idx]!) : incoming;
+  const rest = idx >= 0 ? prev.filter((_, i) => i !== idx) : prev;
+  const next = [merged, ...rest];
+  const sessionRows = filterFlowsSinceSessionOpen(next, sessionOpenMsValue);
+  const pool = trimVectorHelixFlowPool(sessionRows, cap, maxDte);
+  const landed = pool.some((f) => flowDedupeKey(f) === key);
+  return { pool, landed };
 }
 
 /** Dedupe key set for excluding hot lane duplicates (legacy helper). */
