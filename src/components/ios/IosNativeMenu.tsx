@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { clsx } from "clsx";
@@ -10,6 +10,7 @@ import { ProductMark } from "@/components/marks/ProductMark";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { toolKeyForHref, type ToolKey } from "@/lib/tool-access";
 import { iosHapticImpact, iosHapticSelection } from "@/lib/ios-haptics";
+import { useFocusTrap } from "@/components/ui/useFocusTrap";
 
 type Props = {
   open: boolean;
@@ -32,6 +33,7 @@ const LIST_ITEM = {
 /** Command deck — vertical instrument list (not a 2×2 card grid). */
 export function IosNativeMenu({ open, onClose, lockedTools = [], showAdmin }: Props) {
   const path = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) iosHapticImpact("Light");
@@ -45,6 +47,18 @@ export function IosNativeMenu({ open, onClose, lockedTools = [], showAdmin }: Pr
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  // BUG FIX (2026-11-14 a11y sweep): this sheet renders role="dialog" aria-modal="true" below,
+  // telling assistive tech focus is contained inside it, but nothing enforced that — Tab walked
+  // straight out of the open command deck into the rest of the app shell behind it, and closing
+  // it (Escape or a tool link) left focus wherever it happened to land rather than back on the
+  // trigger that opened it. Every other dialog-labeled surface in this codebase (Modal/Drawer,
+  // HelixCommandBar, VectorBoardFiltersDrawer, VectorAlertsBell, the GEX native ticker sheet)
+  // wires the shared useFocusTrap hook for exactly this; this one had skipped it.
+  // lockScroll: false — IosAppChrome (the only caller) already toggles a document-level
+  // "nav-locked" class while this is open; a second, independent body-overflow lock here would
+  // just fight that one on close.
+  useFocusTrap(panelRef, { active: open, onEscape: onClose, lockScroll: false });
 
   return (
     <AnimatePresence>
@@ -61,9 +75,11 @@ export function IosNativeMenu({ open, onClose, lockedTools = [], showAdmin }: Pr
             onClick={onClose}
           />
           <motion.div
+            ref={panelRef}
             role="dialog"
             aria-modal="true"
             aria-label="Command deck"
+            tabIndex={-1}
             className="ios-native-menu-sheet outline-none"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
