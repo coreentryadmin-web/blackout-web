@@ -289,3 +289,31 @@ test("TradeSummaryHero: a flat (exactly 0) current/peak reading shows flat text 
   assert.doesNotMatch(current![1], /nh-deck-pos/, "flat Current ($0.00) must never be painted bullish green");
   assert.doesNotMatch(peak![1], /nh-deck-pos/, "flat Peak (0%) must never be painted bullish green");
 });
+
+// BUG FIX (Ask Largo standing mandate, round 558, 2026-11-14 — sibling of round 556/557's
+// tone-vs-text contradiction fixes, #7968/#7971): `TradeOutcomePanel`'s Close/Peak/Trough figures
+// each computed their own local sign prefix with a strict `n >= 0 ? "+" : ""` check (no neutral
+// branch) — at exactly 0 this renders a bullish-looking "+0%", directly contradicting the SAME
+// component's own verdict banner, which `tradeOutcomeDisplay` (terminal-display.ts) already
+// classifies as `FLAT` (`p > 0 ? "WIN" : p < 0 ? "LOSS" : "FLAT"`) for this exact case. The
+// established convention elsewhere in this codebase for a signed percentage already omits the
+// "+" at zero (`formatReturnPct` in play-card-display.ts: `rounded > 0 ? "+" : ""`; `signPct` in
+// PlayTerminal.tsx, whose own doc comment names this exact Peak/Trough shape, tests
+// `signPct(0) === "0%"`) — `TradeOutcomePanel`'s inline reimplementation was the one un-migrated
+// holdout still using `>= 0`.
+test("TradeOutcomePanel: a FLAT (exactly 0) close/peak/trough never shows a bullish '+0%' sign prefix", async () => {
+  const { TradeOutcomePanel } = await load();
+  const html = renderToStaticMarkup(
+    React.createElement(TradeOutcomePanel, {
+      play: play({ status: "CLOSED", pnlPct: 0, peak: 0, trough: 0, exitPnlPct: 0 }),
+    }),
+  );
+  assert.match(html, /FLAT/, "verdict banner should read FLAT for an exact breakeven close");
+  assert.doesNotMatch(
+    html,
+    /\+0%/,
+    "a flat 0% close/peak/trough must never render with a bullish '+' sign prefix — it directly contradicts the FLAT verdict banner rendered in the same component",
+  );
+  assert.match(html, /Peak 0%/, "Peak chip should show plain 0%, not +0%");
+  assert.match(html, /Trough 0%/, "Trough chip should show plain 0%, not +0%");
+});
