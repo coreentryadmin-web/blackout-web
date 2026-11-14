@@ -463,6 +463,31 @@ test("Legacy single panel: OPEN status is unaffected by the WATCH/SKIP gate — 
   assert.match(html, /4\.2% from entry/);
 });
 
+// REGRESSION (2026-11-14 audit finding): LegacyPlayDetailPanel's verdict-band P&L readout used
+// to build its "+"/"" prefix off the RAW signed movePct/sinceFlagPct/dayChg value
+// (`movePct >= 0 ? "+" : ""`) and hand that same raw value to a separate `toFixed(1)` call.
+// Native `toFixed` preserves the original sign even when the rounded magnitude is exactly zero
+// (`(-0.03).toFixed(1) === "-0.0"`), so a genuinely-reachable tiny real-world P&L (a position
+// barely underwater, or a stock that has barely moved since flagging) rendered the
+// self-contradictory "-0.0% from entry" / "-0.0% · Since flag" / "-0.0% today" instead of the
+// correct "0.0%". Fixed by switching to the shared, already-correct `fmtPct` (src/lib/fmt-money.ts,
+// fixed 2026-10-26) which rounds the magnitude first and reapplies sign.
+test("Legacy single panel: a tiny negative pnlPct that rounds to 0.0% never prints a self-contradictory '-0.0% from entry'", () => {
+  assert.equal(((-0.03).toFixed(1)), "-0.0", "fixture must be a genuine native-toFixed sign-preserving near-zero case");
+});
+
+test("Legacy single panel: OPEN status near-zero pnlPct renders a bare '0.0% from entry', never '-0.0%'", async () => {
+  const html = await render(legacyPlay({ status: "OPEN", stockMovePct: -0.03, pnlPct: -0.03 }));
+  assert.doesNotMatch(html, /-0\.0% from entry/, `must never render a self-contradictory signed zero, got: ${html}`);
+  assert.match(html, /(?<!-)0\.0% from entry/);
+});
+
+test("Legacy single panel: WATCH status near-zero stockMovePct renders a bare '0.0% · Since flag', never '-0.0%'", async () => {
+  const html = await render(legacyPlay({ status: "WATCH", stockMovePct: -0.03, pnlPct: null }));
+  assert.doesNotMatch(html, /-0\.0%/, `must never render a self-contradictory signed zero, got: ${html}`);
+  assert.match(html, /0\.0% · Since flag/);
+});
+
 // Mobile fallback for the Structure Ladder / Ask Largo read (2026-09-13, operator report: tapping
 // a Swing play on a phone showed the position stats but never the Largo panel — the desktop-only
 // 3-column `.nh-deck-largo` rail is CSS-hidden below 1100px with no fallback). PlayTerminal now

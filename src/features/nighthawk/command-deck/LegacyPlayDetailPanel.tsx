@@ -1,6 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
+import { fmtPct } from "@/lib/fmt-money";
 import type { TerminalPlay } from "./types";
 import { targetReachabilityNote } from "@/features/nighthawk/lib/target-reachability";
 import { formatPremiumCapLabel } from "@/features/nighthawk/lib/play-constraints";
@@ -91,22 +92,19 @@ export function LegacyPlayDetailPanel({ play }: { play: TerminalPlay }) {
                 )}
               >
                 {" "}
-                {movePct >= 0 ? "+" : ""}
-                {movePct.toFixed(1)}% from entry
+                {fmtPct(movePct, 1)} from entry
               </span>
             )}
             {movePct == null && sinceFlagPct != null && (
               <span className={clsx(sinceFlagPct > 0 && "nh-deck-pos", sinceFlagPct < 0 && "nh-deck-neg")}>
                 {" "}
-                {sinceFlagPct >= 0 ? "+" : ""}
-                {sinceFlagPct.toFixed(1)}% · Since flag
+                {fmtPct(sinceFlagPct, 1)} · Since flag
               </span>
             )}
             {movePct == null && sinceFlagPct == null && dayChg != null && (
               <span className={clsx(dayChg > 0 && "nh-deck-pos", dayChg < 0 && "nh-deck-neg")}>
                 {" "}
-                {dayChg >= 0 ? "+" : ""}
-                {dayChg.toFixed(1)}% today
+                {fmtPct(dayChg, 1)} today
               </span>
             )}
           </span>
