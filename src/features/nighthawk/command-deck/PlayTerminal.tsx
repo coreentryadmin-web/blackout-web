@@ -17,6 +17,7 @@ import { showsTimeStopClock, showsTrimScaleLadder } from "./terminal-guards";
 import { managementFor } from "./adapters";
 import { markStreamKind } from "./deck-session-ui";
 import { legacyPrimaryPnlPct } from "@/features/nighthawk/lib/legacy-primary-pnl";
+import { fmtPct } from "@/lib/fmt-money";
 import { useFlash, useSecondTick } from "./use-deck-live";
 import { isZeroDtePremiumTerminal, swingStatusLine } from "./terminal-display";
 import { etClock as formatEtClock } from "@/lib/et-clock";
@@ -322,19 +323,27 @@ export function PlayTerminal({
               <span className={clsx((markFlash || stockFlash) && "neon", stale && "nh-deck-stale-mark")}>${play.stockPrice.toFixed(2)}</span>
               {legacyPrimaryPnlPct(play) != null ? (
                 <span className={clsx(legacyPrimaryPnlPct(play)! > 0 ? "nh-deck-pos" : legacyPrimaryPnlPct(play)! < 0 ? "nh-deck-neg" : "")}>
-                  {" "}{legacyPrimaryPnlPct(play)! >= 0 ? "+" : ""}{legacyPrimaryPnlPct(play)!.toFixed(1)}% from entry
+                  {" "}{fmtPct(legacyPrimaryPnlPct(play), 1)} from entry
                 </span>
               ) : (play.status === "WATCH" || play.status === "SKIP") && play.stockMovePct != null ? (
                 // BUG FIX (2026-11-01, 4th instance of the WATCH/SKIP-exclusion defect in this file
                 // family): same root cause/fix as LegacyPlayDetailPanel.tsx's verdict band — no
                 // position was ever entered, so `stockMovePct` is a hypothetical move, not P&L.
                 // Reuses the exact "Since flag" framing instead of the "from entry" text above.
+                //
+                // BUG FIX (2026-11-14, same audit pass as LegacyPlayDetailPanel.tsx's sibling fix):
+                // this and the two branches below used to build their "+"/"" prefix off the RAW
+                // signed value and hand that same raw value to a separate toFixed(1) — native
+                // toFixed preserves the original sign even when the rounded magnitude is exactly
+                // zero (`(-0.03).toFixed(1) === "-0.0"`), rendering a self-contradictory "-0.0%"
+                // for a position/underlying that has barely moved. `fmtPct` rounds the magnitude
+                // first and reapplies sign (src/lib/fmt-money.ts, fixed 2026-10-26).
                 <span className={clsx(play.stockMovePct > 0 ? "nh-deck-pos" : play.stockMovePct < 0 ? "nh-deck-neg" : "")}>
-                  {" "}{play.stockMovePct >= 0 ? "+" : ""}{play.stockMovePct.toFixed(1)}% · Since flag
+                  {" "}{fmtPct(play.stockMovePct, 1)} · Since flag
                 </span>
               ) : play.stockChangePct != null ? (
                 <span className={clsx(play.stockChangePct > 0 ? "nh-deck-pos" : play.stockChangePct < 0 ? "nh-deck-neg" : "")}>
-                  {" "}{play.stockChangePct >= 0 ? "+" : ""}{play.stockChangePct.toFixed(1)}% today
+                  {" "}{fmtPct(play.stockChangePct, 1)} today
                 </span>
               ) : null}
               {ageLabel && <span className="nh-deck-age"> · {ageLabel}</span>}
