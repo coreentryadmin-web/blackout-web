@@ -1141,6 +1141,8 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
   const line = shortInterestCoaching(
     ctx({
+      // Anchor readMs — without it, Date.now() eventually crosses FUNDAMENTALS_ANCIENT_CEILING_MS vs as_of.
+      readMs: Date.parse("2026-09-16T20:00:00.000Z"),
       ecosystem: {
         ticker: "NRG",
         arsenal: {
