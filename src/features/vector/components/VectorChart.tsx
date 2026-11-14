@@ -4370,12 +4370,6 @@ export function VectorChart({
         setVexAsOf(snap.vexAsOf);
       }
 
-      if (snap.gammaFlip !== undefined) {
-        gammaFlipRef.current = snap.gammaFlip ?? null;
-      }
-      if (snap.vexFlip !== undefined) {
-        vexFlipRef.current = snap.vexFlip ?? null;
-      }
       if (snap.darkPoolLevels) {
         darkPoolRef.current = snap.darkPoolLevels;
       }
@@ -4385,6 +4379,20 @@ export function VectorChart({
       // Capture the PREVIOUS tick's structure before overwriting — spot-break
       // detection requires the level to have been stable across the tick (a
       // wall relocating across a flat spot is not a breakout).
+      //
+      // BUG FIX (2026-11-14): gammaFlip/vexFlip used to be written into their refs
+      // ABOVE, before this snapshot was taken — so by the time prevStruct captured
+      // "the previous tick's" gammaFlip/vexFlip, those refs already held THIS
+      // tick's new value (gexWallsRef/vexWallsRef were correctly updated AFTER the
+      // capture, so only the flip pair drifted out of step with the wall pair).
+      // detectSpotStructureEvents's `flipStable` guard below then compared the new
+      // flip to itself (`prevFlip === flip` trivially), so a bad single GEX read
+      // that relocated the flip right onto a flat spot could never be rejected —
+      // exactly the fabricated-break the guard exists to catch for walls, just
+      // reachable through the flip side instead. Moving the gammaFlip/vexFlip
+      // writes down here, after prevStruct is captured (same place gexWalls/
+      // vexWalls already write), restores the invariant: every field inside
+      // prevStruct is genuinely this tick's PRIOR value.
       const prevStruct = {
         gexWalls: gexWallsRef.current,
         vexWalls: vexWallsRef.current,
@@ -4399,6 +4407,12 @@ export function VectorChart({
         if (snap.vexWalls.callWalls?.length || snap.vexWalls.putWalls?.length) {
           setVexAvailable(true);
         }
+      }
+      if (snap.gammaFlip !== undefined) {
+        gammaFlipRef.current = snap.gammaFlip ?? null;
+      }
+      if (snap.vexFlip !== undefined) {
+        vexFlipRef.current = snap.vexFlip ?? null;
       }
 
       if (snap.candle && snap.candle.time >= lastMinuteBarTime) {
