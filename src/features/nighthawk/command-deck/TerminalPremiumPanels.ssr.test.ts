@@ -248,3 +248,44 @@ test("ThesisChecklistPanel: renders nothing when neither pillar nor tier data is
   );
   assert.equal(html, "");
 });
+
+// BUG FIX (Ask Largo standing mandate, round 556, 2026-11-14 — same class as #7945/#7946/#7947/
+// #7948/#7955/#7966): TradeSummaryHero's "Current"/"Peak" tiles coalesced a MISSING value to 0
+// via `?? 0` before a strict `>= 0 ? "nh-deck-pos" : "nh-deck-neg"` check, painting an em-dash
+// hard bullish green with no neutral branch. Fixture sets entry/mark/pnlPct/peak all to null so
+// both tiles' text is the em-dash, and asserts neither gets the bullish class.
+test("TradeSummaryHero: a play with no live tracking yet (entry/mark/pnlPct/peak all null) shows em-dash text on BOTH tiles and never paints the bullish nh-deck-pos class", async () => {
+  const { TradeSummaryHero } = await load();
+  const html = renderToStaticMarkup(
+    React.createElement(TradeSummaryHero, {
+      play: play({ entry: null, mark: null, pnlPct: null, peak: null, exitPnlPct: null }),
+      streamKind: "live",
+    }),
+  );
+  const current = html.match(/<span class="k">Current<\/span>\s*<span([^>]*)>([^<]*)<\/span>/);
+  const peak = html.match(/<span class="k">Peak<\/span>\s*<span([^>]*)>([^<]*)<\/span>/);
+  assert.ok(current, "expected a Current tile");
+  assert.ok(peak, "expected a Peak tile");
+  assert.equal(current![2], "—", "Current text must be the honest em-dash, not a fabricated value");
+  assert.equal(peak![2], "—", "Peak text must be the honest em-dash, not a fabricated value");
+  assert.doesNotMatch(current![1], /nh-deck-pos/, "missing Current must never be painted bullish green");
+  assert.doesNotMatch(peak![1], /nh-deck-pos/, "missing Peak must never be painted bullish green");
+});
+
+// Sibling case: a FLAT (exactly 0) current/peak reading. Text already rounds to "0%"/"+0.00" —
+// the bug painted it bullish green via `0 >= 0` regardless.
+test("TradeSummaryHero: a flat (exactly 0) current/peak reading shows flat text and is never painted the bullish nh-deck-pos class", async () => {
+  const { TradeSummaryHero } = await load();
+  const html = renderToStaticMarkup(
+    React.createElement(TradeSummaryHero, {
+      play: play({ entry: 2, mark: 2, pnlPct: 0, peak: 0, exitPnlPct: null }),
+      streamKind: "live",
+    }),
+  );
+  const current = html.match(/<span class="k">Current<\/span>\s*<span([^>]*)>([^<]*)<\/span>/);
+  const peak = html.match(/<span class="k">Peak<\/span>\s*<span([^>]*)>([^<]*)<\/span>/);
+  assert.ok(current, "expected a Current tile");
+  assert.ok(peak, "expected a Peak tile");
+  assert.doesNotMatch(current![1], /nh-deck-pos/, "flat Current ($0.00) must never be painted bullish green");
+  assert.doesNotMatch(peak![1], /nh-deck-pos/, "flat Peak (0%) must never be painted bullish green");
+});

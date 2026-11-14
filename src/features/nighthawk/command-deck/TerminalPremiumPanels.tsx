@@ -100,6 +100,34 @@ export function PlayLifecycleStrip({ play }: { play: TerminalPlay }) {
   );
 }
 
+/**
+ * BUG FIX (Ask Largo standing mandate, round 556, 2026-11-14 — same tone-vs-text contradiction
+ * class as #7945/#7946/#7947/#7948/#7955/#7966): `TradeSummaryHero`'s "Current" and "Peak" tiles
+ * each painted their value's color with a strict two-way `(x ?? 0) >= 0 ? "nh-deck-pos" :
+ * "nh-deck-neg"` split, with NO neutral branch — identical in shape to round 554's
+ * SpxSniperHeader fix. `summary.currentPct`/`summary.peakPct` (`tradeSummaryDisplay` in
+ * terminal-display.ts: `play.pnlPct ?? null` / `play.peak ?? null`, and `TerminalPlay.pnlPct`/
+ * `.peak` are both typed `number | null` in types.ts) are genuinely null for a play with no live
+ * tracking yet, and genuinely exactly 0 for a play whose live/peak excursion is flat. Both cases
+ * reached the SAME `?? 0` coalesce-then-`>=0` path:
+ *   - MISSING (null): the tile's own TEXT already renders "—" (see the `summary.currentPct !=
+ *     null ? ... : "—"` / `summary.peakPct != null ? ... : "—"` branches below) — but the color
+ *     class ignored that and painted the em-dash hard bullish green, via `(null ?? 0) >= 0`.
+ *   - FLAT (exactly 0): the TEXT correctly rounds to "0%" (formatReturnPct's own
+ *     `Math.sign(n) * Math.round(Math.abs(n))` gives `0`, no "+"/"-" prefix) — but the color was
+ *     still forced green via `0 >= 0`.
+ * Fix: a single pure helper, mirroring the neutral-for-null-or-zero convention this same file's
+ * sibling component `PlayLifecycleCard.tsx` already uses one line away from this one (`n != null
+ * && n > 0 ? "nh-deck-pos" : n != null && n < 0 ? "nh-deck-neg" : undefined`) — `undefined` lets
+ * the tile fall back to `.nh-deck-trade-hero__metric .v`'s own default `color:
+ * var(--dk-text-primary)` (a neutral ink, confirmed in globals.css — NOT green), so a missing or
+ * flat value now reads visually neutral, matching its own flat/dash text.
+ */
+export function pnlToneClass(n: number | null | undefined): "nh-deck-pos" | "nh-deck-neg" | undefined {
+  if (n == null || !Number.isFinite(n) || n === 0) return undefined;
+  return n > 0 ? "nh-deck-pos" : "nh-deck-neg";
+}
+
 /** Persistent trade summary — dense hero visible across all tabs (0DTE). */
 export function TradeSummaryHero({
   play,
@@ -169,7 +197,7 @@ export function TradeSummaryHero({
             className={clsx(
               "v",
               markFlash && "neon",
-              dollar != null ? (dollar >= 0 ? "nh-deck-pos" : "nh-deck-neg") : (summary.currentPct ?? 0) >= 0 ? "nh-deck-pos" : "nh-deck-neg",
+              pnlToneClass(dollar != null ? dollar : summary.currentPct),
             )}
           >
             {dollar != null && play.entry != null
@@ -181,7 +209,7 @@ export function TradeSummaryHero({
         </div>
         <div className="nh-deck-trade-hero__metric">
           <span className="k">Peak</span>
-          <span className={clsx("v", (summary.peakPct ?? 0) >= 0 ? "nh-deck-pos" : "nh-deck-neg")}>
+          <span className={clsx("v", pnlToneClass(summary.peakPct))}>
             {summary.peakPct != null ? formatReturnPct(summary.peakPct) : "—"}
           </span>
         </div>
