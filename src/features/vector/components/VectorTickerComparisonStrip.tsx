@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { clsx } from "clsx";
 import { useVectorUniverseSnapshot } from "@/features/vector/lib/vector-universe-client";
 import { buildTickerComparisonRows } from "@/features/vector/lib/vector-ticker-comparison";
+import { fmtSignedDistPct } from "@/features/vector/lib/vector-screener";
 import {
   effectiveUniverseAsOf,
   formatVectorAge,
@@ -17,12 +18,6 @@ type Props = {
   onSelect?: (ticker: string) => void;
   className?: string;
 };
-
-function fmtDist(pct: number | null): string {
-  if (pct == null) return "—";
-  const s = pct >= 0 ? "+" : "";
-  return `${s}${pct.toFixed(1)}%`;
-}
 
 /**
  * Cross-ticker wall-structure comparison strip (P2, 2026-08-05 CTO audit) — SPY vs sector ETF vs
@@ -122,7 +117,7 @@ export function VectorTickerComparisonStrip({ activeTicker, onSelect, className 
           <span className={clsx("vector-comparison-chip-regime", `vs-regime-tag-${row.regime}`)}>
             {row.regime === "above" ? "▲" : row.regime === "below" ? "▼" : "—"}
           </span>
-          <span className="vector-comparison-chip-dist">{fmtDist(row.flipDistancePct)}</span>
+          <span className="vector-comparison-chip-dist">{fmtSignedDistPct(row.flipDistancePct)}</span>
           <span className="vector-comparison-chip-strength" title="Wall strength (0–100)">
             {row.wallStrength.toFixed(0)}
           </span>

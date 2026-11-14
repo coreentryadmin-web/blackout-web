@@ -4,6 +4,7 @@ import {
   screenUniverse,
   screenerRegimeOf,
   flipDistancePct,
+  fmtSignedDistPct,
   wallStrength,
 } from "./vector-screener";
 import type { VectorUniverseRow } from "./vector-universe";
@@ -36,6 +37,27 @@ test("screenerRegimeOf / flipDistancePct / wallStrength: basic derivations", () 
   assert.equal(Math.round(flipDistancePct(rows[0]!)! * 100) / 100, 1);
   assert.equal(wallStrength(rows[2]!), 55);
   assert.equal(flipDistancePct(rows[3]!), null);
+});
+
+// REGRESSION (round 551, 2026-11-14 sign-ternary audit): VectorScanner.tsx and
+// VectorTickerComparisonStrip.tsx each had their own private `fmtDist` that computed
+// `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%` — native toFixed preserves the sign of a value
+// whose rounded magnitude is exactly zero (`(-0.006).toFixed(1) === "-0.0"`), so a flip/wall
+// distance genuinely near zero rendered the self-contradictory "-0.0%"/"+0.0%". Both now share
+// this helper, which must round the magnitude before deciding the sign.
+test("fmtSignedDistPct: a distance that rounds to exactly 0.0% never prints a signed zero", () => {
+  assert.equal(fmtSignedDistPct(-0.006), "0.0%", "must not be \"-0.0%\"");
+  assert.equal(fmtSignedDistPct(0.006), "0.0%", "must not be \"+0.0%\"");
+  assert.equal(fmtSignedDistPct(-0.049), "0.0%", "must not be \"-0.0%\"");
+  assert.equal(fmtSignedDistPct(0), "0.0%");
+  assert.equal(fmtSignedDistPct(-0), "0.0%");
+  assert.equal(fmtSignedDistPct(null), "—");
+});
+
+test("fmtSignedDistPct: ordinary signed distances keep their sign and one decimal", () => {
+  assert.equal(fmtSignedDistPct(1.25), "+1.3%");
+  assert.equal(fmtSignedDistPct(-1.25), "-1.3%");
+  assert.equal(fmtSignedDistPct(10), "+10.0%");
 });
 
 test("preset nearest-flip: closest |flip distance| first, null-data row last", () => {
