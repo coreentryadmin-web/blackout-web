@@ -178,10 +178,16 @@ async function main() {
   const report = { session, tickers: {}, admin: null, streamProbe: {} };
 
   const health = appGet("/api/admin/health");
+  // `AdminHealthPayload` (src/lib/admin-health.ts) has never carried a top-level `uw`, `sockets`,
+  // or `process` key — the real GEX strike/expiry tracker list lives at
+  // `websockets.unusual_whales.stores.gex_strike_expiry_active_tickers` (uw-socket.ts's
+  // getUwSocketHealth), confirmed live 2026-11-14. Both prior fallback paths here always resolved
+  // to `undefined`, so this probe's `gex_strike_expiry` field was silently dead on every run.
+  // `process_role` never existed anywhere in this payload under either spelling — dropped rather
+  // than kept as a permanently-undefined placeholder.
   report.admin = {
     status: health?.status,
-    gex_strike_expiry: health?.body?.uw?.gex_strike_expiry_active_tickers ?? health?.body?.sockets?.gex_strike_expiry_active_tickers,
-    process_role: health?.body?.process?.role ?? health?.body?.process_role,
+    gex_strike_expiry: health?.body?.websockets?.unusual_whales?.stores?.gex_strike_expiry_active_tickers,
   };
 
   for (const ticker of TICKERS) {
