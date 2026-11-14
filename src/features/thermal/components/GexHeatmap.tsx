@@ -4008,6 +4008,18 @@ export function GexHeatmap({
                   !isSpot && shouldShowMatrixDriftPct(strikeIdx, spotStrikeIdx)
                     ? fmtShiftPercentForStrike(rowTotal, shiftDelta)
                     : null;
+                // BUG FIX (round 572, 2026-11-14): this call site's tone used to be decided off
+                // the RAW, un-rounded `shiftDelta` (`shiftDelta >= 0` → text-bull, else
+                // text-bear, no neutral branch) while `shiftPctLabel` just above already rounds
+                // first via `fmtShiftPercentForStrike` — so a strike whose shift rounds to a
+                // displayed "0%" (including an exactly-unchanged $0 delta on a quiet strike)
+                // still painted bull/bear because `0 >= 0` is true. This is the identical bug
+                // class this same file's ExposureProfile strip (`shiftTone` above, round 553)
+                // was fixed for earlier today — this sibling matrix-cell badge was missed.
+                // Deciding tone from the SAME rounded percent the label uses (`shiftToneFromPct`)
+                // closes it here too, and the flat state simply omits the bull/bear class,
+                // leaving the badge's existing neutral `.thermal-matrix-strike-pct` color.
+                const shiftTone = shiftToneFromPct(shiftPercentForStrike(rowTotal, shiftDelta));
                 const driftTitle = shift?.available
                   ? selectedExpiries != null
                     ? "Intraday gamma build/melt for selected expiries vs prior snapshot"
@@ -4045,7 +4057,7 @@ export function GexHeatmap({
                             className={clsx(
                               "thermal-matrix-strike-pct",
                               !shift?.available && shiftDelta != null && "opacity-75",
-                              shiftDelta != null && shiftDelta >= 0 ? "text-bull" : "text-bear"
+                              shiftTone === "pos" ? "text-bull" : shiftTone === "neg" ? "text-bear" : undefined
                             )}
                           >
                             {shiftPctLabel}
