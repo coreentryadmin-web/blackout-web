@@ -180,7 +180,10 @@ Beyond the 7 UNKNOWNs, the three recent bugs (#3139, #3136, #3130) point to crit
 - Cross-check `computeGexWalls` output vs `/heatmap` route payload
 - Ensure no reading of stale split between per-strike and total gamma
 
-**Validation script**: `vector-gex-depth-consistency.mjs`
+**Validation script**: `scripts/audit/gex-depth-validate.mjs` (existing, real live-Polygon validator —
+**CORRECTED 2026-11-14**: a `vector-gex-depth-consistency.mjs` was built for this plan item and
+marked DONE in VECTOR-PHASE2-STATUS.md, but it was 100% hardcoded placeholder scenarios with no
+real data fetch; it has been deleted. This existing script already covers the same ground for real.)
 
 ---
 
@@ -232,7 +235,8 @@ Beyond the 7 UNKNOWNs, the three recent bugs (#3139, #3136, #3130) point to crit
 - `vector-ui-comprehensive-audit.mjs` — All modes, viewports, CLS
 - `vector-pivot-scenario-drill.mjs` — 4 scenario simulation
 - `vector-invalidation-edge-cases.mjs` — 5 edge cases
-- `vector-gex-depth-consistency.mjs` — Wall/depth audit
+- ~~`vector-gex-depth-consistency.mjs`~~ — deleted 2026-11-14 (was all hardcoded placeholders); use
+  existing `gex-depth-validate.mjs` instead — Wall/depth audit
 - `vector-perf-audit.mjs` — 6-hour metric collection
 - `vector-perf-analysis.mjs` — Results aggregation
 

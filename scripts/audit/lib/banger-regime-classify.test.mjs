@@ -2,11 +2,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   emaFromCloses,
+  emaStackFromCloses,
   classifyRegimeLabel,
   buildRegimeByDateMap,
   classifyVolLabel,
   median,
 } from "./banger-regime-classify.mjs";
+
+// The REAL production function (swing-ingest.ts's emaStackFromCloses) — imported live, not
+// reimplemented, so the ORACLE-PARITY tests below assert this file's deliberate "copy, not
+// import" (see the module header's FINDINGS 2026-11-14 note) still agrees with the actual
+// shipped function, not a stale memory of it. MIN_BARS_FOR_STACK/EMA_SLOPE_WINDOW are
+// module-private in swing-ingest.ts (not exported), so this is a BEHAVIORAL comparison across
+// real closes arrays rather than a direct constant-equality assertion — the only way to pin them
+// against drift without exporting internals a different product has no business depending on.
+const { emaStackFromCloses: realEmaStackFromCloses } = await import(
+  new URL("../../../src/lib/swing/swing-ingest.ts", import.meta.url).pathname
+);
 
 function makeCloses(n, start, stepPct) {
   const out = [];
@@ -78,4 +90,45 @@ test("classifyVolLabel: split at the median", () => {
   assert.equal(classifyVolLabel(20, med), "HIGH_VOL");
   assert.equal(classifyVolLabel(12, med), "LOW_VOL");
   assert.equal(classifyVolLabel(med, med), "HIGH_VOL"); // ties resolve to HIGH_VOL (>=)
+});
+
+// ── ORACLE PARITY: this file's emaStackFromCloses vs. the REAL swing-ingest.ts one ──
+// MIN_BARS_FOR_STACK (55) and EMA_SLOPE_WINDOW (5) in banger-regime-classify.mjs are a hand
+// copy of production's own module-private constants (see this module's FINDINGS 2026-11-14
+// header note). Comparing OUTPUT across the exact boundary pins both constants against silent
+// drift without needing them exported.
+
+function wiggle(n, start = 100) {
+  // A non-monotonic series (unlike makeCloses' pure compounding trend above) so the EMA20 vs
+  // EMA50 vs EMA50-slope flags can genuinely disagree with each other -- a flat/monotonic
+  // fixture would trivially agree on every flag and couldn't catch an EMA_SLOPE_WINDOW drift.
+  const out = [];
+  let v = start;
+  for (let i = 0; i < n; i++) {
+    v += Math.sin(i / 3) * 0.5 + 0.08;
+    out.push(v);
+  }
+  return out;
+}
+
+test("oracle parity: one bar BELOW MIN_BARS_FOR_STACK -> both real and copy are absent ({})", () => {
+  const closes = wiggle(54); // MIN_BARS_FOR_STACK - 1
+  assert.deepEqual(emaStackFromCloses(closes), {});
+  assert.deepEqual(realEmaStackFromCloses(closes), {});
+});
+
+test("oracle parity: exactly MIN_BARS_FOR_STACK bars -> real and copy agree, byte-for-byte", () => {
+  const closes = wiggle(55); // MIN_BARS_FOR_STACK exactly -- the boundary itself
+  const real = realEmaStackFromCloses(closes);
+  const copy = emaStackFromCloses(closes);
+  assert.deepEqual(copy, real, "a MIN_BARS_FOR_STACK drift between the two files would fire exactly here");
+});
+
+test("oracle parity: a longer, non-trivial series -> real and copy still agree (pins EMA_SLOPE_WINDOW too)", () => {
+  for (const n of [56, 60, 75, 120]) {
+    const closes = wiggle(n);
+    const real = realEmaStackFromCloses(closes);
+    const copy = emaStackFromCloses(closes);
+    assert.deepEqual(copy, real, `n=${n}: an EMA_SLOPE_WINDOW drift would show up as a priceAboveEma20/ema50Rising mismatch`);
+  }
 });
