@@ -4,7 +4,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SWRConfig } from "swr";
 
-import { SwingAnalyticsPanel, avgChainTone } from "./SwingAnalyticsPanel";
+import { SwingAnalyticsPanel, avgChainTone, swingAnalyticsPanelState } from "./SwingAnalyticsPanel";
 import type { SwingRecordSummary } from "@/lib/swing/record";
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -72,4 +72,42 @@ test("avgChainTone still colors a real negative average rose and a real positive
   assert.equal(avgChainTone(-3.2), "text-rose-300");
   assert.equal(avgChainTone(3.2), "text-emerald-300");
   assert.equal(avgChainTone(null), "text-sky-100");
+});
+
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): a real fetch failure used to be
+// indistinguishable from a genuinely-thin sample — both collapsed to the identical "Building
+// swing track record" copy. `swingAnalyticsPanelState` is the pure decision function behind the
+// panel's four top-level branches, exported for the same reason `avgChainTone` is: there is no
+// renderHook harness in this repo, so a real SWR `error` is tested directly rather than via a
+// full render (SWRConfig's `fallback` only seeds `data`, not `error`).
+test("swingAnalyticsPanelState: a real fetch error reads 'unavailable', never the same as a thin sample", () => {
+  const fetchError = new Error("swing record fetch failed: 503");
+  assert.equal(swingAnalyticsPanelState(undefined, fetchError, false, false), "unavailable");
+  // Even if a stale summary happens to still be cached from a prior successful fetch, a live
+  // error on the latest revalidation must still read as "unavailable", not silently fall through
+  // to showing stale data as if everything were fine.
+  assert.equal(
+    swingAnalyticsPanelState({ available: true, summary: summary() }, fetchError, false, true),
+    "unavailable"
+  );
+});
+
+test("swingAnalyticsPanelState: loading takes priority over error/building on the very first render", () => {
+  assert.equal(swingAnalyticsPanelState(undefined, undefined, true, false), "loading");
+});
+
+test("swingAnalyticsPanelState: a genuinely-thin/absent sample (no error) still reads 'building'", () => {
+  assert.equal(swingAnalyticsPanelState(undefined, undefined, false, false), "building");
+  assert.equal(
+    swingAnalyticsPanelState({ available: true, summary: summary({ wins: 1, losses: 0 }) }, undefined, false, false),
+    "building"
+  );
+  assert.equal(swingAnalyticsPanelState({ available: false }, undefined, false, false), "building");
+});
+
+test("swingAnalyticsPanelState: a real, sufficient sample with no error reads 'ready'", () => {
+  assert.equal(
+    swingAnalyticsPanelState({ available: true, summary: summary() }, undefined, false, true),
+    "ready"
+  );
 });
