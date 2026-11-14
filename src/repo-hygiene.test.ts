@@ -85,7 +85,7 @@ test("no scripts/audit/*.mjs POLYGON_API_BASE self-default is a non-URL placehol
 });
 
 /**
- * Guards against these six modules being reintroduced dead.
+ * Guards against these modules being reintroduced dead.
  *
  * All shipped between #684 ("modular monolith feature folders") and #1210, and were never
  * imported by anything else in the repo — no component, no route, no barrel re-export, no test.
@@ -117,6 +117,21 @@ test("no scripts/audit/*.mjs POLYGON_API_BASE self-default is a non-URL placehol
  *    file, none of which could ever render. `thermalCompareStripLabel` (`thermal-desk-state.ts`)
  *    was this component's only caller and is removed with it, for the same reason.
  *
+ * Three more removed 2026-11-14 (round 586, dead-code sweep), the same shape again:
+ *  - `HorizonLaneBoard.tsx` (nighthawk) — already flagged dead in FINDINGS 2026-08-04 ("zero
+ *    importers... not rendered anywhere") when a display bug in it was fixed defensively rather
+ *    than deleted, "so the dead component can never regress ... if it's ever wired up later."
+ *    Nothing ever wired it up in the three months since.
+ *  - `LargoShareRow.tsx` — zero references anywhere in the repo (no JSX, no test, no doc, no
+ *    comment); its two backing `lib/api.ts` calls (`shareLargoToDiscord`/`draftLargoXPost`) have
+ *    no other caller either but were left in place (a separate, larger decision).
+ *  - `BangerBoard.tsx` (+ its own `BangerBoard.test.ts`) — orphaned since the 2026-09-04 "Swing
+ *    Command unification" folded the standalone Bangers tab into the Swings view
+ *    (`nighthawk-view.ts`'s `NightHawkView` no longer has a `BANGER` value), with banger-origin
+ *    plays now rendering through the unified command-deck instead. Exactly the
+ *    `ThermalCompareStrip` pattern above: two commits AFTER the unification (#7744, #7955) still
+ *    polished display bugs in it believing it was the live "Bangers tab."
+ *
  * `src/components/ScrollProgressBar.tsx` is the SAME kind of zero-importer orphan and was found in
  * this same sweep, but is deliberately NOT on this list and was NOT removed — FINDINGS.md
  * (2026-08-30, "ScrollProgressBar.tsx is a fully-built, never-wired-in component") already flagged
@@ -142,6 +157,11 @@ test("known-orphaned modules stay removed", () => {
     // inline in scripts/largo-stress-run.mjs. dynamic-format.ts was restored 2026-09-07 because
     // scripts/largo-stress-shape.mjs still imports applyDynamicFormat (see staging finding).
     "src/lib/bie/decompose.ts",
+    // Three more removed 2026-11-14 (round 586, dead-code sweep) — see the comment above.
+    "src/features/nighthawk/components/HorizonLaneBoard.tsx",
+    "src/features/largo/components/LargoShareRow.tsx",
+    "src/features/nighthawk/components/BangerBoard.tsx",
+    "src/features/nighthawk/components/BangerBoard.test.ts",
   ];
   const present = tracked().filter((p) => removed.includes(p));
   assert.deepEqual(

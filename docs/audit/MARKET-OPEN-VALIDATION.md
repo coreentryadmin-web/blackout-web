@@ -1,3 +1,17 @@
+## WATCH LIST — 2026-11-14 round-586 dead-code sweep: three orphaned Night Hawk/Largo components deleted (`fix/round586-deadcode-sweep`)
+
+- **What was broken**: three Night Hawk/Largo UI components had zero live render path —
+  `HorizonLaneBoard.tsx` (already flagged dead in FINDINGS 2026-08-04, never wired up),
+  `LargoShareRow.tsx` (zero references anywhere in the repo), and `BangerBoard.tsx` (orphaned
+  since the 2026-09-04 Swing Command unification folded the standalone Bangers tab into the
+  Swings view — but still being actively "fixed" by recent PRs #7744/#7955 that believed it was
+  live). All three deleted, along with `BangerBoard.test.ts`; added to `repo-hygiene.test.ts`'s
+  "known-orphaned modules stay removed" ratchet so they can't silently come back.
+- **Specific thing to check**: nothing live-data-dependent — these were never reachable from any
+  route. Confirm `/nighthawk` (all three view tabs: 0DTE/Swings/Legacy) and the Largo terminal
+  render unaffected at market open (they should be byte-identical to before this PR, since nothing
+  deleted was ever in their render path).
+
 ## WATCH LIST — 2026-11-14 SPX closed-market thesis names the actual next trading day on a weekend/holiday instead of always claiming "resumes 6:30 AM PT" (`fix/spx-closed-thesis-weekend-resume-text`)
 
 - **What was broken**: `GET /api/market/spx/play`, live-checked Saturday 2026-11-14, returned
