@@ -327,6 +327,37 @@ test("gradeRejectedPlay: win predicate is byte-identical to the published record
   }
 });
 
+test("gradeRejectedPlay: realized_return_pct ties round SYMMETRICALLY, not biased toward zero on a loss", () => {
+  // mid = 32 (entry_range_low === entry_range_high, width 0). LONG, close 31 → raw return
+  // = (31 - 32) / 32 * 100 = -3.125 exactly, a genuine 2dp tie in IEEE-754 double precision
+  // (verified: (31 - 32) / 32 * 100 === -3.125, and -3.125 * 100 === -312.5 bit-exact — no
+  // float noise before the round, so this is a real tie, not a rounding artifact).
+  //
+  // Math.round ties toward +Infinity (ECMA-262), so the OLD `Math.round(v*100)/100` rounded
+  // -312.5 → -312 → -3.12, understating the loss, while the mirror-image WIN (close 33,
+  // raw +3.125) correctly rounded to +3.13 — the exact sign-bias bug class this repo has been
+  // sweeping (P&L%/delta/return% rounding toward +Infinity regardless of sign).
+  const base = {
+    ticker: "T",
+    edition_for: "2026-07-10",
+    direction: "LONG" as const,
+    // target far out of reach so hit_target/hit_stop both stay false (outcome "open", not
+    // "ungradeable" — target/stop just needs to be non-null per levelsFromRejectionSnapshot).
+    input_snapshot: { entry_range_low: 32, entry_range_high: 32, target: 1000, stop: null, gate_blocks: [] },
+  };
+  const loser = gradeRejectedPlay({ rejection: base, bar: { o: 32, h: 33, l: 31, c: 31 }, nowMs: NOW });
+  assert.equal(loser.outcome, "open");
+  // Correct symmetric rounding: -3.125 → -3.13 (ties away from zero, same as the winning side).
+  assert.equal(loser.realized_return_pct, -3.13);
+
+  const winner = gradeRejectedPlay({ rejection: base, bar: { o: 32, h: 33, l: 32, c: 33 }, nowMs: NOW });
+  assert.equal(winner.outcome, "open");
+  assert.equal(winner.realized_return_pct, 3.13);
+
+  // The two magnitudes must now agree — that is the regression this locks.
+  assert.equal(Math.abs(loser.realized_return_pct!), Math.abs(winner.realized_return_pct!));
+});
+
 test("levelsFromRejectionSnapshot: structural read, junk-tolerant", () => {
   assert.deepEqual(levelsFromRejectionSnapshot({ entry_range_low: 1, entry_range_high: "2", target: 3, stop: null }), {
     entry_range_low: 1,

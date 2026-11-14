@@ -153,7 +153,15 @@ export type NighthawkRejectionCounterfactual = {
   graded_at: string;
 };
 
-const round2 = (v: number): number => Math.round(v * 100) / 100;
+// `Math.round` breaks exact .5 ties toward +Infinity (ECMA-262 spec), which is fine for an
+// unsigned magnitude but biases a SIGNED value: round2(3.125) = 3.13 (ties away from zero,
+// correct) while round2(-3.125) = -3.12 (ties toward zero, UNDERSTATING the negative magnitude
+// vs the identical positive one). `realized_return_pct` below is a genuinely signed,
+// direction-aware counterfactual return (can be negative for a losing block) compared directly
+// against the published record's return distribution (debrief-aggregate.ts, analytics.ts), so
+// this asymmetry would make every tied LOSS read as smaller than an equal-magnitude tied WIN.
+// Round the magnitude, then reapply the sign, so a tie resolves symmetrically either way.
+const round2 = (v: number): number => Math.sign(v) * Math.round(Math.abs(v) * 100) / 100;
 
 /** Structural read of the levels the rejection's audit row snapshotted at decision
  *  time (inputSnapshotForRejection's base fields, play-outcomes.ts). */
