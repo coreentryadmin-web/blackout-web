@@ -8,6 +8,7 @@ import { storeAge } from "@/components/admin/admin-store-age";
 import { timeAgoFromIso } from "@/components/admin/admin-time-ago";
 import { uwSocketVitalDisplay } from "@/components/admin/admin-uw-socket-vital";
 import { runGuardedAuditLoad } from "@/components/admin/admin-operations-audit-request-guard";
+import { resolveAuditHeroTotal } from "@/components/admin/admin-operations-audit-summary";
 import { launchGateHealthy } from "@/components/admin/admin-launch-gate-health";
 import {
   ActionButton,
@@ -548,7 +549,17 @@ function ErrorEventRowView({ event }: { event: ErrorEventRow }) {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 type IncidentsState = { incidents: AdminIncidentRow[]; loading: boolean; error: string | null; lastAt: string | null };
-type AuditState = { entries: AuditLogEntry[]; total: number; loading: boolean; error: string | null; lastAt: string | null };
+type AuditState = {
+  entries: AuditLogEntry[];
+  total: number;
+  // Platform-wide count, unaffected by the Action/Actor filters below —
+  // see admin-operations-audit-summary.ts for why this must stay separate
+  // from `total` (which IS filter-scoped) and which one the hero chip uses.
+  totalUnfiltered: number;
+  loading: boolean;
+  error: string | null;
+  lastAt: string | null;
+};
 type HealthState = { payload: AdminHealthPayload | null; loading: boolean };
 type ErrorsState = { events: ErrorEventRow[]; loading: boolean; error: string | null; lastAt: string | null };
 
@@ -571,7 +582,7 @@ export function AdminOperationsDashboard() {
     void refreshIncidents();
   }, [refreshIncidents]);
 
-  const [audit, setAudit] = useState<AuditState>({ entries: [], total: 0, loading: true, error: null, lastAt: null });
+  const [audit, setAudit] = useState<AuditState>({ entries: [], total: 0, totalUnfiltered: 0, loading: true, error: null, lastAt: null });
   const [errors, setErrors] = useState<ErrorsState>({ events: [], loading: true, error: null, lastAt: null });
   const [auditAction, setAuditAction] = useState("");
   const [auditActor, setAuditActor] = useState("");
@@ -604,9 +615,16 @@ export function AdminOperationsDashboard() {
         async () => {
           const res = await fetch(`/api/admin/audit-log?${qs}`);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return (await res.json()) as { entries: AuditLogEntry[]; total: number };
+          return (await res.json()) as { entries: AuditLogEntry[]; total: number; total_unfiltered?: number };
         },
-        (data) => setAudit({ entries: data.entries ?? [], total: data.total ?? 0, loading: false, error: null, lastAt: new Date().toISOString() })
+        (data) => setAudit({
+          entries: data.entries ?? [],
+          total: data.total ?? 0,
+          totalUnfiltered: data.total_unfiltered ?? data.total ?? 0,
+          loading: false,
+          error: null,
+          lastAt: new Date().toISOString(),
+        })
       );
     } catch (e) {
       // A superseded request's own failure must not clobber a newer,
@@ -672,7 +690,7 @@ export function AdminOperationsDashboard() {
             <MetricChip label="warning"  value={String(warning)}  tone={warning  > 0 ? "amber" : "neutral"} />
             <MetricChip label="open"     value={String(open)}     tone={open     > 0 ? "bear" : "bull"} />
             <MetricChip label="errors"   value={String(errors.events.length)} tone={errors.events.length > 0 ? "bear" : "bull"} />
-            <MetricChip label="audit"    value={`${audit.total} entries`} tone="violet" />
+            <MetricChip label="audit"    value={`${resolveAuditHeroTotal(audit)} entries`} tone="violet" />
           </>
         }
         actions={<LivePill label="live · 20s refresh" active />}
