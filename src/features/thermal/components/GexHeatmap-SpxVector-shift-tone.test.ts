@@ -51,8 +51,12 @@ test("GexHeatmap: the matrix row-header strike-cell tone routes through shiftTon
   );
   assert.match(
     gexHeatmapSrc,
-    /shiftTone === "pos"\s*\n\s*\? "text-bull"\s*\n\s*: shiftTone === "neg"\s*\n\s*\? "text-bear"\s*\n\s*: "text-sky-300"/,
-    "the strike-cell drift badge must have a neutral (text-sky-300) branch, not just bull/bear"
+    /shiftTone === "pos" \? "text-bull" : shiftTone === "neg" \? "text-bear" : undefined/,
+    // Resolved against an identical same-day fix (round 572, PR #7990) already on main: the flat
+    // case omits the bull/bear override entirely rather than naming an explicit neutral class —
+    // behaviorally equivalent (this badge's existing `.thermal-matrix-strike-pct` color already
+    // reads neutral), so the already-shipped, tested implementation is kept as-is here.
+    "the strike-cell drift badge must have a neutral (no bull/bear override) branch, not just bull/bear"
   );
 });
 
