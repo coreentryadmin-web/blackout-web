@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { wallsFromStrikeTotals, checkWallInvariants, canConstrain } from "./gex-wall-invariants.mjs";
+// ORACLE PARITY import — this file's own header claims the local `wallsFromStrikeTotals` above
+// "MUST STAY BYTE-FOR-BYTE EQUIVALENT to production's `wallsFromStrikeTotals`" in
+// gex-cross-validation-core.ts. Before 2026-11-14 nothing in this test file ever imported that
+// real function — every assertion only exercised the local copy against itself, so the claim was
+// unverified (same bug class as thermal-matrix-validator.mjs/#8024: a "mirror must match
+// production" comment with no test that can tell if it stopped). Real source, not a hand-copy —
+// requires `--experimental-test-module-mocks` (already on for `npm test`, see run-tests.mjs; for
+// an ad-hoc run: `npx tsx --experimental-test-module-mocks --test
+// scripts/audit/lib/gex-wall-invariants.test.mjs`).
+import { wallsFromStrikeTotals as realWallsFromStrikeTotals } from "../../../src/lib/providers/gex-cross-validation-core.ts";
 
 /** Real SPY totals shape (2026-08-14): put wall below spot, call wall above — the common case. */
 const SPY = { 760: -3e8, 765: -9e8, 770: -1e8, 775: 2e9, 780: 8e9, 785: 1e9 };
@@ -187,4 +197,57 @@ test("REGRESSION: an exact tie on DECIMAL strikes must deterministically keep th
     7650.5,
     "the put-wall tie-break must also deterministically keep the LOWER strike regardless of insertion order"
   );
+});
+
+test("ORACLE PARITY — every existing fixture agrees with the REAL production wallsFromStrikeTotals", () => {
+  // Byte-for-byte comparison against the real function this file's own header claims to mirror —
+  // not a second hand-derivation of "what it should be". Covers unconstrained, constrained,
+  // null-wall, and tied-strike cases already exercised above.
+  const cases = [
+    [SPY, undefined],
+    [SPX, undefined],
+    [SPY, 777.06],
+    [SPX, 7788.84],
+    [SPY_OPEN_2026_08_21, undefined],
+    [SPY_OPEN_2026_08_21, SPY_OPEN_SPOT],
+    [SPY_OPEN_2026_08_21, 764.99],
+    [SPY_OPEN_2026_08_21, 765.12],
+    [{ 100: 5e8, 110: -9e8 }, 105],
+    [{ 100: 1e8, 110: 5e8 }, undefined],
+    [{}, undefined],
+    [{ abc: 5, 700: "x" }, undefined],
+    [{ 0: -5, 100: 5 }, undefined],
+  ];
+  for (const [totals, spot] of cases) {
+    const real = realWallsFromStrikeTotals(totals, spot);
+    const mirror = wallsFromStrikeTotals(totals, spot);
+    assert.equal(mirror.callWall, real.callWall, `callWall for spot=${spot}`);
+    assert.equal(mirror.putWall, real.putWall, `putWall for spot=${spot}`);
+  }
+});
+
+test("ORACLE PARITY — an exact gamma tie resolves to the same strike as production, regardless of insertion order", () => {
+  const tiedCallWall = { "7700.5": 5e9, "7650.5": 5e9, "7800.5": 1e9 };
+  const real = realWallsFromStrikeTotals(tiedCallWall);
+  const mirror = wallsFromStrikeTotals(tiedCallWall);
+  assert.equal(mirror.callWall, real.callWall);
+  assert.equal(mirror.putWall, real.putWall);
+});
+
+test("ORACLE PARITY — a numeric-STRING spot must be treated as unconstrained, exactly like production's strict typeof check (the drift this fix closed)", () => {
+  // Asymmetric book: unconstrained argmax is 90 (the bigger positive total), but a lenient
+  // coercion of spot="100" would wrongly side-constrain to "strike > 100" and pick 110 instead.
+  // Before 2026-11-14's fix, the local mirror disagreed with production on exactly this input —
+  // this is the concrete case that proves the drift, not just a type-theoretic worry.
+  const totals = { 90: 5e9, 110: 3e9 };
+  const real = realWallsFromStrikeTotals(totals, "100");
+  const mirror = wallsFromStrikeTotals(totals, "100");
+  assert.equal(real.callWall, 90, "sanity: production treats a non-number spot as unconstrained");
+  assert.equal(mirror.callWall, real.callWall);
+  assert.equal(mirror.putWall, real.putWall);
+});
+
+test("canConstrain matches production's strict typeof check on a numeric string", () => {
+  assert.equal(canConstrain("100"), false, "a numeric string is not typeof \"number\" in production");
+  assert.equal(canConstrain(100), true);
 });
