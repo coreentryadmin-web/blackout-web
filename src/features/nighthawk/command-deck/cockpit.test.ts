@@ -79,6 +79,23 @@ test("sessionTape: realized (CLOSED) + open (working) in R; WATCH/pre-entry excl
   assert.deepEqual([...t.horizons].sort(), ["ZERO_DTE"]);
 });
 
+// Round 536 — ROUNDS BY MAGNITUDE, THEN REAPPLIES SIGN. Plain `Math.round(n*10)/10` ties toward
+// +Infinity, so a NEGATIVE session R-tape sitting exactly on a 1dp tie understated its own loss
+// relative to the identical positive case. pnlPct=-27.5 is a GENUINE bit-exact tie, not a
+// fabricated fixture: -27.5/50 === -0.55 exactly, and -0.55*10 === -5.5 exactly (confirmed below)
+// — a perfectly ordinary percentage for a 0DTE play that hasn't yet reached the −50% stop.
+test("sessionTape: realizedR ties toward -Infinity (magnitude), not +Infinity — sign-bias regression", () => {
+  assert.equal(-27.5 / 50, -0.55); // confirms the bit-exact ratio before trusting the rounded output
+  assert.equal(-0.55 * 10, -5.5); // confirms it lands exactly on the round1 tie boundary
+  const losing = sessionTape([play({ id: "1", ticker: "A", status: "CLOSED", pnlPct: -27.5 })]);
+  assert.equal(losing.realizedR, -0.6); // was -0.5 pre-fix (Math.round(-5.5) ties toward +Infinity)
+  // Mirror-image winner at the identical magnitude already rounded correctly even pre-fix —
+  // the asymmetry this fix removes is real, not hypothetical: a losing session used to read
+  // SMALLER in magnitude than its exact mirror-image winning one.
+  const winning = sessionTape([play({ id: "1", ticker: "A", status: "CLOSED", pnlPct: 27.5 })]);
+  assert.equal(winning.realizedR, 0.6);
+});
+
 test("sessionTape: no entered plays → empty (never painted as a flat 0R)", () => {
   const t = sessionTape([
     play({ id: "1", ticker: "A", status: "WATCH", pnlPct: 10 }),

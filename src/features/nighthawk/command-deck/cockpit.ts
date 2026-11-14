@@ -160,4 +160,13 @@ export function workingTickersOf(plays: readonly TerminalPlay[]): Set<string> {
   return out;
 }
 
-const round1 = (n: number): number => Math.round(n * 10) / 10;
+// ROUND BY MAGNITUDE, THEN REAPPLY SIGN (round 536 fix) — a plain `Math.round(n * 10) / 10` ties
+// toward +Infinity (ECMA-262): `Math.round(0.5) === 1` but `Math.round(-0.5) === -0`, so a
+// NEGATIVE realizedR/openR/totalR (sessionTape below — a real losing session's R-tape, e.g. one
+// CLOSED play at pnlPct=-27.5 -> realizedR=-0.55) understated its own magnitude relative to the
+// identical positive case (+0.55 already rounds correctly to +0.6 under plain Math.round, so the
+// asymmetry is real, not hypothetical: -0.55 pre-fix rendered "-0.5R", its mirror-image winner
+// rendered "+0.6R"). `deployedR`/`limitR` (sum of non-negative allocator sizing weights) can never
+// be negative, so this change is a no-op for them — fixed at this one shared root rather than
+// splitting the signed/unsigned call sites into two helpers.
+const round1 = (n: number): number => (Math.sign(n) * Math.round(Math.abs(n) * 10)) / 10;
