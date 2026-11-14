@@ -17,7 +17,10 @@ import {
   resolveHeatmapTopHighlightCellStyle,
   type GexHeatmapLens,
 } from "@/lib/gex-heatmap-display";
-import { fmtShiftPercentForStrike } from "@/features/thermal/lib/gex-heatmap/shift-math";
+import {
+  fmtShiftPercentForStrike,
+  shiftToneForStrike,
+} from "@/features/thermal/lib/gex-heatmap/shift-math";
 import type { GexShiftLike } from "@/lib/gex-shift-leaders";
 import { matrixShiftDeltaForStrikeScoped } from "@/lib/gex-shift-scope";
 import { scrollRowIntoViewCenter } from "@/features/spx/lib/spx-matrix-scroll";
@@ -294,12 +297,24 @@ export default function ThermalCompactMatrix({
                   const driftLabel = showDrift
                     ? fmtShiftPercentForStrike(n, shiftDelta)
                     : null;
+                  // BUG FIX (round 553, 2026-11-14): tone used to be decided off the RAW,
+                  // un-rounded shiftDelta (`shiftDelta >= 0` → green, else red, no neutral
+                  // branch) while `driftLabel` just above already rounds first via
+                  // `fmtShiftPercentForStrike` — so a cell whose shift rounds to a displayed
+                  // "0%" (including the common case of an exactly-unchanged $0 delta on a quiet
+                  // strike/expiry) still painted green, since `0 >= 0` is true. Deciding tone
+                  // from the SAME rounded percent the label uses (`shiftToneForStrike`,
+                  // shift-math.ts) adds the missing neutral state — `is-pct-flat` was already
+                  // defined in globals.css for exactly this but had no caller.
+                  const shiftTone = shiftToneForStrike(n, shiftDelta);
                   const pctToneClass =
                     driftLabel == null || driftLabel === "—"
                       ? ""
-                      : shiftDelta != null && shiftDelta >= 0
+                      : shiftTone === "pos"
                         ? "is-pct-pos"
-                        : "is-pct-neg";
+                        : shiftTone === "neg"
+                          ? "is-pct-neg"
+                          : "is-pct-flat";
 
                   let style: CSSProperties = {};
                   if (has && n !== 0) {
