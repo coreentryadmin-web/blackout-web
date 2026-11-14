@@ -243,3 +243,39 @@ test("buildVectorPickEvidence: gex-king-pin role labels king node, not pin forec
   const strike = sections.find((s) => s.id === "strike");
   assert.ok(strike?.items.some((i) => /king node/i.test(i.value) && !/king pin/i.test(i.value)));
 });
+
+// REGRESSION (2026-11-14 audit finding): pctDist used to read its +/- prefix off the RAW,
+// unrounded percent, so a spot genuinely sitting a hair below a level (spot 3999.98 vs
+// gammaFlip/vwap 4000.00 -> raw pct = -0.0005%) rendered the self-contradictory "-0.00%" via
+// `(-0.0005).toFixed(2) === "-0.00"` while the sign check `p >= 0` stayed false. Same for the
+// mirror-image tiny-positive case, which rendered a stray "+0.00%". Both must now render a bare
+// "0.00%".
+test("buildVectorPickEvidence: a spot/VWAP distance that rounds to exactly 0.00% never prints a self-contradictory signed zero", () => {
+  const sections = buildVectorPickEvidence({
+    side: "call",
+    strike: 4000,
+    expiry: "2026-09-08",
+    dte: 0,
+    premium: 4,
+    role: "flow-whale",
+    targetStrike: 4000,
+    spot: 3999.98, // 0.0005% below gammaFlip/vwap — rounds to 0.00% but the raw sign is negative
+    callWall: null,
+    putWall: null,
+    magnetStrike: null,
+    gammaFlip: 4000,
+    regimePosture: "long",
+    technicals: { vwap: 4000, emaStack: "up", rsi: 55, macd: "bull" },
+    platformInputs: null,
+    confluenceZones: null,
+    playStarred: [],
+  });
+
+  const positioning = sections.find((s) => s.id === "positioning");
+  const flipDetail = positioning?.items.find((i) => i.label === "Gamma flip")?.detail;
+  assert.equal(flipDetail, "Spot 0.00% vs flip", `got "${flipDetail}" — must not be "-0.00%"`);
+
+  const technicals = sections.find((s) => s.id === "technicals");
+  const vwapDetail = technicals?.items.find((i) => i.label === "VWAP")?.detail;
+  assert.equal(vwapDetail, "Spot 0.00% vs VWAP", `got "${vwapDetail}" — must not be "-0.00%"`);
+});

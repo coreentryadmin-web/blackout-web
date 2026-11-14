@@ -17,6 +17,17 @@ test("formatPickPremiumDriftPct: signed whole-percent", () => {
   assert.equal(formatPickPremiumDriftPct(null), null);
 });
 
+// REGRESSION (2026-11-14 audit finding): this used to read the +/- prefix off the RAW `pct`
+// (`pct >= 0 ? "+" : ""`) and hand that same raw value to `toFixed(0)` separately. A drift that
+// rounds to exactly 0 at whole-percent precision rendered the self-contradictory "-0%"/"+0%" via
+// `(-0.06).toFixed(0) === "-0"` (sign check stayed negative, so no "+" either). Both the
+// near-zero-negative and near-zero-positive cases must now render a bare "0%".
+test("formatPickPremiumDriftPct: a drift that rounds to exactly 0% never prints a signed zero", () => {
+  assert.equal(formatPickPremiumDriftPct(-0.06), "0%", "must not be \"-0%\"");
+  assert.equal(formatPickPremiumDriftPct(0.06), "0%", "must not be \"+0%\"");
+  assert.equal(formatPickPremiumDriftPct(-0.49), "0%", "must not be \"-0%\"");
+});
+
 test("parseInvalidationLevel extracts numeric level", () => {
   assert.equal(parseInvalidationLevel("5m close > 7,600 (wall breaks)"), 7600);
 });
@@ -82,6 +93,27 @@ test("evaluateVectorPickLiveStatus: still_buy on fresh quote near entry", () => 
     putWall: 570,
   });
   assert.equal(r.status, "still_buy");
+});
+
+// REGRESSION (2026-11-14 audit finding): the "Still buy" reason string used to build its own
+// inline "+"/"" prefix off the raw premiumPct and hand that same raw value to `toFixed(0)`, the
+// exact bug this file's `formatPickPremiumDriftPct` had — entryMid 3.25 vs a live mid of 3.248 is
+// a real, plausible "basically unchanged" quote refresh (drift -0.06%, well under the `>= 10`
+// caution threshold so this still lands in the `still_buy` branch), and used to render
+// "Still buy — live ... (-0% vs pick)".
+test("evaluateVectorPickLiveStatus: still_buy reason never prints a signed-zero drift", () => {
+  const r = evaluateVectorPickLiveStatus({
+    spot: 576,
+    side: "call",
+    entryMid: 3.25,
+    quote: { bid: 3.2, ask: 3.3, mid: 3.248, delta: 0.42 },
+    invalidation: "5m close < 570",
+    bias: "long",
+    putWall: 570,
+  });
+  assert.equal(r.status, "still_buy");
+  assert.match(r.reason, /\(0% vs pick\)/);
+  assert.doesNotMatch(r.reason, /-0% vs pick/);
 });
 
 test("evaluateVectorPickLiveStatus: +50% winner is caution even for fresh_entry intent", () => {
