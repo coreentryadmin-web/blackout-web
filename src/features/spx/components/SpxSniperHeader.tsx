@@ -13,6 +13,7 @@ import {
   deskInternalsEstimated,
   formatInternalReading,
   internalEstimatedTip,
+  internalReadingTone,
 } from "@/features/spx/lib/spx-internals-display";
 
 type Props = {
@@ -211,7 +212,7 @@ function DeskTopStatsRow({
         <StatPill
           label="TICK"
           value={showValues ? formatInternalReading(desk?.tick, internalsEst.tick, 0) : "—"}
-          tone={(desk?.tick ?? 0) >= 0 ? "bull" : "bear"}
+          tone={showValues ? internalReadingTone(desk?.tick) : "neutral"}
           title={
             internalsEst.tick
               ? `${METRIC_TIPS.tick} ${internalEstimatedTip("tick")}`
@@ -233,7 +234,7 @@ function DeskTopStatsRow({
         <StatPill
           label="ADD"
           value={showValues ? formatInternalReading(desk?.add, internalsEst.add, 0) : "—"}
-          tone={(desk?.add ?? 0) >= 0 ? "bull" : "bear"}
+          tone={showValues ? internalReadingTone(desk?.add) : "neutral"}
           title={
             internalsEst.add
               ? `${METRIC_TIPS.add} ${internalEstimatedTip("add")}`
