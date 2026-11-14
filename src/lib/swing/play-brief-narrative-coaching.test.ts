@@ -1139,8 +1139,12 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 });
 
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
+  // Pin readMs to the brief's observation instant — wall-clock age must not flip this RED past
+  // FUNDAMENTALS_ANCIENT_CEILING_MS (same contract as the ctx.readMs regression below).
+  const readMs = Date.parse("2026-09-16T00:00:00.000Z");
   const line = shortInterestCoaching(
     ctx({
+      readMs,
       ecosystem: {
         ticker: "NRG",
         arsenal: {
