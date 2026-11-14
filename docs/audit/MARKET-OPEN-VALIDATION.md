@@ -11367,3 +11367,26 @@ and `/play` are actually serving a real price again
   in `CommandDeck.tsx`'s own pre-`useLifecyclePlayCard` fallback JSX, which never renders because
   `useLifecyclePlayCard()` is hardcoded to always return `true`). Left for its own focused
   single-issue PR rather than widening this one.
+
+## WATCH LIST — 2026-11-14 (Night Hawk "Latest session P&L" chart edge-tick clipping — round 607, tablet-width live-UI sweep)
+
+- **What was broken**: `NighthawkSessionPnlChart.tsx`'s x-axis (ticker labels under the Session
+  Analytics panel's cumulative P&L curve) truncated the FIRST and LAST ticker label on every
+  session — recharts centers each point-scale tick's label exactly on its own x-position, and the
+  first/last ticks sit exactly at the plot's own left/right edge, so half of each edge label fell
+  outside the `<svg>`'s own clip box. Confirmed live on `/nighthawk?view=ZERO_DTE` at BOTH 1024px
+  and 1440px (width-independent — not a tablet-only regression, just first caught during a tablet
+  sweep): a real 5-resolved-play session (2026-11-05, QQQ/NVDA/META/SPY/TSLA) rendered
+  `Q NVDA META SPY TSL` instead of the full tickers.
+- **Fix**: `padding={{ left: 14, right: 14 }}` added to the `<XAxis>`, reserving edge space so the
+  first/last tick centers shift inward enough for their full labels to fit. RED→GREEN unit test
+  (`NighthawkSessionPnlChart.test.ts`) plus an isolated local Chromium repro (real recharts/React
+  UMD builds, no network) showing `QQ...TSLA` (before) vs `QQQ...TSLA` (after) with only that one
+  prop changed. No gate/data logic touched — display-only.
+- **Specific thing to check once RTH resumes and a fresh session accumulates resolved plays**:
+  open the Session Analytics panel (click to expand — collapsed by default) on `/nighthawk` ODTE
+  view, confirm the "Latest session P&L" / "Today's session P&L" chart's x-axis shows every
+  ticker's FULL symbol, including the first and last one, at both a tablet (1024px) and desktop
+  (1440px) width — the live production data will differ day to day, but the specific thing that
+  could only be confirmed under real conditions is that a NEW session's own edge tickers (whatever
+  they turn out to be) are not truncated, not just this round's specific QQQ/TSLA sample.
