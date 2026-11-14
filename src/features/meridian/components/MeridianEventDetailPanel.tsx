@@ -22,6 +22,10 @@ import {
   readMeridianEarningsTabPref,
   writeMeridianEarningsTabPref,
 } from "@/features/meridian/lib/meridian-desk-prefs";
+import {
+  nextEarningsAutoSwitchTab,
+  type EarningsTabAutoSwitchState,
+} from "@/features/meridian/lib/meridian-earnings-tab-autoswitch";
 import { MeridianMacroReportPanel } from "./MeridianMacroReportPanel";
 import { MeridianOpexCrossMarketPanel } from "./MeridianOpexCrossMarketPanel";
 
@@ -88,19 +92,27 @@ export function MeridianEventDetailPanel({
     setEarningsTab(tab);
     writeMeridianEarningsTabPref(tab);
   }, []);
-  const hadActualRef = useRef(hasActual);
+  // Single source of truth for both auto-switch rules AND the "new event -> saved default tab"
+  // rule — see meridian-earnings-tab-autoswitch.ts for why these must not be three independent
+  // effects. The short version: this used to be a `useRef` baseline (for the hasActual
+  // transition) that was updated every render but never RESET when `item.id` changed, so
+  // clicking a different, already-reported event read as "a print just landed" (comparing the
+  // new event's hasActual against the PREVIOUS event's leftover baseline) — forcing the tab to
+  // "estimates" and, because that write also persisted to localStorage, silently overwriting the
+  // reader's actual saved default preference. The `hasPostPrint` rule had the identical defect
+  // with no transition-gating at all. One ref now tracks the full `{itemId, hasActual,
+  // hasPostPrint}` triple and the pure helper decides "navigation" vs "real transition".
+  const prevAutoSwitchRef = useRef<EarningsTabAutoSwitchState | null>(null);
   useEffect(() => {
-    if (hasActual && !hadActualRef.current) selectEarningsTab("estimates");
-    hadActualRef.current = hasActual;
-  }, [hasActual, selectEarningsTab]);
-  useEffect(() => {
-    if (hasPostPrint) selectEarningsTab("estimates");
-  }, [hasPostPrint, selectEarningsTab]);
-  // New event: open on the reader's saved default tab (localStorage), not always Summary.
-  // Auto-switch rules above still win when a print lands mid-session.
-  useEffect(() => {
-    selectEarningsTab(readMeridianEarningsTabPref() ?? "summary");
-  }, [item.id, selectEarningsTab]);
+    const next: EarningsTabAutoSwitchState = { itemId: item.id, hasActual, hasPostPrint };
+    const forced = nextEarningsAutoSwitchTab(
+      prevAutoSwitchRef.current,
+      next,
+      readMeridianEarningsTabPref()
+    );
+    if (forced) selectEarningsTab(forced);
+    prevAutoSwitchRef.current = next;
+  }, [item.id, hasActual, hasPostPrint, selectEarningsTab]);
 
   return (
     <article
