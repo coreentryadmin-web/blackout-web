@@ -13,6 +13,17 @@ export const maxDuration = 30;
 
 
 const pct = (v: number) => Math.round(v * 1000) / 10;
+// BUG FIX (2026-11-14, Ask Largo/5-engine standing mandate): plain `Math.round(v*100)/100`
+// ties toward +Infinity (`Math.round(-12.5) === -12` but `Math.round(12.5) === 13`), so
+// `avg_return_pct`/`avg_return_pct_edge` — the direction-signed, member-facing average
+// realized-return percentage across a window's resolved plays (analytics.ts's
+// `realizedReturnPct`/`realizedReturnPctEdge`, averaged across both winners and losers, so
+// the sign and magnitude are both real) — silently understated a losing book's magnitude
+// relative to an identically-sized winning one at an exact rounding-tie boundary. Rounding
+// the MAGNITUDE first and reapplying the sign (same fix already shipped this session in
+// ~30 sibling files — zerodte/record.ts's own `round2`, fmt-money.ts's `fmtPct`, etc.) makes
+// a losing average round to the same magnitude as its positive mirror.
+const round2 = (v: number): number => Math.sign(v) * (Math.round(Math.abs(v) * 100) / 100);
 
 function segmentWire(seg: NighthawkRecordSegment): NightHawkRecordSegmentWire {
   return {
@@ -43,7 +54,7 @@ function segmentWire(seg: NighthawkRecordSegment): NightHawkRecordSegmentWire {
     // outcomes. The honest interval on 0/2 is [0%, 65.8%].
     win_rate_ci_low_pct: seg.decided > 0 ? pct(wilsonLowerBound(seg.wins, seg.decided)) : null,
     win_rate_ci_high_pct: seg.decided > 0 ? pct(wilsonUpperBound(seg.wins, seg.decided)) : null,
-    avg_return_pct: seg.avg_return_pct != null ? Math.round(seg.avg_return_pct * 100) / 100 : null,
+    avg_return_pct: seg.avg_return_pct != null ? round2(seg.avg_return_pct) : null,
     low_n: seg.low_n,
   };
 }
@@ -85,13 +96,13 @@ export async function GET(req: NextRequest) {
           ? pct(wilsonUpperBound(metrics.segments.current.wins, metrics.decided_count))
           : null,
         profitable_rate_pct: pct(metrics.profitable_rate),
-        avg_return_pct: Math.round(metrics.avg_return_pct * 100) / 100,
+        avg_return_pct: round2(metrics.avg_return_pct),
         // FILL-EDGE basis — the price a member could actually transact at (band edge, not
         // midpoint). This is the honest series and UIs render it as primary; the mid-basis
         // fields above are retained in parallel for one window because they are the basis
         // the live record and every historical audit were computed on (analytics.ts
         // realizedReturnPctEdge). Measured gap: ~+1.12pp per play in the mid figure's favour.
-        avg_return_pct_edge: Math.round(metrics.avg_return_pct_edge * 100) / 100,
+        avg_return_pct_edge: round2(metrics.avg_return_pct_edge),
         profitable_rate_edge_pct: pct(metrics.profitable_rate_edge),
         methodology: metrics.methodology,
         unfilled_count: metrics.unfilled_count,
