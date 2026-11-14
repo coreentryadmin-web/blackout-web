@@ -11,7 +11,9 @@
 // CACHE-READER: for each watchlist ticker it reads the SHARED cached GEX matrix via
 // `fetchGexHeatmap(ticker)` and consumes the server-computed `events[]` it already produced (a pure
 // diff of the current sample vs the prior history snapshot — NO new upstream chain fetch here, and
-// the events are NOT recomputed). Dedup is a cheap Redis read/write via sharedCacheGet/Set.
+// the events are NOT recomputed). Dedup is an ATOMIC claim (`claimAndSendOnce`, SET NX) rather
+// than a cheap Redis read/write — see that function's doc comment for why a read-then-write pair
+// here would race two overlapping invocations into a duplicate broadcast.
 //
 // DEDUP: a given regime cross alerts ONCE per ET-date (keyed `gex-alert-sent:{ticker}:{type}:{etDate}`,
 // and bucketed by level where a level is present), not on every 5-minute cron tick.
@@ -26,7 +28,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/market-api-auth";
 import { fetchGexHeatmap, type GexEvent } from "@/lib/providers/polygon-options-gex";
-import { sharedCacheGet, sharedCacheSet } from "@/lib/shared-cache";
+import { claimAndSendOnce } from "@/lib/claim-and-send-once";
 import { sendWebPush, vapidConfigured } from "@/lib/push/send-web-push";
 import { logCronRun } from "@/lib/cron-run";
 import { isEtCashRth } from "@/lib/et-market-hours";
@@ -141,23 +143,27 @@ export async function GET(req: NextRequest) {
 
         const key = dedupKey(ticker, ev, day);
         try {
-          // Dedup: already alerted for this ticker:type:date(:level) today → skip (don't re-fire).
-          const already = await sharedCacheGet<{ at: string }>(key);
-          if (already) continue;
-
-          const result = await sendWebPush(
-            {
-              title: `${ticker} ${eventLabel(ev.type)}`,
-              body: ev.message,
-              url: `/heatmap?ticker=${ticker}`,
-            },
-            {} // broadcast to all subscribers (per-ticker user prefs are a documented follow-up)
+          // Dedup via an ATOMIC claim (SET NX), not a GET-then-SET: two overlapping cron
+          // invocations (a manual trigger landing next to a scheduled tick, a retried
+          // invocation) racing on the SAME key must never both pass a "not yet sent" check
+          // and both broadcast the same regime cross — see claimAndSendOnce's doc comment
+          // and its test file for the forced-interleaving reproduction of that double-send
+          // under the old get-then-set shape. Mark even when `sent === 0` (no subscribers
+          // yet) — the cross HAS been evaluated for today, so the claim still records that.
+          const outcome = await claimAndSendOnce(key, { at: ev.at }, ALERT_DEDUP_TTL_SEC, () =>
+            sendWebPush(
+              {
+                title: `${ticker} ${eventLabel(ev.type)}`,
+                body: ev.message,
+                url: `/heatmap?ticker=${ticker}`,
+              },
+              {} // broadcast to all subscribers (per-ticker user prefs are a documented follow-up)
+            )
           );
-
-          // Record the send so this cross won't re-alert on the next 5-min tick. Mark even when
-          // `sent === 0` (no subscribers yet) — the cross HAS been evaluated for today.
-          await sharedCacheSet(key, { at: ev.at }, ALERT_DEDUP_TTL_SEC);
-          alerted.push({ ticker, type: ev.type, sent: result.sent });
+          if (outcome.status === "already_claimed") continue;
+          if (outcome.status === "sent") {
+            alerted.push({ ticker, type: ev.type, sent: outcome.result.sent });
+          }
         } catch {
           // A single event's dedup/send failure must not abort the remaining events/tickers.
         }
