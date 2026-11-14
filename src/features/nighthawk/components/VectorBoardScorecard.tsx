@@ -6,7 +6,16 @@ import type { VectorBoardScorecard as ScorecardData } from "@/features/nighthawk
 
 function fmtSigned(v: number | null): string {
   if (v == null || !Number.isFinite(v)) return "—";
-  return `${v >= 0 ? "+" : ""}${v}%`;
+  // BUG FIX (round 544): `v >= 0` is TRUE for `-0` (`Object.is(-0, 0)` is false, but
+  // `-0 >= 0` is true in JS), so a value that is -0 — the real, reachable output of
+  // vectorBoardScorecard()'s own `Math.sign(avg) * Math.round(Math.abs(avg))` when a
+  // genuinely negative average's magnitude rounds to exactly 0 (e.g. avg = -0.3) —
+  // got a spurious "+" prefix here: "+0%" for a session whose net premium was actually
+  // negative. `${v}%` alone is already safe (`-0` stringifies as "0", no stray minus),
+  // so the fix is just the prefix check: `v > 0` (strict) is false for both +0 and -0,
+  // matching the established pattern (LegacyMacroStrip.tsx, #7931 et al.) of never
+  // asserting a direction the displayed digits don't support.
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
 function meterFromPct(pct: number | null, label: string) {
