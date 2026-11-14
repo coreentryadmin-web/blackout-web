@@ -17,7 +17,15 @@ import type { DailyPnlBucket } from "@/features/nighthawk/lib/analytics-panel";
 const EM_DASH = "—";
 
 function fmtSignedPct(v: number): string {
-  return `${v >= 0 ? "+" : ""}${v}%`;
+  // BUG FIX (round 544): `v >= 0` is TRUE for `-0` (`-0 >= 0` is `true` in JS, even though
+  // `Object.is(-0, 0)` is `false`). `b.net_pnl_pct` (the only real caller) is
+  // `dailyPnlByDate`'s `round1(...)` (analytics-panel.ts), which previously could — and, now
+  // fixed to be sign-safe, still CAN for a small magnitude — return `-0` for a genuinely
+  // negative day's net P&L (e.g. a day that nets -0.03%). The old check rendered a spurious
+  // "+0%" for that real net-loss day, flatly contradicting the tile's own tone (already
+  // correctly `net < 0 ? "down" : ...`, strict). `${v}%` alone is already safe (-0 stringifies
+  // as "0"), so the fix is the prefix check: `v > 0` is false for both +0 and -0.
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
 export function PlayHistoryCalendar({

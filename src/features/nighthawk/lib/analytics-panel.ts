@@ -40,7 +40,17 @@ function isLoss(p: ZeroDteRecordPlay): boolean {
   return (p.managed_pnl_pct ?? 0) < 0;
 }
 
-const round1 = (v: number): number => Math.round(v * 10) / 10;
+// BUG FIX (round 544): every value this rounds (per-tier avg_pnl_pct, the session P&L curve's
+// pnl_pct/cumulative_pct, the daily calendar strip's net_pnl_pct) is bidirectional — a losing
+// tier/session/day genuinely nets negative — but plain `Math.round(v*10)/10` ties toward
+// +Infinity (ECMA-262): `Math.round(-5.5) === -5`, not -6, so a negative value sitting exactly
+// on a 1dp tie understates its own loss relative to the identical-magnitude positive case, and a
+// small negative value (|v| < 0.05) rounds to -0 instead of 0, which `PlayHistoryCalendar.tsx`'s
+// `fmtSignedPct` then rendered as a spurious "+0%" (same bug class already fixed ~44+ times this
+// session elsewhere in this exact lib directory — command-deck/adapters.ts #7932, cockpit Session
+// P&L Tape #7933 — this sibling copy in analytics-panel.ts was never swept). Round by magnitude,
+// reapply sign, at the one shared definition every call site here already goes through.
+const round1 = (v: number): number => Math.sign(v) * (Math.round(Math.abs(v) * 10) / 10);
 
 /**
  * Win rate broken out by the pinned commit-time merit tier (A/B/C — same field the

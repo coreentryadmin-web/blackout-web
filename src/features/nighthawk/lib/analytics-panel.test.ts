@@ -130,3 +130,29 @@ test("dailyPnlByDate: a net-zero day is 'flat', never misread as up or down", ()
   assert.equal(buckets[0].net_pnl_pct, 0);
   assert.equal(buckets[0].tone, "flat");
 });
+
+// BUG FIX (round 544): `round1` (this file's shared helper behind avg_pnl_pct/pnl_pct/
+// cumulative_pct/net_pnl_pct) was plain `Math.round(v*10)/10`, which ties toward +Infinity
+// (ECMA-262): `Math.round(-5.5) === -5`, not -6 — a losing day sitting exactly on a 1dp tie
+// understated its own loss relative to the identical-magnitude winning day.
+test("dailyPnlByDate: net_pnl_pct rounds a negative 1dp tie AWAY from zero, not toward it (sign-bias)", () => {
+  // A single play's own managed_pnl_pct = -2.75: *10 = -27.5, a genuine bit-exact tie at the
+  // 1dp boundary. Naive Math.round(-27.5) === -27 (ties toward +Infinity) -> -2.7, understating
+  // the loss; the mirror-image +2.75 already rounded correctly (Math.round(27.5) === 28 -> 2.8).
+  const plays: ZeroDteRecordPlay[] = [play({ session_date: "2026-08-23", managed_pnl_pct: -2.75 })];
+  const buckets = dailyPnlByDate(plays);
+  assert.equal(
+    buckets[0].net_pnl_pct,
+    -2.8,
+    `-2.75 *10 = -27.5 is an exact tie; round1 must round away from zero to -2.8, got ${buckets[0].net_pnl_pct}`
+  );
+});
+
+// A small negative net (|v| < 0.05) rounds to -0, not a real tie, but must still read as the
+// honest, neutral "flat" tone — not fabricate an "up" classification.
+test("dailyPnlByDate: a small negative net that rounds to -0 is still 'flat', never 'up'", () => {
+  const plays: ZeroDteRecordPlay[] = [play({ session_date: "2026-08-24", managed_pnl_pct: -0.03 })];
+  const buckets = dailyPnlByDate(plays);
+  assert.equal(Object.is(buckets[0].net_pnl_pct, -0) || buckets[0].net_pnl_pct === 0, true);
+  assert.equal(buckets[0].tone, "flat", "a -0 net must never be classified 'up'");
+});
