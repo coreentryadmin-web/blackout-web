@@ -127,7 +127,15 @@ export function Select({
           className={clsx(
             "flex w-full items-center justify-between gap-2.5 rounded-xl border bg-void/70 px-3.5 py-3 text-sm text-white",
             "transition-[border-color,box-shadow] duration-base ease-snap",
-            "focus-visible:outline-none",
+            // Keyboard-focus replacement for the outline this trigger resets below. The
+            // component's own doc comment above promises an "emerald focus ring" and the
+            // `open` branch right below already uses that exact bull/emerald shadow for the
+            // menu-open state — this ring reuses the same color so a keyboard user tabbing to
+            // the (closed) trigger gets the same visual language the component already has,
+            // not an invented one. Without this, `focus-visible:outline-none` removed the
+            // browser default with nothing standing in for it: a keyboard user tabbing through
+            // a page using this Select got zero visual indication of focus on the trigger.
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bull/55 focus-visible:ring-offset-2 focus-visible:ring-offset-void",
             open
               ? "border-bull/55 shadow-[0_0_0_3px_rgba(0,230,118,0.14)]"
               : "border-white/15 hover:border-white/25",
