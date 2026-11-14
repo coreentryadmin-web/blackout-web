@@ -87,7 +87,18 @@ export function wallsFromStrikeTotals(strikeTotals, spot) {
   let maxPos = 0;
   let maxNeg = 0;
   let n = 0;
-  for (const [strikeStr, gRaw] of Object.entries(strikeTotals || {})) {
+  // Sort ascending by strike before scanning — MUST match production's wallsFromStrikeTotals
+  // (gex-cross-validation-core.ts) exactly. Object.entries() enumerates non-integer-index string
+  // keys (e.g. SPX's "7700.5") in INSERTION order, not numeric order, so an unsorted strict `>`/`<`
+  // scan lets an exact tie between two strikes resolve to whichever one the payload happened to
+  // insert first — not a function of the actual gamma data. Production sorts first specifically so
+  // a tie deterministically keeps the LOWER strike on every call; without this, this audit copy can
+  // disagree with a correctly-served tied wall purely from JSON key order, which is exactly the
+  // "second implementation, not a check" bug this file's own header warns against.
+  const sortedEntries = Object.entries(strikeTotals || {}).sort(
+    ([sa], [sb]) => Number(sa) - Number(sb)
+  );
+  for (const [strikeStr, gRaw] of sortedEntries) {
     const strike = num(strikeStr);
     const g = num(gRaw);
     if (strike == null || g == null) continue;
