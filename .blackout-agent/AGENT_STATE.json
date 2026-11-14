@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T18:06:27.645Z",
+  "updated_at": "2026-11-14T18:13:31.712Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T17:55:17.001Z"
+      "released_at": "2026-11-14T18:13:07.882Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T17:55:23.285Z",
-      "lease_until": "2026-11-14T17:56:23.285Z",
+      "claimed_at": "2026-11-14T18:13:13.816Z",
+      "lease_until": "2026-11-14T18:14:13.816Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T17:55:23.290Z"
+      "released_at": "2026-11-14T18:13:13.829Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "ac78324f250c9ca53a6ce111c208191abbc5daae",
+    "last_main_sha": "1572cbe2c26e5cd92e98d2adec793fca8dec20ae",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T18:03:37Z",
+    "last_deploy_at": "2026-11-14T18:09:26Z",
     "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43624462769",
     "last_deploy_sha": "265b7c75c0727e77dbb6a8af80e8a8ec7ac64c17"
   },
   "events": [
-    {
-      "at": "2026-11-07T11:42:36.282Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-07T11:42:54.186Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 30
-    },
-    {
-      "at": "2026-11-07T11:43:11.700Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 30
-    },
-    {
-      "at": "2026-11-07T11:43:28.831Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 30
-    },
-    {
-      "at": "2026-11-07T12:46:30.751Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-07T12:46:40.824Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 12
-    },
     {
       "at": "2026-11-07T12:46:40.826Z",
       "type": "task_released",
@@ -1286,6 +1250,42 @@
     },
     {
       "at": "2026-11-14T18:06:27.645Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T18:13:07.882Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T18:13:13.823Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T18:13:13.829Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T18:13:19.729Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T18:13:25.971Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T18:13:31.712Z",
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 6
