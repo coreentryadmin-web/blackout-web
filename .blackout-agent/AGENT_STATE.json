@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T18:13:31.712Z",
+  "updated_at": "2026-11-14T18:24:54.732Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T18:13:07.882Z"
+      "released_at": "2026-11-14T18:24:38.224Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T18:13:13.816Z",
-      "lease_until": "2026-11-14T18:14:13.816Z",
+      "claimed_at": "2026-11-14T18:24:42.483Z",
+      "lease_until": "2026-11-14T18:25:42.483Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T18:13:13.829Z"
+      "released_at": "2026-11-14T18:24:42.487Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "1572cbe2c26e5cd92e98d2adec793fca8dec20ae",
+    "last_main_sha": "a4d64ec0afe75c07e6ea36d08ed1a833fcb23993",
     "last_deploy_status": "",
     "last_deploy_at": "2026-11-14T18:09:26Z",
     "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43624462769",
     "last_deploy_sha": "265b7c75c0727e77dbb6a8af80e8a8ec7ac64c17"
   },
   "events": [
-    {
-      "at": "2026-11-07T12:46:40.826Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-07T12:46:49.255Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 12
-    },
-    {
-      "at": "2026-11-07T12:46:57.638Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 12
-    },
-    {
-      "at": "2026-11-07T12:47:05.729Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 12
-    },
-    {
-      "at": "2026-11-07T13:49:17.156Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-07T13:49:22.851Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
     {
       "at": "2026-11-07T13:49:22.856Z",
       "type": "task_released",
@@ -1289,29 +1253,45 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T18:24:38.224Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T18:24:42.485Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-14T18:24:42.487Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T18:24:46.636Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-14T18:24:50.912Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
+    },
+    {
+      "at": "2026-11-14T18:24:54.732Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 4
     }
   ],
   "open_prs": [
-    {
-      "number": 8006,
-      "title": "fix(audit): spx-rth-all-day-audit spotsAgree calls were the only unguarded ones",
-      "branch": "fix/round585-eval-sweep-4b",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T18:05:29Z"
-    },
-    {
-      "number": 8005,
-      "title": "fix(audit): zerodte-sim-replay sessionHeat drifted from its byte-for-byte claim",
-      "branch": "fix/round585-eval-sweep-4",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T18:04:54Z"
-    },
     {
       "number": 5547,
       "title": "chore(deps): Bump next from 15.5.25 to 16.3.6",
