@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T22:22:12.789Z",
+  "updated_at": "2026-11-14T22:31:31.857Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T22:21:53.783Z"
+      "released_at": "2026-11-14T22:31:11.386Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T22:21:58.501Z",
-      "lease_until": "2026-11-14T22:22:58.501Z",
+      "claimed_at": "2026-11-14T22:31:16.725Z",
+      "lease_until": "2026-11-14T22:32:16.725Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T22:21:58.510Z"
+      "released_at": "2026-11-14T22:31:16.734Z"
     }
   },
   "reviews": {
@@ -85,47 +85,11 @@
   "deploy": {
     "last_main_sha": "86de6a25bff31cc9e1ada6d048e1d2e14fbcaf1e",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T22:18:01Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43647346668",
-    "last_deploy_sha": "86de6a25bff31cc9e1ada6d048e1d2e14fbcaf1e"
+    "last_deploy_at": "2026-11-14T22:28:25Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43648265370",
+    "last_deploy_sha": "c183e3b25b7c77d15e629dd5ec1cd0d7dcc38531"
   },
   "events": [
-    {
-      "at": "2026-11-01T09:04:46.412Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T09:04:51.931Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T10:08:44.534Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:08:48.808Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:08:52.773Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
-    {
-      "at": "2026-11-01T10:19:09.283Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
     {
       "at": "2026-11-01T10:19:14.746Z",
       "type": "context_sync",
@@ -1289,18 +1253,64 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 5
+    },
+    {
+      "at": "2026-11-14T22:31:11.386Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T22:31:16.732Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T22:31:16.734Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T22:31:21.871Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T22:31:26.945Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T22:31:31.857Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
     }
   ],
   "open_prs": [
     {
-      "number": 8060,
-      "title": "fix(nighthawk): Session Analytics P&L chart clips first/last ticker label",
-      "branch": "fix/round607-nh-session-pnl-chart-xaxis-clip",
+      "number": 8062,
+      "title": "fix(a11y): GEX heatmap native ticker sheet gains a real focus trap",
+      "branch": "fix/round613-gex-ticker-sheet-focus-trap",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T22:13:03Z"
+      "updated_at": "2026-11-14T22:28:38Z"
+    },
+    {
+      "number": 8061,
+      "title": "chore: agent-state heartbeat sync",
+      "branch": "chore/agent-state-sync-20261114-2222",
+      "author": "coreentryadmin-web",
+      "agent": "human",
+      "draft": true,
+      "verify": "IN_PROGRESS/pending",
+      "updated_at": "2026-11-14T22:23:57Z"
     },
     {
       "number": 5547,
