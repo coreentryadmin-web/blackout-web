@@ -12,6 +12,24 @@
   render unaffected at market open (they should be byte-identical to before this PR, since nothing
   deleted was ever in their render path).
 
+## WATCH LIST — 2026-11-14 round-586: Swing/0DTE session analytics panels distinguish a real fetch failure from a thin sample (`fix/round586-analytics-panel-fail-soft`)
+
+- **What was broken**: `SwingAnalyticsPanel.tsx` and `NighthawkAnalyticsPanel.tsx` (the
+  collapsible track-record panels above the Swing/0DTE Command Deck) both collapsed a real fetch
+  failure into the SAME copy as a genuinely-thin-sample success — "Building swing/session track
+  record…" — so a member had no way to tell a real outage from honest "not enough data yet."
+- **Fix**: both fetchers now throw on a non-ok HTTP response (matching the already-correct
+  `VectorPickLogBoard.tsx`/`fetchVectorBoard` and `isBoardDegraded` idioms elsewhere in this same
+  codebase); a new pure `swingAnalyticsPanelState()`/`nighthawkAnalyticsPanelState()` decides the
+  panel's state with the real fetch-error check BEFORE the thin-sample "building" check, showing
+  a distinct "unavailable — retrying automatically…" message instead.
+- **Specific thing to check at/after market open**: this can only be confirmed under a REAL
+  outage, which is rare by design — the fix is otherwise inert on a healthy endpoint. If
+  `/api/market/swing/record` or `/api/market/zerodte/record` ever genuinely 5xx's or times out
+  during RTH, confirm the affected panel shows its new distinct "unavailable" copy rather than
+  the old "Building…" copy. On an ordinary healthy session, confirm both panels render exactly as
+  before (this fix changes nothing on the happy path).
+
 ## WATCH LIST — 2026-11-14 SPX closed-market thesis names the actual next trading day on a weekend/holiday instead of always claiming "resumes 6:30 AM PT" (`fix/spx-closed-thesis-weekend-resume-text`)
 
 - **What was broken**: `GET /api/market/spx/play`, live-checked Saturday 2026-11-14, returned

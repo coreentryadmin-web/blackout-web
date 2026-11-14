@@ -7,7 +7,19 @@ import type { SwingRecordSummary } from "@/lib/swing/record";
 import { LOW_N_THRESHOLD } from "@/lib/zerodte/record";
 import { TRACK_RECORD_MIN_SAMPLE } from "@/components/track-record/format";
 
-const json = (u: string) => fetch(u, { cache: "no-store", credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null));
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): this used to resolve a non-ok HTTP
+// response to a bare `null` — byte-identical to SWR's own `data` shape once a real fetch
+// genuinely succeeds with a thin/absent summary. A member could never tell "the record endpoint
+// is down" from "not enough graded chains yet", because both rendered the same "Building swing
+// track record" copy below. Throwing on non-ok (same idiom as `VectorPickLogBoard.tsx`'s
+// `fetchVectorBoard` and the `isBoardDegraded`/`data.board == null` convention used across the
+// 0DTE/Horizon decks) lets SWR populate `error` instead, so the render below can tell the two
+// states apart.
+const json = (u: string) =>
+  fetch(u, { cache: "no-store", credentials: "same-origin" }).then((r) => {
+    if (!r.ok) throw new Error(`swing record fetch failed: ${r.status}`);
+    return r.json();
+  });
 
 type SwingRecordResponse = {
   available?: boolean;
@@ -45,6 +57,27 @@ export function avgChainTone(v: number | null | undefined): "text-emerald-300" |
   return "text-sky-100";
 }
 
+export type SwingAnalyticsPanelState = "loading" | "unavailable" | "building" | "ready";
+
+/** Which of the panel's four top-level states applies, given useSWR's own return triple plus
+ *  the locally-derived sample gate. Exported (pure) for the same reason as `avgChainTone` above
+ *  — there is no renderHook harness in this repo, so a real `error` (a real SWR-populated
+ *  `Error`, from the `json` fetcher throwing on non-ok above) is unit-tested directly here rather
+ *  than via a full render. "unavailable" (a real fetch failure) is checked BEFORE "building" (a
+ *  genuinely-thin/absent sample) — see the fix note on `json` above for why collapsing the two
+ *  was the bug. */
+export function swingAnalyticsPanelState(
+  data: SwingRecordResponse | undefined,
+  error: unknown,
+  isLoading: boolean,
+  sampleOk: boolean
+): SwingAnalyticsPanelState {
+  if (isLoading && !data) return "loading";
+  if (error) return "unavailable";
+  if (!data?.available || !sampleOk) return "building";
+  return "ready";
+}
+
 /** Swing Command track record — mirrors NighthawkAnalyticsPanel for multi-day chains. */
 export function SwingAnalyticsPanel() {
   const [collapsed, setCollapsed] = useState(true);
@@ -56,7 +89,7 @@ export function SwingAnalyticsPanel() {
     }
   }, []);
 
-  const { data, isLoading } = useSWR<SwingRecordResponse>("/api/market/swing/record?days=30", json, {
+  const { data, error, isLoading } = useSWR<SwingRecordResponse>("/api/market/swing/record?days=30", json, {
     refreshInterval: 30_000,
     revalidateOnFocus: true,
   });
@@ -77,7 +110,9 @@ export function SwingAnalyticsPanel() {
     });
   };
 
-  if (isLoading && !data) {
+  const panelState = swingAnalyticsPanelState(data, error, isLoading, sampleOk);
+
+  if (panelState === "loading") {
     return (
       <div className="nh-analytics-panel nh-analytics-panel-loading" role="status">
         <span className="nh-analytics-panel-title">Swing analytics</span>
@@ -86,7 +121,20 @@ export function SwingAnalyticsPanel() {
     );
   }
 
-  if (!data?.available || !sampleOk) {
+  // A real fetch failure ("unavailable") must never be presented with the same copy as a
+  // genuinely-thin sample ("building") — the first is "something is broken, we're retrying", the
+  // second is "working as designed, come back after more chains close". See the `json` fetcher's
+  // header comment.
+  if (panelState === "unavailable") {
+    return (
+      <div className="nh-analytics-panel nh-analytics-panel-building" role="status">
+        <span className="nh-analytics-panel-title">Swing analytics</span>
+        <span className="nh-analytics-empty">Swing track record unavailable — retrying automatically…</span>
+      </div>
+    );
+  }
+
+  if (panelState === "building") {
     return (
       <div className="nh-analytics-panel nh-analytics-panel-building" role="status">
         <span className="nh-analytics-panel-title">Swing analytics</span>

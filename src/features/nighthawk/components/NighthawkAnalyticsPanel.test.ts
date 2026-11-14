@@ -4,7 +4,13 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SWRConfig } from "swr";
 
-import { NighthawkAnalyticsPanel, humanizeOutcomeLabel, fmtSignedPct, pnlTone } from "./NighthawkAnalyticsPanel";
+import {
+  NighthawkAnalyticsPanel,
+  humanizeOutcomeLabel,
+  fmtSignedPct,
+  pnlTone,
+  nighthawkAnalyticsPanelState,
+} from "./NighthawkAnalyticsPanel";
 import type { ZeroDteRecord } from "@/lib/zerodte/record";
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -165,4 +171,40 @@ test("REGRESSION: the collapsed summary's avg-return figure renders '0%', never 
   );
   assert.doesNotMatch(html, /\+0% avg/, "a -0 avg_pnl_pct rendered a fabricated '+0%' gain sign");
   assert.match(html, /(?<![+-])0% avg/, "a -0 avg_pnl_pct must still render as a plain 0% avg");
+});
+
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): a real fetch failure used to be
+// indistinguishable from a genuinely-thin sample — both collapsed to the identical "Building
+// track record" copy. `nighthawkAnalyticsPanelState` is the pure decision function behind the
+// panel's four top-level branches, exported for the same reason `pnlTone`/`fmtSignedPct` are:
+// there is no renderHook harness in this repo, so a real SWR `error` is tested directly rather
+// than via a full render (SWRConfig's `fallback` only seeds `data`, not `error`). Mirrors
+// SwingAnalyticsPanel.tsx's `swingAnalyticsPanelState`.
+test("nighthawkAnalyticsPanelState: a real fetch error reads 'unavailable', never the same as a thin sample", () => {
+  const fetchError = new Error("zerodte record fetch failed: 503");
+  assert.equal(nighthawkAnalyticsPanelState(undefined, fetchError, false), "unavailable");
+  // Even if a stale record happens to still be cached from a prior successful fetch, a live
+  // error on the latest revalidation must still read as "unavailable", not silently fall through
+  // to showing stale data as if everything were fine.
+  assert.equal(nighthawkAnalyticsPanelState(RECORD, fetchError, false), "unavailable");
+});
+
+test("nighthawkAnalyticsPanelState: loading takes priority over error/building on the very first render", () => {
+  assert.equal(nighthawkAnalyticsPanelState(undefined, undefined, true), "loading");
+});
+
+test("nighthawkAnalyticsPanelState: a genuinely-thin/absent record (no error) still reads 'building'", () => {
+  assert.equal(nighthawkAnalyticsPanelState(undefined, undefined, false), "building");
+  assert.equal(
+    nighthawkAnalyticsPanelState({ ...RECORD, graded: 1 }, undefined, false),
+    "building"
+  );
+  assert.equal(
+    nighthawkAnalyticsPanelState({ ...RECORD, available: false }, undefined, false),
+    "building"
+  );
+});
+
+test("nighthawkAnalyticsPanelState: a real, sufficient record with no error reads 'ready'", () => {
+  assert.equal(nighthawkAnalyticsPanelState(RECORD, undefined, false), "ready");
 });
