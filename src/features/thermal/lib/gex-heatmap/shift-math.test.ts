@@ -5,6 +5,8 @@ import {
   wallStrengthShift,
   fmtShiftPercentForStrike,
   fmtWallStrengthShiftPct,
+  shiftToneFromPct,
+  shiftToneForStrike,
 } from "./shift-math";
 
 describe("shiftPercentForStrike", () => {
@@ -163,5 +165,56 @@ describe("fmtWallStrengthShiftPct", () => {
     // magnitudeDelta=+3,000 -> pct=+0.3 (built by a hair) -> rounds to 0.
     const strength = wallStrengthShift(-1_003_000, -3_000);
     assert.equal(fmtWallStrengthShiftPct(strength?.pct), "0%");
+  });
+});
+
+describe("shiftToneFromPct / shiftToneForStrike", () => {
+  it("returns pos/neg for a clean non-zero shift, matching fmtShiftPercentForStrike's sign", () => {
+    assert.equal(shiftToneFromPct(50), "pos");
+    assert.equal(shiftToneFromPct(-50), "neg");
+  });
+
+  it("returns flat for null/non-finite input (no fabricated color)", () => {
+    assert.equal(shiftToneFromPct(null), "flat");
+    assert.equal(shiftToneFromPct(undefined), "flat");
+    assert.equal(shiftToneFromPct(NaN), "flat");
+  });
+
+  // RED→GREEN proof (round 553): the two real call sites (GexHeatmap.tsx's ExposureProfile,
+  // ThermalCompactMatrix.tsx's per-cell DR% badge) used to decide tone off the RAW $-delta
+  // (`delta > 0` / `delta >= 0`) with no neutral branch, while their TEXT already rounds first via
+  // `fmtShiftPercentForStrike`. A pct that rounds to 0 must read "flat" here — matching the "0%"
+  // text — never "pos" or "neg".
+  it("a magnitude that rounds to exactly 0 reads flat, never pos/neg — the exact bug this fixes", () => {
+    assert.equal(shiftToneFromPct(0.3), "flat"); // old raw check: delta>0 -> would paint "pos"
+    assert.equal(shiftToneFromPct(-0.3), "flat"); // old raw check: delta>=0 false -> would paint "neg"
+  });
+
+  it("an EXACTLY-unchanged $0 delta is flat, not 'melted' — the common real-world case", () => {
+    // baseline 1,000,000 -> current 1,000,000 (delta 0): no change at all.
+    assert.equal(shiftToneForStrike(1_000_000, 0), "flat");
+    // The old raw check `shiftDelta > 0` is false for 0 -> would have painted "melted"/red.
+    // The old raw check `shiftDelta >= 0` is true for 0 -> would have painted "built"/green.
+    // Both are wrong for a value that is, in fact, unchanged.
+  });
+
+  it("shiftToneForStrike agrees with fmtShiftPercentForStrike's own rounded sign on real deltas", () => {
+    for (const [cur, d] of [
+      [1_500_000, 500_000], // +50% -> pos
+      [-1_500_000, -500_000], // -50% -> neg
+      [1_003_000, 3_000], // +0.3% -> flat
+    ] as const) {
+      const label = fmtShiftPercentForStrike(cur, d);
+      const tone = shiftToneForStrike(cur, d);
+      if (label.startsWith("+")) assert.equal(tone, "pos", `${cur},${d}: ${label}`);
+      else if (label.startsWith("−")) assert.equal(tone, "neg", `${cur},${d}: ${label}`);
+      else assert.equal(tone, "flat", `${cur},${d}: ${label}`);
+    }
+  });
+
+  it("returns flat on no-delta / non-finite guards, same as shiftPercentForStrike", () => {
+    assert.equal(shiftToneForStrike(1_000_000, null), "flat");
+    assert.equal(shiftToneForStrike(1_000_000, undefined), "flat");
+    assert.equal(shiftToneForStrike(NaN, 100), "flat");
   });
 });

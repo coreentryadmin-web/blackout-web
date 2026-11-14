@@ -62,7 +62,11 @@ import {
 // deliberately does NOT `import "server-only"` (see the note at the top of that file).
 import { isHeatmapOverlayAllowed } from "@/lib/heatmap-allowlist";
 import { GEX_KING_COMPACT_LABEL, GEX_KING_DUAL_LABEL, GEX_KING_NODE_HELP } from "@/lib/gex-king-node-labels";
-import { shiftPercentForStrike, fmtShiftPercentForStrike } from "@/features/thermal/lib/gex-heatmap/shift-math";
+import {
+  shiftPercentForStrike,
+  fmtShiftPercentForStrike,
+  shiftToneFromPct,
+} from "@/features/thermal/lib/gex-heatmap/shift-math";
 import { createPulseEventSource, type PulseStreamSnapshot } from "@/lib/api";
 import { usePollIntervalMs, useEtMarketOpen } from "@/hooks/use-et-market-open";
 import { resetIosViewport } from "@/hooks/useIosKeyboardInset";
@@ -892,8 +896,16 @@ function ExposureProfile({
           strike: r.strike,
         });
         const shiftPct = shiftPercentForStrike(r.value, shiftDelta);
-        const shiftBuilt = shiftDelta != null && shiftDelta > 0;
-        const shiftHex = shiftBuilt ? SHIFT_BUILD_HEX : SHIFT_MELT_HEX;
+        // BUG FIX (round 553, 2026-11-14): tone used to be decided off the RAW, un-rounded
+        // shiftDelta (`shiftDelta > 0` → built/green, else melted/red, no neutral branch) while
+        // the text a few lines below already rounds first via `fmtShiftPercentForStrike` — so a
+        // strike whose shift rounds to a displayed "0%" (including the common case of an exactly
+        // -unchanged $0 delta on a quiet strike) still painted red ("melted $0") because `0 > 0`
+        // is false. Deciding tone from the SAME rounded percent the text uses (`shiftToneFromPct`,
+        // shift-math.ts) adds the missing neutral/"held" state so color and text can't disagree.
+        const shiftTone = shiftToneFromPct(shiftPct);
+        const shiftHex =
+          shiftTone === "pos" ? SHIFT_BUILD_HEX : shiftTone === "neg" ? SHIFT_MELT_HEX : SHIFT_FLAT_HEX;
 
         return (
           <div key={r.strike} ref={r.isSpot ? spotRowRef : undefined}>
@@ -1012,7 +1024,7 @@ function ExposureProfile({
                 <span
                   className="shrink-0 rounded px-1 py-0.5 font-mono text-[9px] font-bold tabular-nums"
                   style={{ color: shiftHex, backgroundColor: `${shiftHex}22` }}
-                  title={`${fmtStrike(r.strike)} · ${shiftBuilt ? "built" : "melted"} ${fmtMoney(shiftDelta ?? 0)} vs ${fmtElapsed(shift?.since_ms ?? 0)} ago`}
+                  title={`${fmtStrike(r.strike)} · ${shiftTone === "pos" ? "built" : shiftTone === "neg" ? "melted" : "held"} ${fmtMoney(shiftDelta ?? 0)} vs ${fmtElapsed(shift?.since_ms ?? 0)} ago`}
                 >
                   {/* BUG FIX (2026-11-14, round 547): this call site used to decide the sign off
                       the raw, un-rounded shiftPct value directly and hand that same raw value to
@@ -1311,6 +1323,9 @@ function fmtElapsed(ms: number): string {
 // Build (more positive gamma) = bull green to the RIGHT; melt (more negative) = bear red to the LEFT.
 const SHIFT_BUILD_HEX = "#a3e635";
 const SHIFT_MELT_HEX = "#ff2d55";
+// Neutral third state for a shift chip whose rounded % is exactly 0 (held) — same sky-blue the
+// flip-migration indicator a few hundred lines below already uses for its own flat case.
+const SHIFT_FLAT_HEX = "#7dd3fc";
 
 type ShiftRow = { strike: number; delta: number; isSpot: boolean };
 

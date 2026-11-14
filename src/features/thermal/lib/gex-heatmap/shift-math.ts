@@ -46,6 +46,34 @@ export function fmtShiftPercentForStrike(
 }
 
 /**
+ * "pos" / "neg" / "flat" tone for a per-strike shift chip — rounded EXACTLY like
+ * `fmtShiftPercentForStrike` above, so a chip's color can never disagree with its own text.
+ *
+ * BUG THIS FIXES: both call sites of this shift chip (`GexHeatmap.tsx`'s `ExposureProfile`,
+ * `ThermalCompactMatrix.tsx`'s per-cell DR% badge) already route their TEXT through
+ * `fmtShiftPercentForStrike` (which rounds the magnitude first and reads sign off the rounded
+ * value), but each decided its COLOR independently off the raw, un-rounded $-delta
+ * (`shiftDelta > 0` / `shiftDelta >= 0`) with no neutral branch. A strike whose shift rounds to a
+ * displayed "0%" — including the common case of an exactly-unchanged $0 delta on a quiet strike —
+ * still painted green ("built")/red ("melted") because `0 > 0` and `0 >= 0` resolve to opposite,
+ * non-neutral branches on the two call sites. Deciding tone from the SAME rounded percent the text
+ * already uses closes that gap for both.
+ */
+export function shiftToneFromPct(pct: number | null | undefined): "pos" | "neg" | "flat" {
+  if (pct == null || !Number.isFinite(pct)) return "flat";
+  const rounded = Math.sign(pct) * Math.round(Math.abs(pct));
+  return rounded > 0 ? "pos" : rounded < 0 ? "neg" : "flat";
+}
+
+/** Convenience wrapper: `shiftToneFromPct` fed straight from a strike's current value + $-delta. */
+export function shiftToneForStrike(
+  currentValue: number,
+  delta: number | null | undefined,
+): "pos" | "neg" | "flat" {
+  return shiftToneFromPct(shiftPercentForStrike(currentValue, delta));
+}
+
+/**
  * Wall STRENGTH shift: did the dealer gamma parked at this strike get HEAVIER or LIGHTER over the
  * window, and by what %? This is what a trader means by a wall "building" vs "melting".
  *
