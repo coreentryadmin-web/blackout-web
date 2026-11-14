@@ -118,6 +118,21 @@ test("gradePlanFromBars: frozen params override PLAN_RULES (custom target/stop/t
   assert.equal(capped.outcome, "ungradeable"); // the only bar is past the tightened stop → no usable close
 });
 
+test("gradePlanFromBars: pnl_pct rounds a losing tie away from zero, not toward +Infinity", () => {
+  const flag = T("13:59");
+  // entry 1.28, stop level 0.04 (via a custom -96.875% stop) lands EXACTLY on a rounding
+  // tie: ((0.04 - 1.28) / 1.28) * 100 === -96.875. A plain `Math.round(n * 100) / 100` rounds
+  // every .x5 tie toward +Infinity regardless of sign, so a LOSS ties toward looking smaller
+  // (-96.87 instead of the symmetric -96.88) — the member's worst-case loser is quietly
+  // flattered by a cent on every tie. The sign-safe fix rounds the tie away from zero on both
+  // sides, matching the convention already shipped in record.ts/record-adjacent files for the
+  // exact same bug class.
+  const bars: PlanBar[] = [{ t: T("14:00"), h: 1.3, l: 0.03, c: 0.05 }];
+  const out = gradePlanFromBars(bars, 1.28, flag, { hard_stop_pct: -96.875 });
+  assert.equal(out.outcome, "stopped");
+  assert.equal(out.pnl_pct, -96.88);
+});
+
 // ════════════════════════════════════════════════════════════════════════════════════
 // gradePlanExecutableFromBars — the executable (bid/ask) grade + the f clamp.
 // ════════════════════════════════════════════════════════════════════════════════════

@@ -435,7 +435,13 @@ export type ContractPlan = {
   greeks_quality: ContractGreeksQuality | null;
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// Sign-safe: a plain `Math.round(n * 100) / 100` rounds every .x5 tie toward +Infinity
+// regardless of sign, so a LOSING pnl_pct ties toward looking smaller (e.g. -96.87 instead
+// of the symmetric -96.88 at entry=1.28/exit=0.04) — the member's worst-case loser gets
+// quietly flattered by a cent on every exact tie. Round the magnitude and reapply the sign
+// instead, matching the fix already shipped for this same bug class elsewhere (e.g.
+// record.ts's own round2).
+const round2 = (n: number) => Math.sign(n) * (Math.round(Math.abs(n) * 100) / 100);
 
 /**
  * Build the plan for a find's top-strike contract. `flowAvgFill` is the premium-
