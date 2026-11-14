@@ -122,7 +122,12 @@ test("VectorDailyChart: missing open must not fabricate flat 0% in hover readout
   const src = read("src/features/vector/components/VectorDailyChart.tsx");
   assert.match(src, /changePct:\s*number \| null/);
   assert.doesNotMatch(src, /changePct:\s*d\.open \? .* : 0/);
-  assert.match(src, /hover\.changePct == null/);
+  // Round 551 (2026-11-14): the null check moved into the shared, null-safe formatter
+  // (vector-daily-chart-format.ts) so the displayed text and tone can never disagree — see that
+  // module's own tests for the null/near-zero behavior this line used to assert inline.
+  assert.match(src, /fmtChangePct\(hover\.changePct\)/);
+  const format = read("src/features/vector/lib/vector-daily-chart-format.ts");
+  assert.match(format, /changePct == null \|\| !Number\.isFinite\(changePct\)\) return null/);
 });
 
 test("VectorChart: dark-pool walls toggle wired to applyDarkPoolGuides", () => {
