@@ -316,6 +316,31 @@ test("PnL tab, OPEN LEAPS play: Live P&L headline still shows the live pnlPct mi
   assert.match(html, /\+18\.0%/, `expected the live mid +18.0%, got: ${html}`);
 });
 
+// BUG FIX (round 559, Ask Largo standing mandate, 2026-11-14): the Peak/Trough grid row in this
+// same !premium PnL-tab fallback used to hardcode `nh-deck-pos` on Peak and `nh-deck-neg` on
+// Trough with NO sign check at all — so a genuinely negative Peak (a position that never went
+// positive, e.g. `latchLiveExcursion`'s `peak = pnl` seed on the first-ever negative observation
+// before any server latch exists) still rendered hard green, and a genuinely positive Trough
+// still rendered hard red. Same reachability note as the tests above: LEAPS is the only horizon
+// that falls through to this tabbed PnL panel at all.
+test("PnL tab, LEAPS: a genuinely NEGATIVE Peak renders nh-deck-neg, never the old hardcoded nh-deck-pos", async () => {
+  const html = await render(play({ horizon: "LEAPS", peak: -12, trough: -30 }), { initialTab: "pnl" });
+  assert.match(html, /<span class="k">Peak<\/span><span class="v nh-deck-neg">-12%<\/span>/, `expected Peak to render nh-deck-neg, got: ${html}`);
+  assert.doesNotMatch(html, /<span class="k">Peak<\/span><span class="v nh-deck-pos">/, `Peak must not render the old hardcoded nh-deck-pos, got: ${html}`);
+});
+
+test("PnL tab, LEAPS: a genuinely POSITIVE Trough renders nh-deck-pos, never the old hardcoded nh-deck-neg", async () => {
+  const html = await render(play({ horizon: "LEAPS", peak: 40, trough: 5 }), { initialTab: "pnl" });
+  assert.match(html, /<span class="k">Trough<\/span><span class="v nh-deck-pos">\+5%<\/span>/, `expected Trough to render nh-deck-pos, got: ${html}`);
+  assert.doesNotMatch(html, /<span class="k">Trough<\/span><span class="v nh-deck-neg">/, `Trough must not render the old hardcoded nh-deck-neg, got: ${html}`);
+});
+
+test("PnL tab, LEAPS: a null Peak/Trough renders neutral (no tone class at all), never a fabricated color", async () => {
+  const html = await render(play({ horizon: "LEAPS", peak: null, trough: null }), { initialTab: "pnl" });
+  assert.match(html, /<span class="k">Peak<\/span><span class="v">—<\/span>/, `expected neutral Peak, got: ${html}`);
+  assert.match(html, /<span class="k">Trough<\/span><span class="v">—<\/span>/, `expected neutral Trough, got: ${html}`);
+});
+
 test("OCC copy: absent OCC → no control rendered (graceful, no dead button)", async () => {
   const html = await render(play({ occ: null }));
   assert.doesNotMatch(html, /nh-deck-occcopy/);

@@ -28,6 +28,7 @@ import {
   TradeExcursionGraphic,
   ThesisChecklistPanel,
   ThesisExpectedMove,
+  pnlToneClass,
   TradeOutcomePanel,
   TradeSummaryHero,
   VisualTrimLadder,
@@ -955,8 +956,28 @@ function PnlPanel({ play }: { play: TerminalPlay }) {
       <div className="nh-deck-grid">
         <div><span className="k">Entry</span><span className="v">{has ? usd(play.entry) : "—"}</span></div>
         <div><span className="k">Live mark</span><span className="v">{usd(play.mark)}</span></div>
-        {has && !premium && <div><span className="k">Peak</span><span className="v nh-deck-pos">{signPct(play.peak)}</span></div>}
-        {has && !premium && <div><span className="k">Trough</span><span className="v nh-deck-neg">{signPct(play.trough)}</span></div>}
+        {/* BUG FIX (round 559, Ask Largo standing mandate, 2026-11-14): this used to hardcode
+            `nh-deck-pos`/`nh-deck-neg` with NO sign check at all — Peak always rendered green,
+            Trough always rendered red, regardless of their actual sign. `latchLiveExcursion`
+            (use-live-marks.ts) seeds `peak`/`trough` straight from the FIRST live pnl% it ever
+            sees once no server latch exists yet (`play.peak == null ? pnl : Math.max(play.peak,
+            pnl)` / the mirrored `Math.min` for trough) — so a position whose first observed
+            excursion is already negative gets a genuinely negative `peak` (hard green), and one
+            whose first observed excursion is already positive gets a genuinely positive `trough`
+            (hard red). Reuses `pnlToneClass` (TerminalPremiumPanels.tsx, PR #7972, same session)
+            rather than re-deriving the sign-aware ternary a third time in this file. */}
+        {has && !premium && (
+          <div>
+            <span className="k">Peak</span>
+            <span className={clsx("v", pnlToneClass(play.peak))}>{signPct(play.peak)}</span>
+          </div>
+        )}
+        {has && !premium && (
+          <div>
+            <span className="k">Trough</span>
+            <span className={clsx("v", pnlToneClass(play.trough))}>{signPct(play.trough)}</span>
+          </div>
+        )}
       </div>
       {has && !premium && <div className="nh-deck-recnote" style={{ marginTop: 16 }}>Peak/trough = the full excursion since entry — how much heat you took and gave back.</div>}
     </>
