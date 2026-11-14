@@ -101,10 +101,20 @@ function fmtPrice(v: number | null): string {
   return v != null ? `$${v.toFixed(2)}` : "—";
 }
 
-function fmtPct(v: number | null, opts?: { signed?: boolean }): string {
+// BUG FIX (2026-11-14, round 547): this used to decide the sign off the RAW `v` (`v >= 0 ? "+"
+// : ""`) and then separately call `v.toFixed(0)` on that same raw value. `.toFixed` preserves
+// the ORIGINAL sign even once the rounded magnitude is 0 — `(-0.3).toFixed(0) === "-0"` — so any
+// small genuinely-negative value whose magnitude rounds to 0 (e.g. a day-gain of -0.3%, or an
+// exact `-0` reaching through a `Math.sign(x) * Math.round(...)` pipeline upstream) rendered the
+// self-contradictory "-0%" here. Rounding `Math.abs(v)` FIRST and reading the sign off the
+// ROUNDED, sign-reapplied result (never the raw value) is the same fix already applied to
+// `fmt-money.ts`, `round-floats.ts` and this session's other siblings — a true zero now reads a
+// plain unsigned "0%" either way, with no stray minus and no fabricated plus.
+export function fmtPct(v: number | null, opts?: { signed?: boolean }): string {
   if (v == null || !Number.isFinite(v)) return "—";
-  const sign = opts?.signed && v >= 0 ? "+" : "";
-  return `${sign}${v.toFixed(0)}%`;
+  const rounded = Math.sign(v) * Math.round(Math.abs(v));
+  const sign = opts?.signed && rounded > 0 ? "+" : "";
+  return `${sign}${rounded}%`;
 }
 
 function fmtTimestamp(iso: string | null): string {
@@ -224,7 +234,7 @@ function PlayDetail({ play }: { play: BangerPlay }) {
   );
 }
 
-function PlayRow({ play }: { play: BangerPlay }) {
+export function PlayRow({ play }: { play: BangerPlay }) {
   const [expanded, setExpanded] = useState(false);
   const mult = multOf(play);
   return (
@@ -252,12 +262,28 @@ function PlayRow({ play }: { play: BangerPlay }) {
             ${play.entry_premium.toFixed(2)} → {play.last_mark != null ? `$${play.last_mark.toFixed(2)}` : "—"}
             {mult != null ? ` (${mult.toFixed(2)}x)` : ""}
           </span>
-          {play.realized_pnl_pct != null && (
-            <Badge tone={play.realized_pnl_pct >= 0 ? "bull" : "bear"} size="sm">
-              {play.realized_pnl_pct >= 0 ? "+" : ""}
-              {play.realized_pnl_pct.toFixed(0)}%
-            </Badge>
-          )}
+          {/* BUG FIX (2026-11-14, round 547): this used to decide BOTH the Badge tone
+              (`play.realized_pnl_pct >= 0 ? "bull" : "bear"` — a strict two-way split with no
+              neutral option) AND the text sign off the RAW, un-rounded `realized_pnl_pct`, then
+              separately called `.toFixed(0)` on that same raw value. `.toFixed` preserves the
+              ORIGINAL sign even once the rounded magnitude is 0 (`(-0.3).toFixed(0) === "-0"`),
+              so a closed position realizing a hair's-breadth loss (e.g. -0.3%) rendered a BEAR
+              (red) badge reading the self-contradictory "-0%" — same shape as the sibling
+              GexHeatmap.tsx fix in this round, applied here to both the tone and the text.
+              Rounding the magnitude first, then reading sign/tone off the ROUNDED result, makes
+              a true zero (exactly 0 or a loss that rounds away to 0) read as a neutral "flat"
+              badge showing a plain "0%" — never a colored, signed fabrication. */}
+          {play.realized_pnl_pct != null && (() => {
+            const rounded = Math.sign(play.realized_pnl_pct) * Math.round(Math.abs(play.realized_pnl_pct));
+            const tone = rounded > 0 ? "bull" : rounded < 0 ? "bear" : "neutral";
+            const sign = rounded > 0 ? "+" : "";
+            return (
+              <Badge tone={tone} size="sm">
+                {sign}
+                {rounded}%
+              </Badge>
+            );
+          })()}
           <span className="text-[10px] text-white/40" aria-hidden="true">
             {expanded ? "▲" : "▼"}
           </span>

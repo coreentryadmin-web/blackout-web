@@ -3,9 +3,31 @@ import { describe, it } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { DiscoveryRationale } from "./BangerBoard.tsx";
+import { DiscoveryRationale, PlayRow, fmtPct } from "./BangerBoard.tsx";
 
 (globalThis as unknown as { React: typeof React }).React = React;
+
+function play(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 1,
+    ticker: "TEST",
+    session_date: "2026-11-13",
+    contract: { strike: 100, expiry: "2026-11-20", occ: "TEST261120C00100000" },
+    entry_premium: 2.5,
+    last_mark: 2.5,
+    peak_premium: 3.0,
+    status: "STOPPED",
+    scaled_already: false,
+    scale_out_action: null,
+    scale_out_reason: null,
+    realized_pnl_pct: null,
+    realized_pnl_usd: null,
+    discovery: { gain: null, vol: null, dollar_vol: null, close_strength: null },
+    committed_at: null,
+    closed_at: "2026-11-13T20:00:00Z",
+    ...overrides,
+  };
+}
 
 // BUG FIX (round 483): `DiscoveryRationale`'s "$-volume" stat used to hand-roll
 // `$${(v / 1_000_000).toFixed(1)}M` — no billions tier, and no round-first-then-promote guard at
@@ -44,5 +66,58 @@ describe("BangerBoard DiscoveryRationale: $-volume formatting", () => {
       })
     );
     assert.match(html, /\$38\.2M/);
+  });
+});
+
+// REGRESSION (round 547, 2026-11-14): `fmtPct`'s prefix check used to be `v >= 0 ? "+" : ""`
+// applied to the RAW value, with a separate `.toFixed(0)` call on that same raw value.
+// `.toFixed` keeps the ORIGINAL sign even once the rounded magnitude is 0
+// (`(-0.3).toFixed(0) === "-0"`), so a small genuinely-negative input (e.g. a -0.3% day gain, or
+// a real `-0` reaching through a sign-safe-rounding pipeline upstream) rendered a
+// self-contradictory "-0%" in signed mode.
+describe("BangerBoard fmtPct: signed-zero regression", () => {
+  it("rounds a tiny negative value to a plain '0%', never '-0%', in signed mode", () => {
+    assert.equal(fmtPct(-0.3, { signed: true }), "0%");
+    assert.equal(fmtPct(-0, { signed: true }), "0%");
+    assert.equal(fmtPct(0, { signed: true }), "0%");
+  });
+
+  it("still renders a real signed value correctly", () => {
+    assert.equal(fmtPct(12.4, { signed: true }), "+12%");
+    assert.equal(fmtPct(-12.4, { signed: true }), "-12%");
+  });
+
+  it("unsigned mode never fabricates a '-0%' either", () => {
+    assert.equal(fmtPct(-0.3), "0%");
+  });
+});
+
+// REGRESSION (round 547, 2026-11-14): the inline realized_pnl_pct Badge in `PlayRow` used to
+// decide BOTH its tone (`play.realized_pnl_pct >= 0 ? "bull" : "bear"`, no neutral option) and
+// its text sign off the RAW value, then separately `.toFixed(0)`'d that same raw value — a
+// closed position realizing a hair's-breadth loss (e.g. -0.3%) rendered a BEAR (red) badge
+// reading the self-contradictory "-0%".
+describe("BangerBoard PlayRow: realized_pnl_pct signed-zero regression", () => {
+  it("a tiny negative realized_pnl_pct renders a neutral badge reading a plain '0%'", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PlayRow, { play: play({ realized_pnl_pct: -0.3 }) })
+    );
+    assert.doesNotMatch(html, /-0%/, "a tiny loss rendered the self-contradictory '-0%'");
+    assert.doesNotMatch(html, /\+0%/, "a tiny loss must never render a fabricated '+0%' gain");
+    assert.match(html, /(?<![+-])0%/, "a tiny loss that rounds to zero must still render '0%'");
+  });
+
+  it("a real negative realized_pnl_pct still renders its true sign and bear tone", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PlayRow, { play: play({ realized_pnl_pct: -22 }) })
+    );
+    assert.match(html, /-22%/);
+  });
+
+  it("a real positive realized_pnl_pct still renders its true sign and bull tone", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PlayRow, { play: play({ realized_pnl_pct: 48 }) })
+    );
+    assert.match(html, /\+48%/);
   });
 });
