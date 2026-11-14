@@ -65,3 +65,27 @@ test("meridian-viz: the three bull/bear color call sites must route through the 
   const mvNeutralCount = (src.match(/"mv-neutral"/g) ?? []).length;
   assert.ok(mvNeutralCount >= 3, "all three fixed call sites must offer an mv-neutral fallback");
 });
+
+/**
+ * Regression (round 565, 2026-11-14): `MeridianTrajectory`'s surprise-% bar fill and surprise
+ * chip were the fourth, unfixed instance of the exact same bug the three call sites above were
+ * fixed for in #7963 — both still keyed color AND the "+"/toFixed(1) text off the RAW
+ * `p.surprisePct >= 0` with no flat state, so an EPS surprise of e.g. +0.02% (a real beat, but
+ * one that rounds to 0.0 at the displayed precision) painted a hard "mv-bull" bar/chip right next
+ * to its own "+0.0%" text — the identical self-contradiction `fmtSignedPct`/`pctTone` exist to
+ * prevent, just at a fourth call site nobody had swept yet.
+ */
+test("meridian-viz: MeridianTrajectory's surprise-% color/text must also route through pctTone/fmtSignedPct", () => {
+  assert.doesNotMatch(
+    src,
+    /p\.surprisePct >= 0 \? "mv-bull" : "mv-bear"/,
+    "trajectory surprise color must not regress to a raw >= 0 comparison"
+  );
+  assert.doesNotMatch(
+    src,
+    /\$\{p\.surprisePct >= 0 \? "\+" : ""\}\$\{p\.surprisePct\.toFixed\(1\)\}/,
+    "trajectory surprise text must not regress to raw sign + bare toFixed"
+  );
+  assert.match(src, /pctTone\(p\.surprisePct, 1\)/);
+  assert.match(src, /fmtSignedPct\(p\.surprisePct, 1\)/);
+});
