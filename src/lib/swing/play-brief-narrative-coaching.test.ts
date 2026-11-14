@@ -1139,12 +1139,15 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
 });
 
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
+  const readMs = Date.now();
+  const asOf = new Date(readMs - 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const line = shortInterestCoaching(
     ctx({
+      readMs,
       ecosystem: {
         ticker: "NRG",
         arsenal: {
-          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: "2026-09-15" },
+          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: asOf },
         },
       } as SwingPlayBriefContext["ecosystem"],
     }),
@@ -1157,12 +1160,15 @@ test("shortInterestCoaching: ancient DTC read is withheld, not presented as curr
   // Same guard as catalystsSection (play-brief-intel.ts) and play-brief.ts's evidenceFromContext
   // short-interest evidence entry (Largo C7 fix, PR #5042) — this call site read the identical
   // arsenal.fundamentals field with no freshness check at all before this fix.
+  const readMs = Date.now();
+  const asOf = new Date(readMs - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const line = shortInterestCoaching(
     ctx({
+      readMs,
       ecosystem: {
         ticker: "NRG",
         arsenal: {
-          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: "2025-12-31" },
+          fundamentals: { days_to_cover: 6.1, short_volume_ratio: 0.4, price_target: null, as_of: asOf },
         },
       } as SwingPlayBriefContext["ecosystem"],
     }),
