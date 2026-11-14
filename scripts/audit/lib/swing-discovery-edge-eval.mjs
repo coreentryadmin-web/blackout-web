@@ -142,9 +142,16 @@ export function groupByCategory(rows, categoryKey) {
   return [...groups.entries()].map(([label, rowsInGroup]) => {
     const n = rowsInGroup.length;
     const withOutcome = rowsInGroup.filter((r) => finite(r.realizedPnlPct));
-    const wins = rowsInGroup.filter((r) => r.isLoss === false).length;
-    const hits100Mfe = rowsInGroup.filter((r) => r.is100PlusMfe === true).length;
-    const hits100Realized = rowsInGroup.filter((r) => r.is100PlusRealized === true).length;
+    // Every rate below shares withOutcome as its denominator, so every numerator must be counted
+    // over that SAME population — never the unfiltered rowsInGroup. is100PlusMfe in particular is
+    // keyed off mfePct/peakPremium, not realizedPnlPct, so a row can carry a real peak premium (and
+    // therefore a finite mfePct) while its realizedPnlPct/exitPnlPct is honestly missing (a real,
+    // observed data gap, not a hypothetical). Counting such a row into hits100Mfe while excluding it
+    // from the denominator produced a mathematically impossible >100% rate — see the regression
+    // test below.
+    const wins = withOutcome.filter((r) => r.isLoss === false).length;
+    const hits100Mfe = withOutcome.filter((r) => r.is100PlusMfe === true).length;
+    const hits100Realized = withOutcome.filter((r) => r.is100PlusRealized === true).length;
     const avg = (key) => {
       const vals = rowsInGroup.map((r) => r[key]).filter(finite);
       return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : null;
