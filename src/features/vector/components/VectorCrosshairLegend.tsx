@@ -42,11 +42,24 @@ export function renderVectorCrosshairLegend(
 ): void {
   if (!el) return;
   if (!state) {
-    el.hidden = true;
+    // BUG FIX (round 575, 2026-11-14): this used to set the native `hidden` attribute (via the
+    // DOM `hidden` boolean property), which the shell below's `flex` CLASS silently defeats — an author
+    // stylesheet rule (Tailwind's `.flex { display: flex }`) always wins over a user-agent
+    // stylesheet rule (`[hidden] { display: none }`) regardless of selector specificity, because
+    // origin is sorted before specificity in the CSS cascade. So the legend never actually
+    // disappeared: it stayed `display: flex` with empty content, collapsing to a bare
+    // border+background+padding box (~24x16px, exactly `px-3`/`py-2`'s padding) floating at the
+    // chart's top-left corner every time the crosshair left the chart (mouse-leave, a cleared
+    // compare-sync crosshair, or simply before the FIRST crosshair move on a fresh page load —
+    // confirmed live on `/vector?ticker=SPX`: `hiddenAttr:true` yet `computedDisplay:"flex"`).
+    // Toggling `el.style.display` instead reliably wins (inline style beats any class, no cascade
+    // ambiguity) and is applied every time this function runs — see the matching change at the
+    // bottom of this function.
+    el.style.display = "none";
     el.textContent = "";
     return;
   }
-  el.hidden = false;
+  el.style.display = "flex";
   const isVex = state.lens === "vex";
   const callClass = isVex ? "text-sky-300" : "text-[#ffd60a]";
   const putClass = isVex ? "text-rose-300" : "text-[#b26bff]";
@@ -96,7 +109,11 @@ export const VectorCrosshairLegend = memo(
     return (
       <div
         ref={ref}
-        hidden
+        // Initial hidden state via inline `style`, not the native `hidden` attribute — this
+        // shell's own `flex` class otherwise defeats `[hidden]`'s `display: none` (see
+        // `renderVectorCrosshairLegend`'s comment on the same bug). Inline style always wins over
+        // a class, so this and the imperative toggle below never disagree.
+        style={{ display: "none" }}
         className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[min(100%,420px)] flex-col gap-1 rounded-md border border-white/10 bg-[#040407] px-3 py-2 font-mono text-[11px] leading-snug text-white shadow-lg"
         aria-live="polite"
       />
