@@ -28,10 +28,27 @@ export function num(v: unknown): number | null {
 }
 
 /** Round to `dp` decimals, returning a clean float. Guards the 100*(1+10/100) === 110.00000000000001
- *  class of artifact from reaching a rendered axis label or an equality check. */
+ *  class of artifact from reaching a rendered axis label or an equality check.
+ *
+ * ROUNDS BY MAGNITUDE, THEN REAPPLIES SIGN — plain `Math.round(v*f)/f` ties toward +Infinity
+ * (`Math.round(-13.5) === -13`, `Math.round(13.5) === 14`), a direction-biased asymmetry: a
+ * NEGATIVE value sitting exactly on a display-precision tie rounds to a SMALLER magnitude than
+ * the IDENTICAL positive magnitude would. This function backs several SIGNED fields rendered with
+ * an explicit "+"/"-" prefix off their own sign (`MeridianPeerCohortPanel`'s peer avg reaction %
+ * via `summarizePeerReaction`'s `avgReactionPct`; `meridian-drift-core.ts`'s `scoreDelta` and
+ * clamped drift score; `meridian-summary-core.ts`'s net bull/bear exposure and `evidenceNet`;
+ * `meridian-event-expiry-core.ts`'s `survivingNetCallPremium`) — a losing/bearish mirror-image
+ * reading silently displayed a smaller magnitude than its winning/bullish counterpart. Same bug
+ * class already fixed at `fmt-money.ts`'s `fmtPct` and `vector-technicals.ts`'s `round2`; this
+ * module's own `round` was an independent, un-migrated instance of the same shape. Every
+ * already-unsigned caller (rates, weights in [0,1], `Math.abs(...)` inputs) is byte-identical
+ * under this rewrite — `Math.sign` of a non-negative number is 0 or 1, so
+ * `Math.sign(v)*Math.round(Math.abs(v)*f)` only ever differs from the old shape when `v` is
+ * negative AND the old shape would have rounded the WRONG way, i.e. exactly the tie case.
+ */
 export function round(v: number, dp = 4): number {
   const f = 10 ** dp;
-  const r = Math.round(v * f) / f;
+  const r = (Math.sign(v) * Math.round(Math.abs(v) * f)) / f;
   // `+ 0` collapses -0 to 0. Negative zero is not equal to zero under Object.is (so it fails
   // strict assertions) and stringifies as "-0" into transform/path output.
   return r + 0;
