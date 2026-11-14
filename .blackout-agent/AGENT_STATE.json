@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T17:55:41.956Z",
+  "updated_at": "2026-11-14T18:06:11.871Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T17:55:17.001Z"
+      "released_at": "2026-11-14T18:06:06.626Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T17:55:23.285Z",
-      "lease_until": "2026-11-14T17:56:23.285Z",
+      "claimed_at": "2026-11-14T18:06:11.865Z",
+      "lease_until": "2026-11-14T18:07:11.865Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T17:55:23.290Z"
+      "released_at": "2026-11-14T18:06:11.871Z"
     }
   },
   "reviews": {
@@ -83,31 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "3fbed15e09f23b9a12014d42d8f98340e026410b",
+    "last_main_sha": "ac78324f250c9ca53a6ce111c208191abbc5daae",
     "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T17:45:09Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43622011921",
-    "last_deploy_sha": "8d6cad44c7c2ad2bb62e6a9992190cf1996bbaff"
+    "last_deploy_at": "2026-11-14T18:03:37Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43624462769",
+    "last_deploy_sha": "265b7c75c0727e77dbb6a8af80e8a8ec7ac64c17"
   },
   "events": [
-    {
-      "at": "2026-11-07T11:42:19.362Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0007",
-      "owner": "claude"
-    },
-    {
-      "at": "2026-11-07T11:42:36.276Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 30
-    },
-    {
-      "at": "2026-11-07T11:42:36.282Z",
-      "type": "task_released",
-      "task_id": "BO-TEST-0009",
-      "owner": "claude"
-    },
     {
       "at": "2026-11-07T11:42:54.186Z",
       "type": "context_sync",
@@ -1289,48 +1271,46 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 8
+    },
+    {
+      "at": "2026-11-14T18:06:06.626Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-11-14T18:06:11.868Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 6
+    },
+    {
+      "at": "2026-11-14T18:06:11.871Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
     }
   ],
   "open_prs": [
     {
-      "number": 8004,
-      "title": "fix(a11y): Helix flow table ticker cell activates on Space, not just Enter",
-      "branch": "fix/round582-helix-flowtable-space-key",
+      "number": 8006,
+      "title": "fix(audit): spx-rth-all-day-audit spotsAgree calls were the only unguarded ones",
+      "branch": "fix/round585-eval-sweep-4b",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:49:11Z"
+      "updated_at": "2026-11-14T18:05:29Z"
     },
     {
-      "number": 8003,
-      "title": "fix(audit): swing-discovery-edge-eval groupByCategory hit100MfeRate could exceed 100%",
-      "branch": "fix/round583-eval-sweep-3b",
+      "number": 8005,
+      "title": "fix(audit): zerodte-sim-replay sessionHeat drifted from its byte-for-byte claim",
+      "branch": "fix/round585-eval-sweep-4",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
       "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:48:11Z"
-    },
-    {
-      "number": 8002,
-      "title": "fix(a11y): VectorBoardFiltersDrawer gains real focus trap + restoration",
-      "branch": "fix/round582-vector-board-filters-trap",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:47:32Z"
-    },
-    {
-      "number": 8001,
-      "title": "fix(a11y): Helix mobile filter sheet now actually traps/restores focus + closes on Escape",
-      "branch": "fix/round582-a11y-sweep",
-      "author": "coreentryadmin-web",
-      "agent": "agent",
-      "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T17:45:37Z"
+      "updated_at": "2026-11-14T18:04:54Z"
     },
     {
       "number": 5547,
