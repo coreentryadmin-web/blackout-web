@@ -192,6 +192,23 @@ test("premiumExcursionFromLiveState: entry_premium from publish_context.final_ou
   });
 });
 
+test("premiumExcursionFromLiveState: premium_mae_pct does not tie toward +Infinity on a genuine 2dp rounding tie (sign-bias rounding bug)", () => {
+  // entry=$0.32, trough=$0.01 is a realistic near-worthless-option excursion.
+  // (0.01/0.32 - 1) * 100 === -96.875 exactly (verified: 0.01/0.32*100 - 100 lands on
+  // the .5 boundary in IEEE-754 double precision here, not merely close to it) — a
+  // genuine 2dp tie. Plain `Math.round(n * 100) / 100` ties toward +Infinity regardless
+  // of sign, so it rounds -96.875 to -96.87 (toward zero) instead of the correct
+  // round-half-away-from-zero result -96.88, understating how far underwater the worst
+  // observed mark actually was.
+  const row = {
+    publish_context: { entry_premium: 0.32 },
+    discord_live_state: { peak_premium: 0.32, trough_premium: 0.01 },
+  } as unknown as NighthawkPlayOutcomeRow;
+  const result = premiumExcursionFromLiveState(row);
+  assert.equal((0.01 / 0.32 - 1) * 100, -96.875, "fixture must be a genuine bit-exact tie");
+  assert.equal(result.premium_mae_pct, -96.88);
+});
+
 test("premiumExcursionFromLiveState: raw peak/trough only recorded once the live-sync loop has actually touched the row (both null before any poll)", () => {
   const row = {
     publish_context: { entry_premium: 5 },

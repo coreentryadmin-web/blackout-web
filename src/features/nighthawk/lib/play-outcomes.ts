@@ -556,7 +556,15 @@ export function outcomeSessionDate(row: Pick<NighthawkPlayOutcomeRow, "edition_f
   return row.edition_for;
 }
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+// Rounds by MAGNITUDE then reapplies sign — plain `Math.round(n * 100) / 100` ties
+// toward +Infinity regardless of sign (ECMA-262 `Math.round`), so a negative value
+// sitting exactly on a 2dp tie (e.g. a near-worthless-option excursion like
+// -96.875) rounds toward zero (-96.87) instead of away from it (-96.88),
+// understating how far underwater the worst/best observed premium mark actually
+// was. `premium_mae_pct`/`premium_mfe_pct` below are both signed (an option
+// position can be below entry at either its peak or its trough), so this matters
+// for both call sites, not just the obviously-negative one.
+const round2 = (n: number): number => Math.sign(n) * (Math.round(Math.abs(n) * 100) / 100);
 
 /**
  * Night Hawk Legacy Signal Intelligence, Phase 1.7: the OPTION-PREMIUM excursion the live
