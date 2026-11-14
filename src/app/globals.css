@@ -11392,6 +11392,13 @@ html.product-shell .nav-mega {
     color: rgb(251, 113, 133);
   }
 
+  /* Neutral tone for a drift chip that rounds to a displayed "0%" (round 572, 2026-11-14) —
+     mirrors `.thermal-compact-cell-pct.is-pct-flat`'s muted-white convention for the identical
+     "held, neither built nor melted" state. */
+  .vector-odte-matrix-row .is-pct-flat {
+    color: rgba(224, 242, 254, 0.95);
+  }
+
   .vector-odte-matrix-crown {
     color: rgba(255, 214, 10, 0.95);
     font-size: 0.58rem;
