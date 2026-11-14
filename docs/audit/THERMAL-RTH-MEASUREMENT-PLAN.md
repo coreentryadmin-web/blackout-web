@@ -15,7 +15,16 @@
 - Symptom: Member route uses UW WS override for SPX 0DTE; public route does not
 - Off-RTH: Matched exactly (overlay unavailable, both raw)
 - Measurement: Simultaneous snapshots of `/heatmap?ticker=SPX` vs `/tools/gamma-snapshot` at 5-minute intervals 10:00–15:00 ET
-- Command: `node --import tsx scripts/audit/thermal-wall-divergence-probe.mjs --start='10:00' --end='15:00' --interval=300 --json`
+- **Tool does not exist yet — needs building.** This item previously named
+  `scripts/audit/thermal-wall-divergence-probe.mjs` as the command to run, but that file was never
+  created (confirmed 2026-11-14: absent from the repo and from `CLAUDE.md`'s audit-toolkit
+  inventory). No existing script covers this specific check either —
+  `scripts/audit/public-gex-snapshot-audit.mjs` audits the public `/api/public/gex-snapshot` route
+  in isolation (schema/sanitization checks) but never fetches or compares against the member route,
+  and `scripts/audit/wall-temporal-stability.mjs`/`gex-wall-snapshot-poll.mjs` measure a single
+  route's wall stability over time, not public-vs-member agreement at the same instant. Until a
+  real probe is built (simultaneous fetch of both routes + a wall-level diff), this measurement can
+  only be done manually (open both URLs side-by-side during RTH and diff the wall levels by hand).
 - Decision gate: If divergence >0.5% (walls differ by >strike/$), decide: apply overlay to public or document divergence
 - Result: Informs public product positioning
 
@@ -64,7 +73,7 @@
 - [ ] 10:00 ET: Start force-rebuild measurement (command above)
 - [ ] 10:00–10:30 ET: Proxy-browser screenshot sprint (all tabs, tickers, viewports)
 - [ ] 10:30–11:00 ET: Watch SPX shifts tab for events
-- [ ] 11:00–15:00 ET: Periodic divergence snapshots (5-min intervals)
+- [ ] 11:00–15:00 ET: Periodic divergence snapshots (5-min intervals) — **manual** (probe script not built; see item 2 above)
 - [ ] 15:00 ET: Complete measurements, summarize results
 - [ ] After close: Update certification matrix with live results
 
