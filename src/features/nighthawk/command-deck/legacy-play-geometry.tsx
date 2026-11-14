@@ -17,6 +17,34 @@ import type { DeckStatus, TerminalPlay } from "./types";
  * standing instead of issuing a trade instruction. The three middle-zone labels describe the gauge
  * itself, not an action, so they apply unchanged regardless of status.
  */
+/**
+ * Signed 2dp dollar distance, e.g. "+1.23" / "-0.45" / "0.00" — never a self-contradictory
+ * "-0.00".
+ *
+ * BUG FIX (2026-11-14): this call site used to build its "+"/"" prefix off the RAW signed
+ * `dollars`/`pct` value (`dollars >= 0 ? "+" : ""`) and hand that same raw value to a separate
+ * `toFixed()` call. Native `toFixed` preserves the original sign even when the rounded
+ * magnitude is exactly zero (`(-0.0003).toFixed(2) === "-0.00"`), and this is a genuine,
+ * frequently-reachable case here: `distStop.dollars`/`distTarget.dollars` are `stop - spot` /
+ * `target - spot` against a live, continuously-moving stock price, so spot regularly drifts to
+ * within a fraction of a cent of a round stop/target level (e.g. stop $190.00, spot $190.0003)
+ * — rendering the stop/target distance as the self-contradictory "(-0.00 / -0.0%)" instead of
+ * "(0.00 / 0.0%)". Same bug class already fixed elsewhere this session (fmtPct/fmtSurprisePct/
+ * Vector's pctDist, PRs #7924/#7930): round the MAGNITUDE first, then reapply `Math.sign`, so a
+ * value whose magnitude rounds to 0 produces `+0`/`-0`, and the `rounded > 0 ? "+" : ""` prefix
+ * check is false for both (confirmed: `(-0).toFixed(2) === "0.00"`).
+ */
+export function signedDistanceDollars(n: number): string {
+  const rounded = Math.sign(n) * (Math.round(Math.abs(n) * 100) / 100);
+  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(2)}`;
+}
+
+/** Signed 1dp percent distance, e.g. "+1.2%" / "-0.5%" / "0.0%" — never a self-contradictory "-0.0%". */
+export function signedDistancePct(n: number): string {
+  const rounded = Math.sign(n) * (Math.round(Math.abs(n) * 10) / 10);
+  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}%`;
+}
+
 export function legacyZoneLabel(progress: number | null | undefined, status: DeckStatus): string | null {
   if (progress == null) return null;
   const hasLivePosition = status !== "WATCH" && status !== "SKIP";
@@ -75,9 +103,7 @@ export function LegacyManageGeometry({ play }: { play: TerminalPlay }) {
                 {distStop && (
                   <span className="nh-deck-dist">
                     {" "}
-                    ({distStop.dollars >= 0 ? "+" : ""}
-                    {distStop.dollars.toFixed(2)} / {distStop.pct >= 0 ? "+" : ""}
-                    {distStop.pct.toFixed(1)}%)
+                    ({signedDistanceDollars(distStop.dollars)} / {signedDistancePct(distStop.pct)})
                   </span>
                 )}
               </span>
@@ -97,9 +123,7 @@ export function LegacyManageGeometry({ play }: { play: TerminalPlay }) {
                 {distTarget && (
                   <span className="nh-deck-dist">
                     {" "}
-                    ({distTarget.dollars >= 0 ? "+" : ""}
-                    {distTarget.dollars.toFixed(2)} / {distTarget.pct >= 0 ? "+" : ""}
-                    {distTarget.pct.toFixed(1)}%)
+                    ({signedDistanceDollars(distTarget.dollars)} / {signedDistancePct(distTarget.pct)})
                   </span>
                 )}
               </span>

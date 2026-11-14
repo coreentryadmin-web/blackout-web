@@ -431,6 +431,91 @@ describe("mergePulseIntoDesk tide overlay pairing (2026-11-14 fix)", () => {
   });
 });
 
+// BUG FIX (2026-11-14, round 542, systematic SPX desk-merge sweep — same bug class as PR #7938's
+// `lit_dark_ratio`/`dark_pool` pairing, applied to a different field pair): `internals_estimated`
+// is the PAIRED provenance flag for tick/trin/add (resolveMarketInternals computes all four
+// together). tick/trin/add ARE correctly overlaid from pulse immediately above this block in the
+// real function, but `internals_estimated` was never reassigned at all — the `...base` spread
+// silently kept the slower full-desk build's provenance forever, even once pulse's own tick/
+// trin/add won the `??`.
+describe("mergePulseIntoDesk internals_estimated pairing (2026-11-14 fix)", () => {
+  beforeEach(() => {
+    resetSpxDeskMergeCache();
+  });
+
+  it("follows pulse's own provenance when pulse supplied a real (fresh) tick/trin/add", () => {
+    // base = older full-desk build: tick/trin/add were ESTIMATED (breadth proxy) back then.
+    const base = deskStub({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    // pulse = fresher poll: a REAL Polygon I:TICK/I:TRIN/I:ADD print landed this cycle.
+    const pulse = pulseStub({
+      tick: 420,
+      trin: 0.7,
+      add: 900,
+      internals_estimated: { tick: false, trin: false, add: false },
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    // The resolved values correctly come from pulse (pre-existing behavior)...
+    assert.equal(merged.tick, 420);
+    assert.equal(merged.trin, 0.7);
+    assert.equal(merged.add, 900);
+    // ...and the provenance flag must say "real", matching the values it actually describes —
+    // not base's stale "estimated:true", which described a DIFFERENT (older) tick/trin/add.
+    assert.deepEqual(merged.internals_estimated, { tick: false, trin: false, add: false });
+  });
+
+  it("falls back to base's own provenance when pulse had no fresh tick/trin/add this cycle", () => {
+    // base = a real desk build with a genuinely ESTIMATED (proxy) tick/trin/add.
+    const base = deskStub({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    // pulse = this cycle's poll had no index print at all (nulls) — the merged tick/trin/add
+    // below correctly fall back to base's values, so the provenance flag must follow them.
+    const pulse = pulseStub({
+      tick: null,
+      trin: null,
+      add: null,
+      internals_estimated: { tick: false, trin: false, add: false },
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tick, 50);
+    assert.equal(merged.trin, 1.1);
+    assert.equal(merged.add, 100);
+    // Must stay true (estimated), matching base's values that are actually being served — a bare
+    // `pulse.internals_estimated ?? base.internals_estimated` would wrongly report pulse's
+    // all-false placeholder here, since pulse.internals_estimated is always a defined object.
+    assert.deepEqual(merged.internals_estimated, { tick: true, trin: true, add: true });
+  });
+
+  it("resolves mixed provenance per sub-field when only some of tick/trin/add came from pulse", () => {
+    const base = deskStub({
+      tick: 50,
+      trin: 1.1,
+      add: 100,
+      internals_estimated: { tick: true, trin: true, add: true },
+    });
+    // pulse has a fresh real tick, but trin/add are null this cycle (so they fall back to base).
+    const pulse = pulseStub({
+      tick: 420,
+      trin: null,
+      add: null,
+      internals_estimated: { tick: false, trin: false, add: false },
+    });
+    const merged = mergePulseIntoDesk(base, pulse);
+    assert.equal(merged.tick, 420);
+    assert.equal(merged.trin, 1.1);
+    assert.equal(merged.add, 100);
+    assert.deepEqual(merged.internals_estimated, { tick: false, trin: true, add: true });
+  });
+});
+
 // BUG FIX (found live 2026-11-09, Ask Largo/5-engine standing mandate, live repro RTH ~12:01-
 // 12:03 ET): same "field never reassigned, inherited from base forever" shape as the `available`
 // fix immediately above — `source` itself is NEVER reassigned by this function, so a cold-cache/
@@ -639,6 +724,40 @@ describe("mergeFlowIntoDesk gamma flip truth", () => {
       flowStub({ gamma_flip: 7430, above_gamma_flip: false, gamma_regime: "short" })
     );
     assert.equal(merged.gamma_flip, 7430);
+  });
+});
+
+describe("mergeFlowIntoDesk lit_dark_ratio pairing (2026-11-14 fix)", () => {
+  it("replaces the stale base ratio with the flow lane's own ratio when dark_pool is overridden", () => {
+    // base = the slower full-desk build (~10s cadence): an OLDER dark_pool snapshot and the
+    // ratio computed from it at that time.
+    const base = deskStub({
+      dark_pool: { prints: [{ executed_at: "2026-11-14T13:00:00.000Z" }] } as unknown as SpxDeskPayload["dark_pool"],
+      lit_dark_ratio: { lit_premium: 1_000_000, dark_premium: 1_000_000, lit_share: 0.5, updated_at: 1 },
+    });
+    // flow = the faster flow lane (~4s cadence): a NEWER dark_pool snapshot and the ratio
+    // computed from THAT snapshot by buildSpxDeskFlow.
+    const freshRatio = { lit_premium: 4_000_000, dark_premium: 1_000_000, lit_share: 0.8, updated_at: 2 };
+    const merged = mergeFlowIntoDesk(
+      base,
+      flowStub({
+        dark_pool: { prints: [{ executed_at: "2026-11-14T13:05:00.000Z" }] } as unknown as SpxDeskFlow["dark_pool"],
+        lit_dark_ratio: freshRatio,
+      })
+    );
+    // dark_pool was already correctly overridden pre-fix — the bug was that lit_dark_ratio stayed
+    // paired with the OLD dark_pool instead of following it.
+    assert.deepEqual(merged.dark_pool, { prints: [{ executed_at: "2026-11-14T13:05:00.000Z" }] });
+    assert.deepEqual(merged.lit_dark_ratio, freshRatio);
+    assert.notDeepEqual(merged.lit_dark_ratio, base.lit_dark_ratio);
+  });
+
+  it("falls back to the base ratio when the flow lane has none", () => {
+    const base = deskStub({
+      lit_dark_ratio: { lit_premium: 1_000_000, dark_premium: 1_000_000, lit_share: 0.5, updated_at: 1 },
+    });
+    const merged = mergeFlowIntoDesk(base, flowStub({ lit_dark_ratio: undefined }));
+    assert.deepEqual(merged.lit_dark_ratio, base.lit_dark_ratio);
   });
 });
 

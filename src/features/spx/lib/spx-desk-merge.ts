@@ -288,6 +288,19 @@ export function mergeFlowIntoDesk(base: SpxDeskPayload, flow: SpxDeskFlow): SpxD
     ...base,
     polled_at: flow.polled_at,
     dark_pool: flow.dark_pool ?? base.dark_pool,
+    // BUG FIX (2026-11-14): `lit_dark_ratio` is DERIVED from `dark_pool` (computeLitDarkRatio is
+    // called against the exact same resolved snapshot both buildSpxDesk and buildSpxDeskFlow set
+    // as their own `dark_pool` field) — but this function overrode `dark_pool` with the flow
+    // lane's own, more frequently refreshed snapshot above while leaving `lit_dark_ratio`
+    // untouched (no assignment here at all, so the `...base` spread silently kept the SLOWER
+    // full-desk build's ratio forever). Once flow is available — the common RTH case, since
+    // mergeDeskLayers only calls this function when `flow.available` — every merged payload paired
+    // a just-replaced `dark_pool` snapshot with a `lit_dark_ratio` computed from a DIFFERENT, older
+    // snapshot, the same "derived field frozen while its source field refreshes" defect #5599 fixed
+    // one layer down (buildSpxDesk/computeLitDarkRatio's own freshness read). `flow.lit_dark_ratio`
+    // was already computed by buildSpxDeskFlow against this exact `flow.dark_pool`, so using it
+    // here keeps the ratio paired with whichever dark_pool snapshot this merge actually serves.
+    lit_dark_ratio: flow.lit_dark_ratio ?? base.lit_dark_ratio,
     spx_flows,
     unified_tape: flow.unified_tape.length ? flow.unified_tape : base.unified_tape,
     strike_stacks,
@@ -485,6 +498,29 @@ export function mergePulseIntoDesk(
     tick: pulse.tick ?? base.tick,
     trin: pulse.trin ?? base.trin,
     add: pulse.add ?? base.add,
+    // BUG FIX (2026-11-14, round 542, systematic SPX desk-merge sweep — same bug class as PR
+    // #7938's `lit_dark_ratio`/`dark_pool` pairing, applied to a different field pair):
+    // `internals_estimated` is the PAIRED provenance flag for tick/trin/add — `resolveMarketInternals`
+    // (market-internals.ts) computes all four together every build, and `internals_estimated.X` is
+    // true exactly when `X` is a breadth-derived PROXY rather than a real Polygon I:TICK/I:TRIN/I:ADD
+    // print. tick/trin/add are correctly overlaid from the fresher `pulse` lane immediately above —
+    // but this function never reassigned `internals_estimated` at all, so the `...base` spread
+    // silently kept the SLOWER full-desk build's provenance forever, even on cycles where pulse's
+    // own tick/trin/add won the `??` above. That lets the merged payload show a real/live tick value
+    // tagged "estimated" (or a proxy value tagged real) whenever pulse's and base's provenance
+    // disagreed — surfaced live in `spx-play-confirmations.ts`'s "Internals" check and the
+    // `TICK ... est.` suffix in `spx-desk-brief.ts`/`mini-panel.ts`, both of which read this flag
+    // straight off the desk. Resolve each sub-flag against WHICHEVER source actually supplied that
+    // specific value (mirrors the `pulse.X ?? base.X` precedence used for tick/trin/add themselves)
+    // rather than picking pulse's or base's object wholesale — pulse always carries a DEFINED (if
+    // placeholder, all-false) `internals_estimated`, so a bare `pulse.internals_estimated ??
+    // base.internals_estimated` would always win with pulse's object, even on a cycle where
+    // `pulse.tick` was null and the merged `tick` above actually came from `base.tick`.
+    internals_estimated: {
+      tick: pulse.tick != null ? (pulse.internals_estimated?.tick ?? false) : (base.internals_estimated?.tick ?? false),
+      trin: pulse.trin != null ? (pulse.internals_estimated?.trin ?? false) : (base.internals_estimated?.trin ?? false),
+      add: pulse.add != null ? (pulse.internals_estimated?.add ?? false) : (base.internals_estimated?.add ?? false),
+    },
     regime: pulse.regime ?? base.regime,
     leader_stocks: pulse.leader_stocks.length ? pulse.leader_stocks : base.leader_stocks,
     // BUG FIX (2026-10-21, Ask Largo 5-engine cycle, live repro): the off-hours "serve today's
