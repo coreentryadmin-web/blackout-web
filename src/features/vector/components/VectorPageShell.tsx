@@ -711,6 +711,7 @@ export function VectorPageShell({
     active: contractPicks,
     closed: closedContractPicks,
     loading: contractPicksLoading,
+    error: contractPicksError,
   } = useVectorActionablePicks(
     activeTicker,
     playEmit,
@@ -828,6 +829,7 @@ export function VectorPageShell({
         picks={contractPicks}
         closedPicks={closedContractPicks}
         loading={contractPicksLoading}
+        error={contractPicksError}
         spot={playEmit?.spot ?? liveSpot}
         gammaFlip={playEmit?.gammaFlip ?? null}
         replayPaused={chartReplayMode}

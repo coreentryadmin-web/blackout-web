@@ -110,3 +110,27 @@ test("useVectorActionablePicks: archive-reset `bias` is derived via effectivePic
       "archive-reset key (see the pure-function test above for the concrete consequence)"
   );
 });
+
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): `useVectorContractPicks`'s fetch
+// `.catch` collapsed a real rank-fetch failure to the SAME `picks: []` shape a genuinely-empty,
+// successful "no contract cleared the bar" response produces. The fix adds a real `error` signal
+// to that hook; this sibling hook must thread it straight through (not drop it, not invent its
+// own) so VectorContractPicksCard — the thing a member actually sees — can tell the two apart.
+test("useVectorActionablePicks: threads useVectorContractPicks's `error` straight through (does not drop it)", () => {
+  const src = readFileSync(SRC_PATH, "utf8");
+  assert.match(
+    src,
+    /const \{ picks: pool, loading, error \} = useVectorContractPicks\(/,
+    "must destructure `error` off useVectorContractPicks's return, not just `picks`/`loading`"
+  );
+  assert.match(
+    src,
+    /return \{ active: merged\.active, closed: merged\.closed, loading, error \};/,
+    "the hook's own return value must forward `error` to its caller (VectorContractPicksCard et al.)"
+  );
+  assert.match(
+    src,
+    /error: boolean;/,
+    "VectorActionablePicks's exported type must declare the error field so callers get it typed"
+  );
+});

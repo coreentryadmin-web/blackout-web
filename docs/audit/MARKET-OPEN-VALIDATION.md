@@ -30,6 +30,26 @@
   the old "Building…" copy. On an ordinary healthy session, confirm both panels render exactly as
   before (this fix changes nothing on the happy path).
 
+## WATCH LIST — 2026-11-14 round-586: Vector's contract-pick rail distinguishes a real rank-fetch failure from a genuinely-empty pool (`fix/round586-vector-contract-picks-fail-soft`)
+
+- **What was broken**: Vector's contract-pick rail (`VectorContractPicksCard.tsx`, fed by
+  `useVectorContractPicks`/`useVectorActionablePicks`) collapsed a real rank-fetch failure into
+  the SAME copy as a genuinely-empty, successful response — "No contract in the chain cleared our
+  setup-quality bar" — telling a member something false and specific about every candidate
+  contract during a real outage.
+- **Fix**: `useVectorContractPicks` now tracks a real `error` boolean (set on `.catch`, cleared on
+  success or a genuine no-play state) threaded through `useVectorActionablePicks` to
+  `VectorContractPicksCard`, which checks it BEFORE the confident quality-bar-empty/pivot-waiting
+  copy and shows a distinct "Contract rank unavailable right now — retrying automatically…"
+  message instead. Both real call sites (`VectorPageShell.tsx`, `VectorComparePlayStrip.tsx`)
+  thread the new prop through.
+- **Specific thing to check at/after market open**: this can only be confirmed under a REAL
+  outage, which is rare by design — the fix is otherwise inert on a healthy endpoint. If the
+  Vector contract-picks POST route (`/vector/contract-picks`) ever genuinely 5xx's or times out
+  during RTH, confirm the PLYS card shows its new distinct "unavailable" copy rather than the old
+  "no contract cleared the bar" copy. On an ordinary healthy session, confirm the card renders
+  exactly as before (this fix changes nothing on the happy path).
+
 ## WATCH LIST — 2026-11-14 SPX closed-market thesis names the actual next trading day on a weekend/holiday instead of always claiming "resumes 6:30 AM PT" (`fix/spx-closed-thesis-weekend-resume-text`)
 
 - **What was broken**: `GET /api/market/spx/play`, live-checked Saturday 2026-11-14, returned
