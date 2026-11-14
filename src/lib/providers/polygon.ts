@@ -892,8 +892,24 @@ export async function fetchBenzingaCatalysts(
   limit = 8
 ): Promise<BenzingaCatalyst[]> {
   const sym = ticker.toUpperCase();
-  return serverCache(`benzinga:catalysts:v2:${sym}`, TTL.NEWS, async () => {
-    try {
+  // The try/catch used to sit INSIDE the serverCache loader, so a genuine upstream failure
+  // (fetchBenzingaNews throwing — e.g. the real 2026-11-07 Benzinga entitlement 403 outage
+  // documented in CLAUDE.md) resolved the loader successfully with `[]`, which
+  // server-cache.ts's refreshCache() only ever writes into Redis/memory on its SUCCESS branch —
+  // it has no way to tell "the fetch broke" from "this ticker genuinely has no catalysts right
+  // now." The result: a real failure got cached as a confirmed-empty answer for the full
+  // TTL.NEWS window (2 minutes), reset server-cache's own consecutive-failure counter (so its
+  // "upstream degraded" CRITICAL log never fired either), and every caller — Vector pick
+  // enrichment, Night Hawk dossier/scorer/market-wide, Meridian earnings-enrich/catalyst-enrich/
+  // fda-history, SPX's mega-cap catalyst shadow factor, Largo's get_catalysts tool — saw "no
+  // catalysts" with zero signal that the fetch had actually failed (spx-signal-log.ts's own
+  // AVAILABILITY comment already named this as a known, unfixed limitation). Same bug class as
+  // meridian-opex-grouped-daily.ts's `groupedDailyForDate` (see that file's header) and the
+  // `helix-signal-outcomes` loader CLAUDE.md names as a real production incident. Fix: catch
+  // OUTSIDE the cached call, so the rejection reaches serverCache untouched — a real failure is
+  // never cached, and the next request (or server-cache's own SWR background refresh) retries.
+  try {
+    return await serverCache(`benzinga:catalysts:v2:${sym}`, TTL.NEWS, async () => {
       const articles = await fetchBenzingaNews(Math.min(limit * 4, 50), { ticker: sym });
       return articles
         .map((a) => {
@@ -909,10 +925,14 @@ export async function fetchBenzingaCatalysts(
         .filter((c) => c.title && c.type !== "other")
         .sort((a, b) => (b.published > a.published ? 1 : b.published < a.published ? -1 : 0))
         .slice(0, limit);
-    } catch {
-      return [];
-    }
-  });
+    });
+  } catch (err) {
+    console.error(
+      `[polygon] fetchBenzingaCatalysts(${sym}) failed — returning [] uncached:`,
+      err instanceof Error ? err.message : err
+    );
+    return [];
+  }
 }
 
 function catalystTypeLabel(type: BenzingaCatalyst["type"]): string {
@@ -928,8 +948,11 @@ function catalystTypeLabel(type: BenzingaCatalyst["type"]): string {
 export async function fetchBenzingaAfterHoursMovers(
   limit = 15
 ): Promise<BenzingaCatalyst[]> {
-  return serverCache(`benzinga:afterhours-movers:${limit}`, TTL.NEWS, async () => {
-    try {
+  // Same cache-poisoning fix as fetchBenzingaCatalysts above — catch OUTSIDE the cached loader
+  // so a genuine fetchBenzingaNews failure never gets written into the shared
+  // `benzinga:afterhours-movers:*` cache entry as a false "no movers tonight."
+  try {
+    return await serverCache(`benzinga:afterhours-movers:${limit}`, TTL.NEWS, async () => {
       const articles = await fetchBenzingaNews(limit, {
         channels: "after-hours center,movers",
       });
@@ -943,10 +966,14 @@ export async function fetchBenzingaAfterHoursMovers(
         .filter((c) => c.title)
         .sort((a, b) => (b.published > a.published ? 1 : b.published < a.published ? -1 : 0))
         .slice(0, limit);
-    } catch {
-      return [];
-    }
-  });
+    });
+  } catch (err) {
+    console.error(
+      `[polygon] fetchBenzingaAfterHoursMovers(${limit}) failed — returning [] uncached:`,
+      err instanceof Error ? err.message : err
+    );
+    return [];
+  }
 }
 
 // ---------------------------------------------------------------------------
