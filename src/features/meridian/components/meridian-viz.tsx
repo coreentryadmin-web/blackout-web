@@ -853,16 +853,32 @@ export function MeridianTrajectory({
               )}
               {p.actHeight !== null && (
                 <span
-                  className={`mv-traj-act ${p.surprisePct === null ? "mv-neutral" : p.surprisePct >= 0 ? "mv-bull" : "mv-bear"}`}
+                  className={`mv-traj-act ${
+                    p.surprisePct === null
+                      ? "mv-neutral"
+                      : pctTone(p.surprisePct, 1) === "flat"
+                        ? "mv-neutral"
+                        : pctTone(p.surprisePct, 1) === "bull"
+                          ? "mv-bull"
+                          : "mv-bear"
+                  }`}
                   style={{ transform: `scaleX(${p.actHeight})` }}
                 />
               )}
             </span>
             <span className="mv-traj-val">{p.actual !== null ? format(p.actual) : p.estimate !== null ? format(p.estimate) : "—"}</span>
             <span
-              className={`mv-traj-surprise ${p.surprisePct === null ? "" : p.surprisePct >= 0 ? "mv-bull" : "mv-bear"}`}
+              className={`mv-traj-surprise ${
+                p.surprisePct === null
+                  ? ""
+                  : pctTone(p.surprisePct, 1) === "flat"
+                    ? "mv-neutral"
+                    : pctTone(p.surprisePct, 1) === "bull"
+                      ? "mv-bull"
+                      : "mv-bear"
+              }`}
             >
-              {p.forward ? "est" : p.surprisePct === null ? "—" : `${p.surprisePct >= 0 ? "+" : ""}${p.surprisePct.toFixed(1)}%`}
+              {p.forward ? "est" : p.surprisePct === null ? "—" : fmtSignedPct(p.surprisePct, 1)}
             </span>
           </button>
         ))}
