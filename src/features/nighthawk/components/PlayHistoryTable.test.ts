@@ -3,7 +3,7 @@ import test from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { PlayHistoryTable, commitScoreFor, humanizeOutcome } from "./PlayHistoryTable";
+import { PlayHistoryTable, commitScoreFor, humanizeOutcome, fmtMovePct } from "./PlayHistoryTable";
 import type { ZeroDteRecordPlay } from "@/lib/zerodte/record";
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -296,4 +296,50 @@ test("mobile P&L visibility: each data row renders its P&L cell before Dir/Tier/
     tickerIdx < pnlIdx && pnlIdx < dirIdx,
     `P&L cell must render before the Dir cell (got Ticker@${tickerIdx} P&L@${pnlIdx} Dir@${dirIdx})`
   );
+});
+
+// BUG FIX (round 544): `managed_pnl_pct` is `record.ts`'s `round2(clampManagedPnlToPeak(...))` —
+// `Math.sign(x) * Math.round(Math.abs(x) * 100) / 100` — which returns the numeric value `-0`
+// whenever a genuinely NEGATIVE as-managed P&L's magnitude rounds to exactly 0.00 at 2dp (a real
+// `flat_theta_bleed` scratch exit at, e.g., -0.003%). `fmtSignedPct`'s old `v >= 0 ? "+" : ""`
+// check is TRUE for `-0` (`-0 >= 0` is `true` in JS even though `Object.is(-0, 0)` is `false`),
+// so that real scratch LOSS rendered "+0%" — directly contradicting this same file's own
+// `pnlTone(p.managed_pnl_pct)`, which already used strict `> 0`/`< 0` and correctly colored it
+// flat, not up. Text and color were disagreeing on the same field.
+test("a scratch loss whose managed_pnl_pct rounds to -0 never renders a spurious '+0%'", () => {
+  const scratchLoss: ZeroDteRecordPlay = {
+    ...PLAYS[0],
+    ticker: "MSFT",
+    managed_outcome: "flat_scratch",
+    managed_pnl_pct: -0,
+    move_pct: -0,
+  };
+  const html = renderTable([scratchLoss]);
+  assert.match(html, /MSFT/);
+  // Scope to the row's own P&L cell (`nh-history-pnl`) specifically — the calendar heat-strip
+  // above it (PlayHistoryCalendar.tsx, a separate file/component with its own, separately-filed
+  // `fmtSignedPct` and a non-sign-safe `round1` in analytics-panel.ts) has an independent,
+  // pre-existing instance of the identical bug class that this PR does not touch.
+  const pnlCellMatch = html.match(/<td class="nh-history-col-num tabular-nums nh-history-pnl[^"]*">([^<]*)<\/td>/);
+  assert.ok(pnlCellMatch, "P&L cell should render");
+  assert.equal(pnlCellMatch![1], "0%", "a -0 managed_pnl_pct must render a bare, unsigned '0%'");
+});
+
+test("real signed P&L values still render their true sign — no regression from the -0 fix", () => {
+  const html = renderTable();
+  assert.match(html, /\+84\.2%/);
+  assert.match(html, /-48\.5%/);
+});
+
+// fmtMovePct backs the detail-drawer "Underlying move" field, which only renders after a
+// client-side onClick toggles React state — unreachable from a static SSR render, so this is
+// exercised directly against the exported pure helper (same bug/fix as fmtSignedPct above).
+test("fmtMovePct never shows a spurious '+' on a move that rounds to -0", () => {
+  assert.equal(fmtMovePct(-0), "0%");
+  assert.equal(fmtMovePct(0), "0%");
+});
+
+test("fmtMovePct still shows real signed moves correctly", () => {
+  assert.equal(fmtMovePct(-1.2), "-1.2%");
+  assert.equal(fmtMovePct(3.1), "+3.1%");
 });

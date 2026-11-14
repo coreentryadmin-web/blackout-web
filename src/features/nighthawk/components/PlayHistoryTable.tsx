@@ -28,7 +28,18 @@ const EM_DASH = "—";
 
 function fmtSignedPct(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return EM_DASH;
-  return `${v >= 0 ? "+" : ""}${v}%`;
+  // BUG FIX (round 544): `v >= 0` is TRUE for `-0` (`-0 >= 0` is `true` in JS, even though
+  // `Object.is(-0, 0)` is `false`). `p.managed_pnl_pct` (the only real caller) is
+  // `record.ts`'s `round2(clampManagedPnlToPeak(...))`, which is `Math.sign(x) *
+  // Math.round(Math.abs(x) * 100) / 100` — that returns the numeric value `-0` whenever a
+  // genuinely NEGATIVE as-managed P&L's magnitude rounds to exactly 0.00 at 2dp (e.g. a real
+  // `flat_theta_bleed` scratch exit at -0.003%). The old check rendered "+0%" for that real
+  // scratch LOSS. `${v}%` alone is already safe (-0 stringifies as "0"), so the fix is the
+  // prefix check: `v > 0` (strict) is false for both +0 and -0 — matching the established
+  // pattern (LegacyMacroStrip.tsx, #7931 et al.; this file's own `pnlTone` below already uses
+  // strict `> 0`/`< 0` for the SAME field's tone color, so the text and the color were already
+  // disagreeing on whether a -0 P&L reads positive).
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
 /** Same humanization list NighthawkAnalyticsPanel keeps for `by_outcome` bucket labels —
@@ -83,9 +94,15 @@ function hitTone(hit: boolean | null): "is-up" | "is-down" | "is-flat" {
   return hit ? "is-up" : "is-down";
 }
 
-function fmtMovePct(v: number | null): string {
+// Exported so the -0 case is directly unit-testable: `move_pct` only renders inside the
+// row's tap-to-expand detail drawer (React state, unreachable from a static SSR render).
+export function fmtMovePct(v: number | null): string {
   if (v == null || !Number.isFinite(v)) return EM_DASH;
-  return `${v >= 0 ? "+" : ""}${v}%`;
+  // Same bug/fix as fmtSignedPct above: `p.move_pct` is `record.ts`'s `round2(r.move_pct)`,
+  // which can likewise return `-0` for a genuinely negative underlying move whose magnitude
+  // rounds to exactly 0.00 at 2dp (a near-flat intraday move, e.g. -0.003%). `v > 0` (strict)
+  // avoids the spurious "+0%" that `-0 >= 0` produced for a real downside move.
+  return `${v > 0 ? "+" : ""}${v}%`;
 }
 
 /**
