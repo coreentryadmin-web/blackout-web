@@ -53,6 +53,7 @@ import {
   thermalComparePreset,
 } from "@/features/thermal/lib/thermal-compare-presets";
 import { prefetchGexHeatmapTickers } from "@/lib/gex-heatmap-prefetch";
+import { useFocusTrap } from "@/components/ui/useFocusTrap";
 import {
   downloadElementPng,
   thermalCaptureFilename,
@@ -1623,6 +1624,24 @@ function TickerSwitcher({
     window.setTimeout(() => resetIosViewport(), 160);
   }, []);
 
+  // BUG FIX (2026-11-14 a11y sweep): the iOS native-shell ticker picker renders
+  // `role="dialog" aria-modal="true"` (below, in `nativeSheet`) — telling assistive tech that
+  // focus is contained — but until now nothing enforced that: no Tab trap, so a keyboard user
+  // (or an external keyboard paired to the device) could Tab straight out of the open sheet into
+  // the heatmap grid behind it, and the Escape handling only lived inside the search input's own
+  // onKeyDown, so Escape did nothing once focus moved to an option row. Every other dialog-labeled
+  // surface in this codebase (Modal/Drawer, HelixCommandBar's mobile sheet, VectorBoardFiltersDrawer,
+  // VectorAlertsBell) wires the shared `useFocusTrap` for this; this sheet was the one that skipped
+  // it. `lockScroll: false` because the sheet already manages its own scroll-lock above via the
+  // "nav-locked" document-level class (a second, independent `body.style.overflow` lock here would
+  // just fight that one on close). Armed only for the native sheet — the non-native dropdown below
+  // has no `role="dialog"`/`aria-modal` claim to make good on, so it needs no trap.
+  useFocusTrap(menuRef, {
+    active: nativeShell && open,
+    onEscape: closeNativeSheet,
+    lockScroll: false,
+  });
+
   useLayoutEffect(() => {
     if (!open || nativeShell) {
       setMenuPos(null);
@@ -1801,11 +1820,16 @@ function TickerSwitcher({
         role="dialog"
         aria-modal="true"
         aria-label="Select ticker"
+        tabIndex={-1}
       >
-        <button
-          type="button"
+        {/* Click-to-dismiss scrim, not a keyboard-reachable control — same convention as
+            Modal.tsx's own scrim (an aria-hidden div, never a focusable <button>). Keeping this
+            out of the Tab order is what lets useFocusTrap's "focus the first focusable node on
+            open" land on the search input below instead of this invisible full-screen overlay;
+            Escape (now trap-handled) and the option rows themselves remain fully keyboard-reachable. */}
+        <div
+          aria-hidden="true"
           className="gex-ticker-native-sheet-backdrop"
-          aria-label="Close ticker search"
           onClick={closeNativeSheet}
         />
         <div className="gex-ticker-native-sheet-panel">
