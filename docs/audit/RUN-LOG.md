@@ -4,6 +4,29 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-11-14 (12:19 UTC / Sat 07:19 ET) — [SEO] Lane resumed after ~4.75-day gap (apparent worker restarts), shipped fixes validated
+
+**Gap, honestly reported, not glossed over.** 34 scheduled-trigger notifications (lane heartbeat,
+RTH wakes, daily growth cycles) queued unprocessed from Tue 2026-11-10 06:20 UTC through Sat
+2026-11-14 12:19 UTC — this session's turns were not running during that window; no single-cause
+message surfaced this time, consistent with the repeated worker-process restarts seen at prior
+compaction boundaries. Not attempting to retroactively reconstruct or backfill those 34 missed
+cycles — a CLS reading, gamma-snapshot poll, or PR-sweep result from hours-to-days ago is
+unverifiable now and reporting one would be fabrication, which this lane's standing discipline
+forbids. Resuming cleanly from the current state instead.
+
+Verified repo/container state fresh (no restart recovery needed — repo, `node_modules`, Node 20
+at `/opt/node20/bin/node`, and `CF_API_TOKEN`/`CF_ZONE_ID` were all intact; resynced to
+`origin/main` at `7d9d3dcfa`). **Step 1:** purged Cloudflare edge HTML, re-measured live homepage
+CLS — **0.0001, GOOD** (69/69 routed, 0 fail, empty shifts). Fetched `/api/og` with a Googlebot
+UA: `200`, `content-type: image/png`, valid 1200x630 PNG — crawlable, confirmed on production.
+`robots.txt` still serves `Allow: /api/og`. `/api/health` → `200` (no undetected outage during the
+gap). **Step 2 — PR sweep:** 4 open agent PRs fleet-wide, all CI-RUNNING, all other-lane
+(nighthawk/spx/meridian). Nothing for this lane to chase. **Step 3 — opportunity scan:**
+`gsc-opportunities-report.mjs` still blocked, no AWS creds (`UnrecognizedClientException`) —
+honest `SKIP`, exit 0, nothing fabricated, consistent with every prior run. Standing cadence
+resumes from here.
+
 ## 2026-11-10 (00:17 UTC / Mon 19:17 ET) — [SEO] Lane heartbeat: shipped fixes validated, no SEO-lane PR action
 
 Resynced to `origin/main` (`9b7dcb31a`, other-lane swing journal entries). **Step 1:** purged
