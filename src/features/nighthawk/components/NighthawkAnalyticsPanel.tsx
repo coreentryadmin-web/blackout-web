@@ -115,7 +115,39 @@ export function fmtSignedPct(v: number | null | undefined): string {
   return `${v > 0 ? "+" : ""}${v}%`;
 }
 
-const json = (u: string) => fetch(u, { cache: "no-store", credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null));
+export type NighthawkAnalyticsPanelState = "loading" | "unavailable" | "building" | "ready";
+
+/** Which of the panel's four top-level states applies, given useSWR's own return triple plus the
+ *  locally-derived sample gate. Exported (pure) so the fetch-failure-vs-genuinely-thin-sample
+ *  distinction (round 586, fail-soft-vs-genuinely-empty sweep) can be unit-tested directly —
+ *  there is no renderHook harness in this repo. "unavailable" (a real fetch failure, surfaced via
+ *  the `json` fetcher above throwing on non-ok) is checked BEFORE "building" (a genuinely-thin/
+ *  absent record) — see that fetcher's header comment for why collapsing the two was the bug.
+ *  Mirrors SwingAnalyticsPanel.tsx's `swingAnalyticsPanelState`. */
+export function nighthawkAnalyticsPanelState(
+  record: ZeroDteRecord | undefined,
+  error: unknown,
+  isLoading: boolean
+): NighthawkAnalyticsPanelState {
+  if (isLoading && !record) return "loading";
+  if (error) return "unavailable";
+  if (!record?.available || record.graded < TRACK_RECORD_MIN_SAMPLE) return "building";
+  return "ready";
+}
+
+// BUG FIX (round 586, fail-soft-vs-genuinely-empty sweep): this used to resolve a non-ok HTTP
+// response to a bare `null` — byte-identical to SWR's own `data` shape once a real fetch
+// genuinely succeeds with a thin/absent record. A member could never tell "the record endpoint
+// is down" from "not enough graded plays yet", because both rendered the identical "Building
+// track record" copy below. Throwing on non-ok (same idiom as `VectorPickLogBoard.tsx`'s
+// `fetchVectorBoard` and the `isBoardDegraded`/`data.board == null` convention used across the
+// 0DTE/Horizon decks) lets SWR populate `error` instead, so the render below can tell the two
+// states apart. Same fix applied to SwingAnalyticsPanel.tsx's identical fetcher.
+const json = (u: string) =>
+  fetch(u, { cache: "no-store", credentials: "same-origin" }).then((r) => {
+    if (!r.ok) throw new Error(`zerodte record fetch failed: ${r.status}`);
+    return r.json();
+  });
 
 /** Horizontal win-rate bar — one row of the tier/outcome/direction breakouts. Width is the
  *  win rate itself (0-100), color ramps red→amber→green so a scanning trader reads the shape
@@ -218,7 +250,7 @@ export function NighthawkAnalyticsPanel() {
   // Manager reference's date picker driving both its chart and its table. 30 stays the
   // default (unchanged behavior for anyone who never touches the control).
   const [windowDays, setWindowDays] = useState<HistoryWindowDays>(30);
-  const { data: record, isLoading } = useSWR<ZeroDteRecord>(`/api/market/zerodte/record?days=${windowDays}`, json, {
+  const { data: record, error: recordError, isLoading } = useSWR<ZeroDteRecord>(`/api/market/zerodte/record?days=${windowDays}`, json, {
     // The ledger updates as plays grade through the session, not tick-by-tick — 30s keeps the
     // panel fresh without adding load next to the board's own 1s RTH poll.
     refreshInterval: 30_000,
@@ -259,7 +291,9 @@ export function NighthawkAnalyticsPanel() {
   const curveDate = record?.plays?.length ? latestSessionDate(record.plays) : null;
   const curveIsToday = curveDate != null && record != null && curveDate === record.window.through;
 
-  if (isLoading && !record) {
+  const panelState = nighthawkAnalyticsPanelState(record, recordError, isLoading);
+
+  if (panelState === "loading") {
     return (
       <div className="nh-analytics-panel nh-analytics-panel-loading" role="status">
         <span className="nh-analytics-panel-title">Session analytics</span>
@@ -268,7 +302,20 @@ export function NighthawkAnalyticsPanel() {
     );
   }
 
-  if (!record?.available || record.graded < TRACK_RECORD_MIN_SAMPLE) {
+  // A real fetch failure ("unavailable") must never be presented with the same copy as a
+  // genuinely-thin sample ("building") — the first is "something is broken, we're retrying", the
+  // second is "working as designed, come back after more plays grade". See the `json` fetcher's
+  // header comment; same distinction added to SwingAnalyticsPanel.tsx's identical pattern.
+  if (panelState === "unavailable") {
+    return (
+      <div className="nh-analytics-panel nh-analytics-panel-building" role="status">
+        <span className="nh-analytics-panel-title">Session analytics</span>
+        <span className="nh-analytics-empty">Track record unavailable — retrying automatically…</span>
+      </div>
+    );
+  }
+
+  if (panelState === "building") {
     return (
       <div className="nh-analytics-panel nh-analytics-panel-building" role="status">
         <span className="nh-analytics-panel-title">Session analytics</span>
@@ -279,6 +326,10 @@ export function NighthawkAnalyticsPanel() {
       </div>
     );
   }
+
+  // panelState === "ready" implies `record` is defined (see nighthawkAnalyticsPanelState above);
+  // this is purely a type-narrowing guard for everything below, never a reachable render.
+  if (!record) return null;
 
   return (
     <section className={clsx("nh-analytics-panel", collapsed && "nh-analytics-panel-collapsed")} aria-label="0DTE session analytics">
