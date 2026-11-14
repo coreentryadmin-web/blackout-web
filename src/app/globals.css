@@ -23454,7 +23454,22 @@ html.product-shell .nav-mega {
 .nh-deck-play-cell--pnl{text-align:right}
 .nh-deck-play-pnl{font-size:14px;font-weight:800;white-space:nowrap}
 .nh-deck-play-empty{color:var(--dk-text-secondary);opacity:.6}
-.nh-deck-play-cell--status .nh-deck-status-pill{font-size:10px;white-space:nowrap}
+/* BUG FIX (2026-11-14, live-UI audit, mobile /nighthawk Swings OPEN list, real repro PLTR/GOOG/
+   MRVL): the mobile grid narrows the STATUS column to 56px (`--nh-play-cols` override at the
+   @820px breakpoint above), but this descendant rule still forced `white-space:nowrap` with no
+   `overflow` on the cell itself — a short label like "OPEN"/"WATCH" fits, but swingActionDisplay's
+   real `TRIM ${pct}%` labels (play-card-lifecycle.ts) routinely run to "TRIM 100%" or even
+   "TRIM 100% (ADV)", wider than the column at any reasonable font size. With nowrap and no clip,
+   the overflow text rendered PAST the column boundary and visually collided with the next grid
+   cell's own content — confirmed live: the DirectionChip ("L"/"S", its own tinted background)
+   painted directly on top of the status pill's trailing "%", leaving both unreadable. Wrapping
+   instead of clipping keeps every digit visible (just on 2 lines — the row grows to fit, since
+   the grid's own `align-items:center` just re-centers a taller row) rather than either
+   overlapping or silently truncating the actual trigger percentage a member needs to read.
+   `overflow:hidden` on the cell itself is a defensive second layer in case a future single-token
+   label still can't wrap. */
+.nh-deck-play-cell--status{overflow:hidden}
+.nh-deck-play-cell--status .nh-deck-status-pill{font-size:10px;white-space:normal;overflow-wrap:break-word;line-height:1.3}
 /* Direction chip (L/S) + discovery-origin dot — compact row-level identity, omitted on a
    condor row (chip) or a play with no recorded origin (dot). Origin is color-coded here even
    though the detail panel's badge row (HeaderBadges) renders every origin in one flat color —
