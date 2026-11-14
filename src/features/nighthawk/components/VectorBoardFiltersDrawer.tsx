@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { clsx } from "clsx";
+import { useFocusTrap } from "@/components/ui/useFocusTrap";
 import {
   VECTOR_BOARD_REASON_OPTIONS,
   type VectorBoardStatusFilter,
@@ -51,21 +52,30 @@ export function VectorBoardFiltersDrawer({
   onClear: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
+  // BUG FIX (2026-11-14 a11y sweep): this panel is `role="dialog"` but, unlike its exact sibling
+  // `VectorAlertsBell` (same "anchored popover behind a trigger button, click-outside closes it"
+  // shape), it had no focus trap and no focus restoration — only a bare `keydown` listener for
+  // Escape. Tab walked straight out of the open panel into the rest of the board behind it, and
+  // closing via Escape (or a filter click) left focus wherever it happened to land instead of
+  // returning it to the "Filters" trigger button. Swapped the ad-hoc Escape listener for the same
+  // shared `useFocusTrap` hook VectorAlertsBell uses, with the same `lockScroll: false` (a small
+  // anchored panel, not a full-page modal).
+  useFocusTrap(panelRef, {
+    active: open,
+    onEscape: () => onOpenChange(false),
+    lockScroll: false,
+  });
+
+  // Click-outside-to-close — unchanged, same pattern as Select.tsx's own dropdown.
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) onOpenChange(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onOpenChange(false);
-    };
     document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDoc);
   }, [open, onOpenChange]);
 
   return (
@@ -86,7 +96,13 @@ export function VectorBoardFiltersDrawer({
         {activeCount > 0 ? <span className="vector-board-filters-badge tabular-nums">{activeCount}</span> : null}
       </button>
       {open ? (
-        <div className="vector-board-filters-panel" role="dialog" aria-label="Vector board filters">
+        <div
+          ref={panelRef}
+          className="vector-board-filters-panel"
+          role="dialog"
+          aria-label="Vector board filters"
+          tabIndex={-1}
+        >
           <div className="vector-board-filters-section">
             <span className="vector-board-filters-heading">Status</span>
             <div className="vector-board-filters-grid">
