@@ -7985,6 +7985,31 @@ duty-cycle hypothesis.
 
 **Only a 2-way test was possible, not the real 4-way**: `swing-active-refresh` (market-hours-gated,
 cash opens 13:30 UTC) never fired in this window; `desk-warm`'s own EventBridge-triggered heavy pass
+
+## 2026-11-14 — [FLAG] open design question found while mirror-auditing `scripts/audit/lib/zerodte-healthcheck-eval.mjs` vs `swing-e2e-healthcheck.mjs`
+
+> **kind:** FLAG (open question, not a fix — see rationale below for why no code change was made)
+
+Surfaced during this session's multi-round `scripts/audit/lib/*.mjs` mirror/contract-drift sweep
+(rounds 574/576-578/583/585/587-589), checking whether every caller of a shared eval helper
+consults every field the helper computes. `zerodte-e2e-healthcheck.mjs` and `swing-e2e-healthcheck.mjs`
+share `zerodte-healthcheck-eval.mjs`'s `rollupVerdict`/`verdictForStaleness` helpers, but
+**`swing-e2e-healthcheck.mjs` never calls the sibling `verdictForMark` helper** that
+`zerodte-e2e-healthcheck.mjs` uses to RED-gate a null live mark during RTH on a position needing
+one — swing instead inlines `mark == null ? "AMBER" : ...`, so a totally dead swing mark feed
+during RTH on a MANAGING/SCALING_OUT/EXITING position can currently only ever surface as AMBER
+through this healthcheck, never RED, unlike its 0DTE sibling for the equivalent case.
+
+**Why this is flagged, not fixed**: `swing-e2e-healthcheck.mjs`'s own stage header documents only
+an AMBER staleness behavior and never mentions RED at all — so this could be (a) an intentional
+design choice (swing positions are priced less continuously than 0DTE scalps, so a missing mark
+may be deliberately treated as more benign), or (b) a genuine oversight that should mirror the
+0DTE sibling's RED-gate. Neither this file's own history nor its tests settle which. Per this
+session's standing policy ("write up bigger findings/enhancements rather than unilaterally
+building them" — not every judgment call is this session's to resolve), this is left as an open
+question for whoever owns swing-healthcheck design intent, rather than guessed at. **If the answer
+turns out to be (b), the fix is small**: route `swing-e2e-healthcheck.mjs`'s mark-staleness check
+through the shared `verdictForMark` the same way the 0DTE sibling already does.
 logged **zero** `background done` completions despite `AWS/Events Invocations` confirming
 EventBridge fired its Lambda target 26 times with 0 failures (every `desk-warm` log line was the
 leader's cheap <200ms `backup warm` check instead) — an unconfirmed anomaly in `desk-warm`'s own
