@@ -120,6 +120,26 @@ const RAW: Record<FaqCatKey, { q: string; a: string }[]> = {
       q: "Is there a market overview / heatmap?",
       a: "Yes — a dealer-positioning heatmap. It maps GEX, VEX, DEX and CHARM by strike: the gamma walls that pin or repel price, the flip level where the regime turns, and where dealer flow concentrates. You read market structure before the first trade goes on, not a stale sector grid.",
     },
+    // These three reuse the canonical `faqAnswer` from PRODUCT_MANIFEST (src/lib/marketing/
+    // product-manifest.ts) — the exact pattern "What is Night Hawk?" above already follows.
+    // Vector, Thermal, and Meridian are 3 of the platform's 7 live products, each with its own
+    // purpose-built `faqAnswer` string ("FAQ 'What is X?' answer body" per that file's own type
+    // comment), but until now none of the three had ANY "What is X?" question naming them on this
+    // page — the only public surface with a dedicated, schema-marked-up (FAQPageJsonLd) Q&A format.
+    // An AI answer engine citing this page by entity name had no basis to answer "what is BlackOut
+    // Vector/Thermal/Meridian" even though the canonical description already existed, unused.
+    {
+      q: "What is Vector?",
+      a: PRODUCT_MANIFEST.vector.faqAnswer,
+    },
+    {
+      q: "What is BlackOut Thermal?",
+      a: PRODUCT_MANIFEST.thermal.faqAnswer,
+    },
+    {
+      q: "What is Meridian?",
+      a: PRODUCT_MANIFEST.meridian.faqAnswer,
+    },
   ],
   signals: [
     {
