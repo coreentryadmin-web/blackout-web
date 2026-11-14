@@ -8015,3 +8015,56 @@ exactly 0, matching `score`). `GET /api/market/spx/merged?force=1` independently
 remaining on this response is the honest, separate "Session closed"/gates-blocked signal (market
 genuinely closed, `gates.blocks:["Session closed"]`) — not the desk-data-availability bug #6711
 fixed; confluence is clearly computing from real data now, which is exactly what the fix restores.
+
+## 2026-11-14 — [GREEN] Round 581 — `classList.toggle("hidden")` vs unconditional `flex`/`grid`/`block` utility — investigated, pattern not reachable AND no candidate sites exist
+
+Round 580's named follow-up to the Vector-crosshair `hidden`-attribute-vs-`flex`-class bug
+(#7995): does Tailwind's own generated CSS ever let an unconditional `flex`/`grid`/`block`
+utility class beat an imperatively-toggled `hidden` utility CLASS (author-vs-author, governed by
+source order in the compiled stylesheet, not by the attribute/class origin rules #7995 turned on)?
+
+**Step 1 — cascade order, verified two ways, not just read from source.** `tailwindcss@3.4.19`'s
+`display` core plugin (`node_modules/tailwindcss/src/corePlugins.js:833-856`) emits every display
+utility from ONE `addUtilities` call, in this fixed order: `.block`, `.inline-block`, `.inline`,
+`.flex`, `.inline-flex`, `.table` (+ table variants), `.flow-root`, `.grid`, `.inline-grid`,
+`.contents`, `.list-item`, `.hidden` — `.hidden{display:none}` is always LAST. Confirmed this is
+what actually compiles (not just what the source implies) by running the real `tailwindcss` CLI
+against `class="hidden flex grid block"` — the HTML class order was deliberately scrambled to
+prove the compiled order doesn't follow it — and the emitted `output.css` came out
+`.block → .flex → .grid → .hidden`, `.hidden` last regardless. Also checked
+`tailwind.config.ts` for `important: true` (would preserve relative order anyway) — not set — and
+grepped every `.css` file under `src/` for a hand-written `.hidden{}`/`.flex{}`/`.grid{}`/
+`.block{}` rule that could reorder or out-specificity the generated utilities — none exist.
+**Conclusion: in this repo's actual compiled Tailwind output, `.hidden` always wins over
+`flex`/`grid`/`block` at equal specificity, regardless of which class appears first in the
+className string or DOM.** This is the same property that makes the common `"hidden md:flex"`
+responsive idiom safe to use throughout this codebase — it isn't luck, it's by design in
+Tailwind's core-plugin registration order. So the bug SHAPE this round was asked to check is not
+reachable through plain Tailwind utility classes here.
+
+**Step 2 — grep sweep anyway (shape ruled out ≠ skip the check).** Searched all of `src/` and
+`public/` for `classList.add("hidden")` / `classList.remove("hidden")` / `classList.toggle("hidden")`
+(and the single-quote/backtick variants) — zero matches. Broadened to every `classList.(add|remove|toggle)`
+call in `src/` (23 call sites across `useIosKeyboardInset.ts`, `useIosChartDoubleTapFullscreen.ts`,
+`IosAppTabBar.tsx`, `Nav.tsx`, `IosAppChrome.tsx`, `GexHeatmap.tsx`, `layout.tsx`'s inline
+bootstrap script, `LandingRedesignFx.tsx`, `MarketingMobileNav.tsx`, `ProductMark.tsx`) and
+manually confirmed none of them target the Tailwind `hidden` utility class at all — they toggle
+unrelated class names (`ios-keyboard-open`, `nav-locked`, `gal-lb-open`, `is-live`, `pipe-lit`,
+etc.) for CSS-animation/state hooks, not visibility.
+
+**Verdict: both the mechanism (cascade order) and the population (candidate call sites) rule this
+out — no bug found, no fix forced, per the standing "investigated, ruled out" discipline.** No
+PR, no staged finding (policy: staged findings are for real bugs, not clean sweeps).
+
+**Recommendation for next round:** this session has now spent three consecutive rounds (575,
+580, 581) mining one narrow bug family — CSS visibility-cascade conflicts around the `hidden`
+attribute/class. Round 575 found one real, isolated instance (#7995, still CI-pending — worth a
+check-in). Round 580 swept the attribute-vs-class shape and found nothing further. This round
+swept the class-vs-class shape and found the mechanism itself isn't even reachable in this
+Tailwind setup. That's three rounds of diminishing returns on the same vein — recommend pivoting
+away from visual/display-cascade bug mining for the next round and back toward one of: (a) #7995's
+actual merge status (CI-pending — verify it didn't silently stall, per the standing
+"waiting is not idle" discipline), (b) a fresh FINDINGS.md re-verification pass (several of the
+swing/0DTE research entries in CLAUDE.md are explicitly flagged for re-run as populations grow),
+or (c) a live-UI pass via `proxy-browser.cjs` on a desk that hasn't been visually checked recently
+— all of which have a better found-rate than a fourth round on the same cascade-footgun vein.
