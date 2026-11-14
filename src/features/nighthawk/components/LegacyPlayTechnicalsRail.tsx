@@ -24,6 +24,22 @@ function factorTone(points: number): "up" | "down" | "muted" | undefined {
   return "muted";
 }
 
+/**
+ * BUG FIX (Ask Largo standing mandate, round 556, 2026-11-14 — same tone-vs-text contradiction
+ * class as #7945/#7946/#7947/#7948/#7955/#7966/#7968): the "Stock peak" bullet below used to
+ * decide its `tone` with a strict `play.stockPeakPct >= 0 ? "up" : "down"` split and no neutral
+ * branch — painting an exactly-flat (0.0%) session-high "up" (green), even though its own
+ * sibling bullet three lines down ("Stock trough") already uses the correct three-way shape for
+ * the identical threshold (`play.stockTroughPct < 0 ? "down" : "muted"`), and this very file
+ * already defines `factorTone` above with the same correct shape for scoring factors. A stock
+ * peak of exactly 0.0% is a routine, reachable state — it is the value right after entry, before
+ * the underlying has ticked in either direction (`use-legacy-quotes.ts`'s `stockPeakPct:
+ * round2(peak)` tracks the session high since entry, which starts at 0 and only ever moves
+ * once price moves). Reusing `factorTone` here (`>0` up / `<0` down / else muted) makes "Stock
+ * peak" consistent with both its own file-local sibling conventions instead of inventing a third
+ * shape.
+ */
+
 export function LegacyPlayTechnicalsRail({ row }: { row: LegacyBoardTableRow | null }) {
   if (!row) return null;
 
@@ -147,7 +163,7 @@ export function LegacyPlayTechnicalsRail({ row }: { row: LegacyBoardTableRow | n
               <LegacyDetailBullet
                 label="Stock peak"
                 value={`${play.stockPeakPct >= 0 ? "+" : ""}${play.stockPeakPct.toFixed(1)}%`}
-                tone={play.stockPeakPct >= 0 ? "up" : "down"}
+                tone={factorTone(play.stockPeakPct)}
               />
             ) : null}
             {play.stockTroughPct != null ? (
