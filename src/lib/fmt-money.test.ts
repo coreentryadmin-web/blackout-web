@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fmtOptionUsd, fmtPct, fmtPremium, fmtPriceLevel } from "./fmt-money";
+import { fmtOptionUsd, fmtPct, fmtPremium, fmtPriceLevel, pctSign } from "./fmt-money";
 
 describe("fmt-money", () => {
   it("returns an em-dash for null/non-finite", () => {
@@ -220,5 +220,51 @@ describe("fmtPct", () => {
     assert.equal(fmtPct(-1.35, 1), "-1.4%");
     assert.equal(fmtPct(1.05, 1), "+1.1%");
     assert.equal(fmtPct(-1.05, 1), "-1.1%");
+  });
+});
+
+// REGRESSION (round 570, 2026-11-14 — repo-wide toFixed(0|1)-adjacent-sign-ternary grep).
+// PlayTerminal.tsx and LegacyPlayDetailPanel.tsx both already use `fmtPct` for TEXT (so the text
+// itself never shows a self-contradictory "-0.0%") but derived their bull/bear TONE from the RAW,
+// pre-rounding value — reintroducing the same bug class one level up: text reads flat "0.0%"
+// while the badge still paints red/green. `pctSign` must agree with `fmtPct` at every precision,
+// by construction (same round-magnitude-then-reapply-sign math), so a caller deriving tone from
+// `pctSign` can never disagree with what `fmtPct` displays for the identical value.
+describe("pctSign", () => {
+  it("is neutral for null/undefined/NaN/Infinity — mirrors fmtPct's own guard", () => {
+    assert.equal(pctSign(null), "neutral");
+    assert.equal(pctSign(undefined), "neutral");
+    assert.equal(pctSign(NaN), "neutral");
+    assert.equal(pctSign(Infinity), "neutral");
+  });
+
+  it("is neutral for a tiny negative value that fmtPct renders as flat '0.0%' — the bug this closes", () => {
+    assert.equal(fmtPct(-0.03, 1), "0.0%", "fixture: text must read flat");
+    assert.equal(pctSign(-0.03, 1), "neutral", "tone must agree — never 'neg' for a flat-reading value");
+  });
+
+  it("is neutral for a tiny positive value that fmtPct renders as flat '0.0%'", () => {
+    assert.equal(fmtPct(0.03, 1), "0.0%", "fixture: text must read flat");
+    assert.equal(pctSign(0.03, 1), "neutral", "tone must agree — never 'pos' for a flat-reading value");
+  });
+
+  it("is exactly neutral at zero", () => {
+    assert.equal(pctSign(0), "neutral");
+  });
+
+  it("is 'pos'/'neg' for genuine nonzero values, matching fmtPct's own sign", () => {
+    assert.equal(pctSign(2.3), "pos");
+    assert.equal(pctSign(-4.9), "neg");
+  });
+
+  it("agrees with fmtPct across digits — tone can never disagree with the text for the same input", () => {
+    for (const digits of [0, 1, 2] as const) {
+      for (const v of [-5.2, -0.5, -0.04, 0, 0.04, 0.5, 5.2]) {
+        const text = fmtPct(v, digits);
+        const sign = pctSign(v, digits);
+        const textSign = text.startsWith("+") ? "pos" : text.startsWith("-") ? "neg" : "neutral";
+        assert.equal(sign, textSign, `pctSign(${v}, ${digits})=${sign} disagrees with fmtPct text ${text}`);
+      }
+    }
   });
 });

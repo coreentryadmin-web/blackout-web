@@ -137,6 +137,33 @@ export function fmtPct(n: number | null | undefined, digits = 1): string {
   return `${sign}${rounded.toFixed(digits)}%`;
 }
 
+/**
+ * Sign bucket of a percent AT THE SAME ROUNDING `fmtPct` uses, so a bull/bear (or up/down) TONE
+ * decision can never disagree with the text `fmtPct` renders for the identical value.
+ *
+ * BUG FIX (round 570, 2026-11-14 — repo-wide toFixed(0|1)-adjacent-sign-ternary grep). `fmtPct`
+ * itself was already fixed (2026-10-26) to round the magnitude first and reapply sign, so its
+ * OWN text can never show a self-contradictory "-0.0%". But every call site this audit checked —
+ * `PlayTerminal.tsx` (the Legacy stream header's "from entry"/"Since flag"/"today" badges) and
+ * `LegacyPlayDetailPanel.tsx` (the same three badges in the detail panel) — paired `fmtPct` for
+ * the TEXT with a hand-rolled `rawValue > 0 ? "nh-deck-pos" : rawValue < 0 ? "nh-deck-neg" : ""`
+ * for the TONE, reading the RAW, pre-rounding value instead of the same rounded one `fmtPct`
+ * computed. That reintroduces the identical bug class one level up: a value like `-0.03` (at 1dp)
+ * renders CORRECT flat text ("0.0%", via `fmtPct`'s own fix) but still paints a decisive
+ * `nh-deck-neg` (red) tone, because `-0.03 < 0` is true even though it rounds to zero — a flat
+ * position coloring red (or green, for the mirror `+0.03` case) despite its own text reading
+ * zero. `pctSign` closes that gap: it is exported so a caller derives tone from this SAME
+ * function (same `factor`/round/reapply-sign math as `fmtPct`), never from the raw input again.
+ */
+export function pctSign(n: number | null | undefined, digits = 1): "pos" | "neg" | "neutral" {
+  if (n == null || !Number.isFinite(n)) return "neutral";
+  const factor = 10 ** digits;
+  const rounded = (Math.sign(n) * Math.round(Math.abs(n) * factor)) / factor;
+  if (rounded > 0) return "pos";
+  if (rounded < 0) return "neg";
+  return "neutral";
+}
+
 /** Compact signed dollar magnitude, e.g. "$38.2M" / "-$4.1K". */
 export function fmtPremium(n: number | null): string {
   // NaN/Infinity guard (not just null): these formatters are used pervasively by desk
