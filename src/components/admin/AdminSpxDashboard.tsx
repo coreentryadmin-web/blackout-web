@@ -76,6 +76,44 @@ function fmtTime(iso: string | null | undefined): string {
   return etDateTimeShort(iso, { seconds: true }) ?? "—";
 }
 
+/**
+ * Rounds a signed points value to 1dp and reapplies the true sign — a magnitude that rounds to
+ * zero collapses onto a signless 0 rather than preserving `toFixed`'s original-sign quirk.
+ *
+ * BUG FIX (round 570, 2026-11-14 — repo-wide toFixed(0|1)-adjacent-sign-ternary grep). Both
+ * "Avg PnL" MegaStat tiles below built their "+"/"" prefix AND their bull/bear tone off the SAME
+ * RAW, unrounded `avg_pnl_pts` (a plain `Number(avgRes.rows[0]?.avg_pnl ?? 0)` — a Postgres
+ * `AVG()` aggregate with no rounding anywhere upstream, `fetchSpxAdminRollups` in db.ts), then
+ * independently truncated that raw value via `.toFixed(1)` for display. A session whose closed
+ * SPX plays roughly cancel out (e.g. avg_pnl_pts = -0.03) rounds to a flat "0.0" in text, but
+ * native `toFixed` preserves the ORIGINAL sign even once the rounded magnitude is exactly zero
+ * (`(-0.03).toFixed(1) === "-0.0"`), and the raw `-0.03 < 0` still painted a decisive "bear" (red)
+ * tone and a "down" trend arrow — a flat session reading as a loser. Round the magnitude once,
+ * derive the sign prefix/tone/trend from that SAME rounded value, and a value that rounds to
+ * zero is always a signless, toneless, flat-trending 0 — matching the established fix shape this
+ * session already applied to `fmtPct`/`pctSign` (src/lib/fmt-money.ts) and
+ * `roundedSigned1dp`/`signedDistancePct` (nighthawk's legacy-play-geometry.tsx).
+ */
+export function roundedSignedPts1(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return (Math.sign(n) * Math.round(Math.abs(n) * 10)) / 10;
+}
+
+/** Signed 1dp points text, e.g. "+1.2" / "-0.5" / "0.0" — never a self-contradictory "-0.0". */
+export function fmtSignedPts1(n: number): string {
+  const rounded = roundedSignedPts1(n);
+  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}`;
+}
+
+/** Tone/trend bucket matching `fmtSignedPts1`'s EXACT rounding, so text and tone can never
+ *  disagree for the same input. */
+export function signedPts1Bucket(n: number): "pos" | "neg" | "neutral" {
+  const rounded = roundedSignedPts1(n);
+  if (rounded > 0) return "pos";
+  if (rounded < 0) return "neg";
+  return "neutral";
+}
+
 function OverviewSection({ data }: { data: SpxAdminDashboardPayload }) {
   const play = data.play;
   const stats = data.analytics.outcome_stats;
@@ -122,9 +160,21 @@ function OverviewSection({ data }: { data: SpxAdminDashboardPayload }) {
         <MegaStat label="Closed" value={String(stats.total_closed)} sub={`${stats.days_of_data.toFixed(0)}d data`} tone="cyan" />
         <MegaStat
           label="Avg PnL"
-          value={`${data.analytics.avg_pnl_pts >= 0 ? "+" : ""}${data.analytics.avg_pnl_pts.toFixed(1)}`}
-          tone={data.analytics.avg_pnl_pts >= 0 ? "bull" : "bear"}
-          trend={data.analytics.avg_pnl_pts >= 0 ? "up" : data.analytics.avg_pnl_pts < 0 ? "down" : "flat"}
+          value={fmtSignedPts1(data.analytics.avg_pnl_pts)}
+          tone={
+            signedPts1Bucket(data.analytics.avg_pnl_pts) === "pos"
+              ? "bull"
+              : signedPts1Bucket(data.analytics.avg_pnl_pts) === "neg"
+                ? "bear"
+                : "neutral"
+          }
+          trend={
+            signedPts1Bucket(data.analytics.avg_pnl_pts) === "pos"
+              ? "up"
+              : signedPts1Bucket(data.analytics.avg_pnl_pts) === "neg"
+                ? "down"
+                : "flat"
+          }
         />
         <MegaStat label="Signals today" value={String(data.analytics.signals_today)} tone="violet" />
         <MegaStat label="Flow alerts" value={String(data.analytics.flow_alerts_today)} tone="amber" />
@@ -1040,10 +1090,22 @@ export function AdminSpxDashboard() {
           />
           <MegaStat
             label="Avg PnL"
-            value={`${stats.avg_pnl_pts >= 0 ? "+" : ""}${stats.avg_pnl_pts.toFixed(1)} pts`}
+            value={`${fmtSignedPts1(stats.avg_pnl_pts)} pts`}
             sub={`MFE ${stats.avg_mfe_pts.toFixed(1)} · MAE ${stats.avg_mae_pts.toFixed(1)}`}
-            tone={stats.avg_pnl_pts >= 0 ? "bull" : "bear"}
-            trend={stats.avg_pnl_pts >= 0 ? "up" : "down"}
+            tone={
+              signedPts1Bucket(stats.avg_pnl_pts) === "pos"
+                ? "bull"
+                : signedPts1Bucket(stats.avg_pnl_pts) === "neg"
+                  ? "bear"
+                  : "neutral"
+            }
+            trend={
+              signedPts1Bucket(stats.avg_pnl_pts) === "pos"
+                ? "up"
+                : signedPts1Bucket(stats.avg_pnl_pts) === "neg"
+                  ? "down"
+                  : "flat"
+            }
           />
           <MegaStat label="Open outcomes" value={String(stats.open_outcomes)} sub="Active in DB" tone="amber" />
           <MegaStat
