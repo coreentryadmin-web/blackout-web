@@ -1138,9 +1138,17 @@ test("crossDeskCoaching: uses ctx.readMs, not the real wall clock, to judge Vect
   assert.match(line!, /Vector bearish/i);
 });
 
+// BUG FIX (2026-11-14): this test's as_of was a hardcoded absolute date with no ctx.readMs, so it
+// judged freshness against the REAL wall clock -- exactly the #5351/#5353/#5355-class bug the
+// sibling readMs test below (and the production function's own comment) already guards against.
+// As real time passed 60 days beyond "2026-09-15" (FUNDAMENTALS_ANCIENT_CEILING_MS), this "fresh
+// read" test started failing on its own, with no code change, because the fixture silently aged
+// into "ancient". Pin readMs one day after as_of so the test's intent survives regardless of when
+// the suite actually runs.
 test("shortInterestCoaching: renders for a fresh DTC read", () => {
   const line = shortInterestCoaching(
     ctx({
+      readMs: Date.parse("2026-09-16T00:00:00.000Z"),
       ecosystem: {
         ticker: "NRG",
         arsenal: {

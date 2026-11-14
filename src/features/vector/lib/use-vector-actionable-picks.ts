@@ -18,6 +18,9 @@ export type VectorActionablePicks = {
   active: VectorContractPick[];
   closed: VectorContractPick[];
   loading: boolean;
+  /** True when the underlying rank fetch failed (not "genuinely no contract cleared the bar") —
+   *  threaded straight from `useVectorContractPicks`'s own `error`, see its header comment. */
+  error: boolean;
 };
 
 /**
@@ -66,7 +69,7 @@ export function useVectorActionablePicks(
     archivedOccsRef.current.clear();
   }, [ticker, contextKey]);
 
-  const { picks: pool, loading } = useVectorContractPicks(
+  const { picks: pool, loading, error } = useVectorContractPicks(
     ticker,
     emit,
     sessionFlows,
@@ -114,6 +117,6 @@ export function useVectorActionablePicks(
   return useMemo(() => {
     const partitioned = partitionVectorPicksByLiveStatus(monitored, VECTOR_PICK_MAX_ACTIVE);
     const merged = mergeArchivedClosedPicks(partitioned, archivedClosed);
-    return { active: merged.active, closed: merged.closed, loading };
-  }, [monitored, archivedClosed, loading]);
+    return { active: merged.active, closed: merged.closed, loading, error };
+  }, [monitored, archivedClosed, loading, error]);
 }

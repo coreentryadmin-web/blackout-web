@@ -124,7 +124,25 @@ async function auditCrons() {
         fail("crons", `STALE-${k}`, `Cron watchdog flagged stale/missing: ${k}`, "P1");
       }
     }
-    if (!wdVerdict.failKeys.length && !(inRthOpenWindow() && wdVerdict.nonRthProblems.length)) {
+    // `error_spike` was computed by evaluateCronWatchdogAudit but never consulted here — a real
+    // prod error spike (ops-collect pages P0 on "critical", P1 on "warning", same severities as
+    // an RTH-stale cron / an off-hours problem_key just above) reached `wd.json` and then landed
+    // on NEITHER the fail() path NOR the ok() path: the final "clean board" ok() below only
+    // guarded on failKeys/nonRthProblems, so a bare critical error spike with zero stale cron
+    // jobs printed "✓ watchdog → ok" while the live system was actively paging P0 for it. Found
+    // 2026-11-14 while cross-checking this audit against ops-collect-action-items.mjs's real
+    // severity ladder.
+    if (wdVerdict.criticalErrorSpike) {
+      fail("crons", "watchdog-error-spike", `Prod error spike: ${wdVerdict.summary}`, "P0");
+    } else if (wdVerdict.warningErrorSpike) {
+      fail("crons", "watchdog-error-spike", `Prod error spike: ${wdVerdict.summary}`, "P1");
+    }
+    if (
+      !wdVerdict.failKeys.length &&
+      !wdVerdict.criticalErrorSpike &&
+      !wdVerdict.warningErrorSpike &&
+      !(inRthOpenWindow() && wdVerdict.nonRthProblems.length)
+    ) {
       ok("crons", "watchdog", wdVerdict.summary);
     }
   }
