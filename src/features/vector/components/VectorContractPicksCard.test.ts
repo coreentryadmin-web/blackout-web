@@ -88,3 +88,32 @@ test("VectorContractPicksCard: both call sites thread liveSession through (blast
     assert.match(callMatch![0], /liveSession=\{liveSession\}/, `${label}: must pass liveSession into VectorContractPicksCard`);
   }
 });
+
+// REGRESSION (round 551, 2026-11-14 sign-ternary audit): both premium-drift color decisions in
+// this file used to read the RAW `premiumPctFromEntry >= 0` directly — independent of the
+// already-fixed (#7930) text rounding in `formatPickPremiumDriftPct` — so a drift that rounds
+// down to the honest "0%" text could still paint the chip green ("up"), a direction the
+// displayed magnitude contradicts. Both call sites must route color through the shared,
+// identically-rounded `pickPremiumDriftTone` helper, and the "Live premium" drawer tile must
+// render its text through `formatPickPremiumDriftPct` rather than re-deriving the sign/toFixed
+// inline (the exact pre-#7930 bug pattern, just at a second call site #7930 never touched).
+test("VectorContractPicksCard: premium-drift color/text must route through the shared, rounding-consistent helpers", () => {
+  const src = readFileSync(join(root, "components/VectorContractPicksCard.tsx"), "utf8");
+  assert.doesNotMatch(
+    src,
+    /premiumPctFromEntry\s*(\?\?\s*0\s*)?>=\s*0/,
+    "must not regress to a raw >= 0 comparison for drift color"
+  );
+  assert.doesNotMatch(
+    src,
+    /open\.premiumPctFromEntry\.toFixed\(0\)/,
+    "the drawer 'Live premium' tile must not re-derive signed text inline — use formatPickPremiumDriftPct"
+  );
+  assert.match(src, /pickPremiumDriftTone\(pick\.premiumPctFromEntry\)/, "row chip color must use the shared tone helper");
+  assert.match(src, /pickPremiumDriftTone\(open\.premiumPctFromEntry\)/, "drawer tile color must use the shared tone helper");
+  assert.match(
+    src,
+    /\{formatPickPremiumDriftPct\(open\.premiumPctFromEntry\)\} vs pick/,
+    "drawer tile text must use the shared, rounding-consistent formatter"
+  );
+});

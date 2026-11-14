@@ -5,6 +5,7 @@ import {
   formatPickPremiumDriftPct,
   isSetupInvalidated,
   parseInvalidationLevel,
+  pickPremiumDriftTone,
   pinVectorPickEntryMid,
   premiumDriftPct,
   resolveVectorPickLiveMid,
@@ -26,6 +27,23 @@ test("formatPickPremiumDriftPct: a drift that rounds to exactly 0% never prints 
   assert.equal(formatPickPremiumDriftPct(-0.06), "0%", "must not be \"-0%\"");
   assert.equal(formatPickPremiumDriftPct(0.06), "0%", "must not be \"+0%\"");
   assert.equal(formatPickPremiumDriftPct(-0.49), "0%", "must not be \"-0%\"");
+});
+
+// REGRESSION (round 551, 2026-11-14): `VectorContractPicksCard.tsx` colored the drift chip from
+// the RAW `premiumPctFromEntry >= 0` at two call sites, independent of the already-fixed
+// (#7930) TEXT rounding above — so a drift like -0.3% rendered the honest "0%" text right next
+// to a green "up" color, a direction the displayed magnitude contradicts. `pickPremiumDriftTone`
+// must round exactly like `signedWholePct`/`formatPickPremiumDriftPct` so text and color always
+// agree: anything that rounds to a signed zero is "flat", never "up" or "down".
+test("pickPremiumDriftTone: agrees with formatPickPremiumDriftPct's rounding — a near-zero drift is flat, not up/down", () => {
+  assert.equal(pickPremiumDriftTone(-0.3), "flat", "rounds to \"0%\" text, must not color down");
+  assert.equal(pickPremiumDriftTone(0.3), "flat", "rounds to \"0%\" text, must not color up");
+  assert.equal(pickPremiumDriftTone(-0), "flat");
+  assert.equal(pickPremiumDriftTone(0), "flat");
+  assert.equal(pickPremiumDriftTone(12.4), "up");
+  assert.equal(pickPremiumDriftTone(-8.2), "down");
+  assert.equal(pickPremiumDriftTone(null), "flat");
+  assert.equal(pickPremiumDriftTone(undefined), "flat");
 });
 
 test("parseInvalidationLevel extracts numeric level", () => {
