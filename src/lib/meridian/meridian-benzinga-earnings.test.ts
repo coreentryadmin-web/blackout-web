@@ -180,13 +180,19 @@ test("loadNextEarningsFromBenzinga: a FAILED fetch (e.g. the live Benzinga entit
 });
 
 test("loadNextEarningsFromBenzinga: a real future row still parses correctly (no regression)", async () => {
+  // Computed relative to the real clock, not hardcoded — a fixed past date silently goes stale
+  // once the calendar catches up to it (the loader correctly filters it out as no-longer-future,
+  // which then reads as a product regression rather than a stale fixture). +60 days keeps this
+  // test green for a long time without re-deriving the exact gap `loadNextEarningsFromBenzinga`
+  // allows between "today" and "future".
+  const futureDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   structuredEarningsOutcome = {
     kind: "resolve",
     value: {
       rows: [
         {
           ticker: "CAVA",
-          date: "2026-12-10",
+          date: futureDate,
           time: "16:05:00",
           date_status: "confirmed",
           actual_eps: null,
@@ -199,6 +205,6 @@ test("loadNextEarningsFromBenzinga: a real future row still parses correctly (no
   };
   const { loadNextEarningsFromBenzinga } = await mod();
   const next = await loadNextEarningsFromBenzinga("CAVA");
-  assert.equal(next?.earnings_date, "2026-12-10");
+  assert.equal(next?.earnings_date, futureDate);
   assert.equal(next?.error, undefined, "a real result carries no spurious error");
 });
