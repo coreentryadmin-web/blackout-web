@@ -4,6 +4,79 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-15 (00:16 UTC / Sun 2026-12-14 19:16 ET) — [SEO] Lane resumed after two overlapping, separately-tracked outages — GitHub access RESTORED, Cloudflare origin-DNS outage STILL OPEN
+
+**Gap, honestly reported, not glossed over.** No entry has been written to this lane's section of
+RUN-LOG since the one directly below (2026-11-14 18:16 UTC). Every scheduled-trigger notification
+in between (heartbeats, RTH wakes, daily growth cycles — several dozen) was read and answered in
+the live conversation with an honest "still blocked, nothing changed" status, but none could write
+here because `git push` itself was blocked for almost the entire window. Two **separate, only
+partially overlapping** outages caused this, and neither is being folded into the other:
+
+**1. GitHub account suspension — ~2026-11-15 through ~2026-12-15, now RESOLVED.** From shortly
+after the last entry below through today, every single `gh api repos/coreentryadmin-web/blackout-web`
+call returned an identical `403 {"message":"Sorry. Your account was suspended", ...}` — re-checked
+on essentially every scheduled-trigger cycle for ~30 days with zero variation, so this was a real,
+sustained account-level suspension, not a transient blip. It blocked `git fetch`/`push`, the PR
+sweep script, and all repo-dependent work; the repo checkout itself was also absent from this
+container for the same reason. **As of this cycle (first `gh api` call, 2026-12-15 00:16 UTC), it
+returned a clean `200` with the real repo payload** — confirmed genuine, not a fluke, via: a second
+`gh api` call ~5s later (same clean result), a fresh `git clone` of the full repo (succeeded, real
+history, real `HEAD`), and a working PR-sweep run (see below). `gh auth status` still reports the
+stored `GH_TOKEN` as invalid and `gh pr list` still fails — both are the documented, pre-existing
+GraphQL-is-blocked-for-agent-sessions restriction (this file's "GitHub API: FOUR separate budgets"
+section), unrelated to the suspension and not a sign it's still broken. **No attempt was made to
+retroactively reconstruct or backfill the ~30 missed daily cycles — unverifiable now, and reporting
+one would be fabrication, which this lane's standing discipline forbids.** Resuming cleanly from
+current state instead.
+
+**2. Cloudflare origin-DNS outage — began 2026-12-02 ~00:16 UTC, STILL OPEN as of this entry
+(~13 days).** A second, independent, more severe incident: every production endpoint
+(`blackouttrades.com/`, `/api/health`, `/api/og`, `/robots.txt`) began returning `HTTP/2 530` with
+Cloudflare's own `error code: 1016` ("origin DNS error") body. Confirmed genuinely site-wide and
+non-transient at the time via repeated checks, multiple paths, and two different Cloudflare edge
+colos (`cf-ray` `-DFW`/`-IAD` suffixes). The lane's `CF_API_TOKEN` is valid for `purge_cache` but
+explicitly NOT authorized for DNS-record reads (`GET .../dns_records` → Cloudflare auth error code
+10000) — so this lane has never had visibility into *why* the origin DNS is unresolved, only that
+it is, and cannot fix it. **Re-checked again just now (this entry's timestamp): still `530`,
+`error code: 1016`, on homepage/`/api/health`/`/api/og`/`/robots.txt` alike — unchanged.** This
+means production has been genuinely, verifiably down (not merely unverifiable) for the ~13 days
+since 2026-12-02, which is INSIDE the larger GitHub-suspension gap above but is its own separate
+failure with its own separate start, cause and remedy (a human with Cloudflare DNS dashboard
+access — not fixable from this lane, from code, or via `CF_API_TOKEN`'s limited scope).
+
+**What this means for Step 1 (validate what shipped).** #2453 (homepage CLS) and #2448 (`/api/og`
+crawlability) were last independently confirmed GOOD on production in the 2026-11-14 18:16 UTC
+entry below (CLS 0, `/api/og` 200/image-png) — that is the last point this lane can vouch for
+production behavior. Everything since is either the GitHub-access gap (unverifiable, honestly
+reported as a gap, not backfilled) or the ongoing Cloudflare outage (genuinely down, not just
+unchecked — cannot be validated because there is no live origin to hit). **No CLS/`/api/og`
+re-measurement was attempted or claimed this cycle** — production is still fully unreachable, so
+there is nothing to measure yet. This is the first thing to do the moment Cloudflare's side
+resolves: purge the edge, re-measure CLS and `/api/og` on a genuinely fresh page, do not assume the
+pre-outage GOOD readings still hold without re-checking.
+
+**Step 2 — PR sweep, now unblocked and run.** Repo re-cloned fresh to `/home/user/blackout-web`
+(`origin/main`, confirmed clean `git status`), Node 20.20.2 installed via `nvm install 20`
+(container had neither Node 20 nor `node_modules` — both expected after this long a gap, per this
+file's own "Environment realities" container-restart guidance), `npm ci` run clean (737 packages).
+`node scripts/audit/agent-pr-sweep.mjs`: **3 open agent PRs fleet-wide, all CI-FAILED, all
+other-lane** (`#8067`/`#8066`/`#8065`, a11y focus-ring fixes, branch prefix `fix/round615-...`,
+author `coreentryadmin-web`, not this lane's work) — confirmed via `gh api .../pulls` that **0 open
+PRs carry this lane's branch naming** (`claude/seo-*`/similar); nothing here for this lane to
+rebase or chase. Also 4 dependabot PRs open (`#5547`/`#5546`/`#5545`/`#4477`), none SEO-lane.
+
+**Step 3 — new work.** Not attempted this cycle — opportunity-scan/live-re-verify both depend on
+either GSC creds (unrelated, separately gated) or a reachable production origin (currently down),
+and the priority this cycle was getting the lane itself back to a known-good, honestly-documented
+state after the longest gap in this log's history, not opening new on-page work sight-unseen.
+
+**Net result — `OVERALL: MIXED`.** GitHub access: **GREEN (restored)**. Production: **RED
+(Cloudflare origin-DNS outage, ~13 days and counting, unresolved, human-fix-only)**. Standing
+per-cycle protocol resumes from here: check `gh api` (now expected to stay green — re-verify, don't
+assume) and the production homepage status (currently expected `530` — re-verify every cycle) until
+Cloudflare resolves, then immediately do the CLS/`/api/og` re-measurement this entry deferred.
+
 ## 2026-11-14 (18:16 UTC / Sat 14:16 ET) — [SEO] Lane heartbeat: shipped fixes validated, no SEO-lane PR action
 
 Resynced to `origin/main` (`1572cbe2c`, other-lane agent-state chore). **Step 1:** purged
