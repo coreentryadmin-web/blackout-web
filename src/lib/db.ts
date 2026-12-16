@@ -337,7 +337,30 @@ let schemaReady: Promise<void> | null = null;
 const MIGRATION_LOCK_ID = 42;
 
 async function runMigrations(): Promise<void> {
-  const p = await getPool();
+  const realPool = await getPool();
+  // Two-pass bootstrap. Statements here have accreted out of order over time: several ALTER /
+  // CREATE INDEX statements reference a table whose CREATE TABLE appears further down. Against
+  // an existing database that is harmless (the table is already there), but against a FRESH
+  // database the first such statement throws `undefined_table` and aborts the whole run, leaving
+  // every table after it uncreated. Pass 1 tolerates ONLY missing-relation / missing-column
+  // errors so every CREATE TABLE gets to run; pass 2 re-runs the whole (idempotent — this runs
+  // on every cold start already) body strictly, so any real error still surfaces.
+  let tolerantPass = true;
+  const TOLERATED_BOOTSTRAP_CODES = new Set(["42P01", "42703"]);
+  const p = {
+    query: (async (...args: unknown[]) => {
+      try {
+        return await (realPool.query as (...a: unknown[]) => Promise<unknown>)(...args);
+      } catch (e) {
+        const code = (e as { code?: string } | null)?.code;
+        if (tolerantPass && code && TOLERATED_BOOTSTRAP_CODES.has(code)) {
+          return { rows: [], rowCount: 0 };
+        }
+        throw e;
+      }
+    }) as Pool["query"],
+    connect: () => realPool.connect(),
+  };
   // Hold the migration advisory lock on ONE dedicated connection for the whole run.
   // Session-level locks acquired via pool.query() land on a random pooled connection
   // and unlock on another — leaking the lock and failing to serialize concurrent
@@ -348,6 +371,8 @@ async function runMigrations(): Promise<void> {
     await lockClient.query(`SET statement_timeout = '30000'`);
     await lockClient.query(`SELECT pg_advisory_lock($1)`, [MIGRATION_LOCK_ID]);
     await lockClient.query(`RESET statement_timeout`);
+  for (const pass of [1, 2] as const) {
+    tolerantPass = pass === 1;
   await p.query(`
     CREATE TABLE IF NOT EXISTS flow_alerts (
       id BIGSERIAL PRIMARY KEY,
@@ -484,23 +509,6 @@ async function runMigrations(): Promise<void> {
     ADD COLUMN IF NOT EXISTS playbook_id TEXT;
   `);
   await p.query(`
-    ALTER TABLE spx_play_outcomes
-    ADD COLUMN IF NOT EXISTS playbook_id TEXT;
-  `);
-  await p.query(`
-    ALTER TABLE spx_play_outcomes
-    ADD COLUMN IF NOT EXISTS playbook_instance_id TEXT;
-  `);
-  await p.query(`
-    CREATE INDEX IF NOT EXISTS idx_spx_play_outcomes_playbook
-    ON spx_play_outcomes(playbook_id, outcome);
-  `);
-  await p.query(`
-    CREATE INDEX IF NOT EXISTS idx_spx_play_outcomes_playbook_instance
-    ON spx_play_outcomes(playbook_instance_id)
-    WHERE playbook_instance_id IS NOT NULL;
-  `);
-  await p.query(`
     CREATE TABLE IF NOT EXISTS spx_play_outcomes (
       id BIGSERIAL PRIMARY KEY,
       open_play_id BIGINT NOT NULL,
@@ -554,6 +562,25 @@ async function runMigrations(): Promise<void> {
   await p.query(`
     ALTER TABLE spx_play_outcomes
     ADD COLUMN IF NOT EXISTS entry_context JSONB;
+  `);
+  // Moved here from before the CREATE TABLE: on a fresh database those ALTERs ran against a
+  // table that didn't exist yet, threw, and aborted ensureSchema() for every table after them.
+  await p.query(`
+    ALTER TABLE spx_play_outcomes
+    ADD COLUMN IF NOT EXISTS playbook_id TEXT;
+  `);
+  await p.query(`
+    ALTER TABLE spx_play_outcomes
+    ADD COLUMN IF NOT EXISTS playbook_instance_id TEXT;
+  `);
+  await p.query(`
+    CREATE INDEX IF NOT EXISTS idx_spx_play_outcomes_playbook
+    ON spx_play_outcomes(playbook_id, outcome);
+  `);
+  await p.query(`
+    CREATE INDEX IF NOT EXISTS idx_spx_play_outcomes_playbook_instance
+    ON spx_play_outcomes(playbook_instance_id)
+    WHERE playbook_instance_id IS NOT NULL;
   `);
   await p.query(`
     CREATE TABLE IF NOT EXISTS lotto_plays (
@@ -2846,6 +2873,7 @@ async function runMigrations(): Promise<void> {
     ALTER TABLE x_intel_queue
       ADD COLUMN IF NOT EXISTS session_claim BOOLEAN NOT NULL DEFAULT FALSE
   `);
+  }
 
   } finally {
     // Release the advisory lock + return the dedicated connection to the pool.
