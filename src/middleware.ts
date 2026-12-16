@@ -35,11 +35,13 @@ function loadClerkMiddleware(): MiddlewareFn {
 const handler: MiddlewareFn = async (req: NextRequest, event?: unknown) => {
   try {
     return await loadClerkMiddleware()(req, event);
-  } catch {
+  } catch (err) {
+    // Log the underlying cause — without this, a config error (bad key, bad URL) is invisible.
+    console.error("[middleware] Clerk middleware error:", err);
     if (requestHasClerkSessionCookie(req)) {
       return clerkStaleCookieRecoveryResponse(req);
     }
-    throw new Error("Clerk middleware failed without session cookies");
+    throw new Error("Clerk middleware failed without session cookies", { cause: err });
   }
 };
 
