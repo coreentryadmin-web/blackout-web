@@ -17,10 +17,12 @@ export type DeskNavLink = {
   sub: string;
   accent: DeskNavAccent;
   adminOnly?: boolean;
+  /** Hidden from every nav (admins included); the page itself still works by URL. */
+  hidden?: boolean;
 };
 
 export const DESK_NAV_LINKS: DeskNavLink[] = [
-  { href: "/dashboard", label: "SPX Slayer", sub: "SPX structure & 0DTE desk", accent: "green", adminOnly: true },
+  { href: "/dashboard", label: "SPX Slayer", sub: "SPX structure & 0DTE desk", accent: "green", hidden: true },
   { href: "/flows", label: "HELIX", sub: "Institutional options flow", accent: "purple" },
   { href: "/heatmap", label: "BlackOut Thermal", sub: "Dealer gamma & vanna map", accent: "orange" },
   { href: "/terminal", label: "Largo", sub: "BlackOut Intelligence desk analyst", accent: "blue" },

@@ -18,7 +18,7 @@ import { DESK_NAV_LINKS } from "@/lib/desk-nav-links";
 // desk-nav-links.ts's DeskNavLink carries `sub`/`adminOnly` (Nav.tsx's mega-menu needs them);
 // the rail only ever shows href/label/accent. It has no admin context, so adminOnly (hidden)
 // desks are left off the rail entirely; admins still reach them from the Features menu.
-const RAIL_LINKS = DESK_NAV_LINKS.filter((l) => !l.adminOnly).map(({ href, label, accent }) => ({ href, label, accent }));
+const RAIL_LINKS = DESK_NAV_LINKS.filter((l) => !l.adminOnly && !l.hidden).map(({ href, label, accent }) => ({ href, label, accent }));
 
 export function DeskSidebar({ lockedTools = [] }: { lockedTools?: ToolKey[] }) {
   const path = usePathname();

@@ -58,7 +58,7 @@ function FeatureCards({
   showAdmin?: boolean;
   onNavigate?: () => void;
 }) {
-  const links = FEATURE_LINKS.filter((it) => !it.adminOnly || showAdmin);
+  const links = FEATURE_LINKS.filter((it) => !it.hidden && (!it.adminOnly || showAdmin));
 
   return (
     <>
