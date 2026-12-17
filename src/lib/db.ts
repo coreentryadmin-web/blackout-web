@@ -359,13 +359,12 @@ async function runMigrations(): Promise<void> {
         throw e;
       }
     }) as Pool["query"],
-    connect: () => realPool.connect(),
   };
   // Hold the migration advisory lock on ONE dedicated connection for the whole run.
   // Session-level locks acquired via pool.query() land on a random pooled connection
   // and unlock on another — leaking the lock and failing to serialize concurrent
   // cold-start instances. A dedicated client keeps acquire + hold + release on one session.
-  const lockClient = guardCheckedOutClient(await p.connect());
+  const lockClient = guardCheckedOutClient(await realPool.connect());
   try {
     // Statement timeout bounds the lock wait if a crashed instance still holds it.
     await lockClient.query(`SET statement_timeout = '30000'`);
@@ -450,7 +449,7 @@ async function runMigrations(): Promise<void> {
   // Dedup + unique index in one transaction with a table lock so concurrent
   // inserts from api-telemetry-persist cannot sneak in between the DELETE and
   // CREATE UNIQUE INDEX and re-introduce duplicates.
-  const client = guardCheckedOutClient(await p.connect());
+  const client = guardCheckedOutClient(await realPool.connect());
   try {
     await client.query("BEGIN");
     await client.query("LOCK TABLE spx_signal_log IN SHARE ROW EXCLUSIVE MODE");
