@@ -62,6 +62,13 @@ export function ensureDataSockets() {
       .catch((err) => console.warn("[init-data-sockets] RTH warm leader init failed (non-fatal):", err));
   }
 
+  // NETWORK Search Engine: Discord history importer (ingest worker only).
+  if (shouldBootDataSockets()) {
+    void import("@/lib/discord-index/ingest")
+      .then(({ ensureDiscordIndexer }) => ensureDiscordIndexer())
+      .catch((err) => console.warn("[init-data-sockets] Discord indexer init failed (non-fatal):", err));
+  }
+
   if (shouldRunVectorBeadRecorder()) {
     void import("@/lib/vector-bead-recorder-leader")
       .then(({ ensureVectorBeadRecorder }) => ensureVectorBeadRecorder())
