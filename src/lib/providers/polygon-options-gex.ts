@@ -1,3 +1,4 @@
+import { isEndpointDenied, noteEndpointStatus } from "./polygon-entitlement-gate";
 import {
   polygonConfigured,
   gexHeatmapMaxBlockMs,
@@ -4514,6 +4515,8 @@ export async function polygonRawJson<T = unknown>(
   endpointKey: string
 ): Promise<T | null> {
   if (!polygonConfigured()) return null;
+  // Plan not entitled (recent 403): skip without taking a funnel slot. See polygon-entitlement-gate.
+  if (isEndpointDenied(endpointKey)) return null;
   const sep = path.includes("?") ? "&" : "?";
   const full = path.startsWith("http")
     ? `${path}${sep}apiKey=${KEY}`
@@ -4523,6 +4526,7 @@ export async function polygonRawJson<T = unknown>(
       headers: { Accept: "application/json" },
       cache: "no-store",
     });
+    noteEndpointStatus(endpointKey, res.status);
     if (!res.ok) {
       console.warn(`[polygon-snapshot] fetch ${res.status} ${res.statusText || ""} from ${hostOf(full)} ${endpointKey}`.trim());
       return null;
