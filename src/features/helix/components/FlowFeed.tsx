@@ -1220,7 +1220,12 @@ export function FlowFeed() {
               placeholder="Ticker"
               aria-label="Search ticker"
               maxLength={6}
-              className="helix-native-ticker-input font-mono font-bold rounded-lg border bg-[rgba(8,9,14,0.85)] outline-none tracking-widest uppercase border-[rgba(0,230,118,0.35)] text-[#a3e635] placeholder:text-[rgba(0,230,118,0.35)]"
+              // outline-none resets the browser default; the focus-visible:ring below reuses
+              // this same input's own emerald/lime (#00e666 / rgba(0,230,118,…)) border/text
+              // color family for the replacement, so a keyboard user tabbing to this ticker
+              // search field (the iOS native Helix tape toolbar) gets a visible indicator
+              // consistent with the field's own styling rather than an invented color.
+              className="helix-native-ticker-input font-mono font-bold rounded-lg border bg-[rgba(8,9,14,0.85)] outline-none focus-visible:ring-2 focus-visible:ring-[rgba(0,230,118,0.6)] tracking-widest uppercase border-[rgba(0,230,118,0.35)] text-[#a3e635] placeholder:text-[rgba(0,230,118,0.35)]"
             />
           </div>
           {iosView === "tape" ? (
