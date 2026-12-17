@@ -4,6 +4,54 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-17 (06:16 UTC / Wed 2026-12-16 01:16 ET) — [SEO] Cloudflare origin-DNS outage RESOLVED — production genuinely verified back, live-confirmed on CLS + `/api/og` + robots.txt
+
+**The outage logged below is now closed, verified, not assumed.** Every cycle since 2026-12-15
+re-checked `https://blackouttrades.com/` directly and kept finding the SAME, DIFFERENT-shaped
+failure: every path (including a deliberately nonexistent one) returned `200` with byte-identical
+placeholder HTML and `x-powered-by: Express` / `x-railway-request-id` headers — Railway was fully
+decommissioned 2026-07-25 per this file, so this was clearly the wrong origin answering, not the
+real app, even though HTTP status codes alone looked "up." That state held unchanged for roughly
+two days (2026-12-15 through 2026-12-16).
+
+**What actually changed, caught this cycle:** the apex domain (`blackouttrades.com`) now
+`301`-redirects to `https://www.blackouttrades.com/` (a genuine Cloudflare-level redirect, `cf-ray`
+present, not a cache artifact), and `www.blackouttrades.com` serves the REAL application —
+confirmed, not inferred:
+- A deliberately nonexistent path (`/nonexistent-path-xyz-123`) returns a proper **`404`** on `www`
+  (not `200` with the placeholder shell as every prior check found) — proof of real routing.
+- `/api/health` on `www` returns `200` with `content-type: application/json` (a real API response,
+  not the SPA shell).
+- Homepage on `www` carries real Next.js/Clerk response headers (`x-middleware-rewrite`,
+  `x-clerk-auth-status: signed-out`, the real CSP) — this is the actual app, not a fallback.
+
+**Step 1 validation, done for real this time** (production was never reachable long enough in the
+last ~2 days to attempt this — doing it now rather than claiming it retroactively): purged the
+Cloudflare edge (`CF_API_TOKEN`/`CF_ZONE_ID`, HTML only) first, then measured on `www.blackouttrades.com`:
+- **Desktop CLS (1440×900): `0`, GOOD** (69/69 routed, 0 fail, empty shifts) — #2453 holds.
+- **Mobile CLS (430×932): `0.0325`, GOOD** (well under the 0.1 threshold, 65/65 routed, 0 fail).
+- **`/api/og?title=Test`** with a Googlebot UA: `200`, `content-type: image/png`, confirmed via
+  `file` a genuine `1200x630` PNG — #2448 holds, crawlable.
+- **`robots.txt`**: serves correctly, `Allow: /api/og`, `Sitemap: https://www.blackouttrades.com/sitemap.xml`
+  (note the sitemap already points at `www` — worth a follow-up check that GSC's domain property
+  `sc-domain:blackouttrades.com` still covers verification correctly now that apex redirects,
+  since a domain property should cover both, but this has not been independently re-confirmed in
+  GSC itself this cycle).
+
+**Step 2 — PR sweep, with one self-correction.** `agent-pr-sweep.mjs` showed this lane's own
+`#8069` (the Meridian/Benzinga stale-date-fixture test fix opened 2026-12-15, entirely unrelated to
+SEO — see that entry below) had gone CONFLICTED: another lane independently fixed the exact same
+bug on `main` in the interim (functionally identical: `Date.now() + 30 days` vs this PR's
+`+60 days`). Closed `#8069` as superseded rather than force a duplicate merge, with a comment
+explaining why. This PR (the RUN-LOG entry itself) rebased clean onto the now-fixed `main`.
+
+**Net result — `OVERALL: GREEN`.** Both outages from the entry below are now closed: GitHub access
+(resolved 2026-12-15) and the Cloudflare origin-DNS outage (resolved sometime between the last
+`530`/placeholder check and this one — exact resolution timestamp not pinned down tighter than
+"within this ~6h heartbeat gap," which is honestly reported rather than guessed at). Standing
+per-cycle protocol returns to normal: routine production spot-checks, no special outage tracking
+needed going forward unless something regresses again.
+
 ## 2026-12-15 (00:16 UTC / Sun 2026-12-14 19:16 ET) — [SEO] Lane resumed after two overlapping, separately-tracked outages — GitHub access RESTORED, Cloudflare origin-DNS outage STILL OPEN
 
 **Gap, honestly reported, not glossed over.** No entry has been written to this lane's section of
