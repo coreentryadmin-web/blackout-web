@@ -1,4 +1,4 @@
-import { anthropicText, anthropicConfigured, LARGO_MODEL } from "@/lib/providers/anthropic";
+import { anthropicText, anthropicConfigured, COMMENTARY_MODEL } from "@/lib/providers/anthropic";
 import { searchSite, type SiteSearchHit } from "./site-index";
 import { isTraderQuestion, questionWindowDays } from "./ask-helpers";
 import {
@@ -82,11 +82,15 @@ export async function answerQuestion(question: string): Promise<AskResult> {
     .filter(Boolean)
     .join("\n\n");
 
-  const answer = await anthropicText(`${context}\n\nQuestion: ${q}`, 900, SYSTEM, {
-    model: process.env.NETWORK_SEARCH_MODEL?.trim() || LARGO_MODEL,
+  // Haiku: fast, cheap, no extended thinking eating the token budget (Sonnet 5 returned no text
+  // block at 900 max_tokens). Override with NETWORK_SEARCH_MODEL.
+  const model = process.env.NETWORK_SEARCH_MODEL?.trim() || COMMENTARY_MODEL;
+  const answer = await anthropicText(`${context}\n\nQuestion: ${q}`, 1500, SYSTEM, {
+    model,
     timeoutMs: 45_000,
     maxRetries: 1,
   });
+  if (answer == null) console.warn(`[network-search] no answer from ${model} (context ${context.length} chars)`);
 
   // Keep only the sources the answer cited, in citation order.
   const cited: AskSource[] = [];
