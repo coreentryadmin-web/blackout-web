@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MiniMarkdown } from "./MiniMarkdown";
+import { NetworkIcon } from "./NetworkIcon";
 
 type Source = { kind: "discord" | "site"; label: string; text: string; url: string };
 type Answer = { answer: string; sources: Source[]; ai: boolean };
@@ -47,8 +48,13 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10">
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-emerald-300/75">◆ NETWORK</p>
-      <h1 className="mt-2 font-syne text-3xl font-bold text-white">NETWORK Search Engine</h1>
+      <div className="flex items-center gap-4">
+        <NetworkIcon size={56} />
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-emerald-300/75">◆ NETWORK</p>
+          <h1 className="mt-1 font-syne text-3xl font-bold text-white">NETWORK Search Engine</h1>
+        </div>
+      </div>
       <p className="mt-1 text-sm text-white/55">Ask anything about BLACKOUT, the tools, or what&apos;s happening in the Discord.</p>
 
       <form
@@ -97,7 +103,7 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
       {result && (
         <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.025] p-5">
           <div className="mb-3 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]" /> NETWORK
+            <NetworkIcon size={20} /> NETWORK
           </div>
           <MiniMarkdown text={result.answer} />
           {result.sources.length > 0 && (
