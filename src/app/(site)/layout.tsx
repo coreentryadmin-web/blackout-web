@@ -32,10 +32,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   // gates are the real access boundary — this is cosmetic, so it fails open.
   let lockedTools: ToolKey[] = [];
   let initialSignedIn = false;
+  let isAdmin = false;
   try {
     const { userId, sessionClaims } = await auth();
     initialSignedIn = Boolean(userId);
-    if (userId && !(await isAdminUser(userId, sessionClaims))) lockedTools = lockedToolKeys();
+    isAdmin = Boolean(userId) && (await isAdminUser(userId!, sessionClaims));
+    if (userId && !isAdmin) lockedTools = lockedToolKeys();
   } catch {
     lockedTools = [];
   }
@@ -61,7 +63,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <MarketPulseLayer />
       <IosNativeStylesLoader />
       <Nav lockedTools={lockedTools} initialSignedIn={initialSignedIn} />
-      {initialSignedIn && <DeskSidebar lockedTools={lockedTools} />}
+      {initialSignedIn && <DeskSidebar lockedTools={lockedTools} showNetwork={isAdmin} />}
       <IosAppChrome lockedTools={lockedTools} />
       <IosAppTabBar lockedTools={lockedTools} />
       <div className={initialSignedIn ? "desk-sidebar-gutter" : undefined}>
