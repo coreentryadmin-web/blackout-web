@@ -96,7 +96,7 @@ export function toStored(m: RawMessage, channelName: string, guild: string): Sto
 /** Discord snowflakes are 64-bit; compare as BigInt. */
 const maxId = (ids: string[]) => ids.reduce((a, b) => (BigInt(b) > BigInt(a) ? b : a));
 const minId = (ids: string[]) => ids.reduce((a, b) => (BigInt(b) < BigInt(a) ? b : a));
-const snowflakeMs = (id: string) => Number((BigInt(id) >> 22n) + 1420070400000n);
+const snowflakeMs = (id: string) => Number(BigInt(id) >> BigInt(22)) + 1420070400000;
 
 const forbidden = new Set<string>();
 
