@@ -23,6 +23,7 @@ import { observeSpxDeskVoiceTransitions } from "@/features/spx/lib/spx-voice-fee
 // tests for this file, which stub ./spx-desk but not the reconstruct chain loader).
 import type { SpxPinForecast } from "@/features/spx/lib/spx-pin";
 import { withServerCache, peekServerCache } from "@/lib/server-cache";
+import { withFailureBackoff } from "@/features/spx/lib/build-failure-backoff";
 import { todayEtYmd } from "@/lib/providers/spx-session";
 
 export type MergedSpxDeskBundle = {
@@ -102,13 +103,22 @@ const flowCacheOpts = {
  * could see a bullish header next to a short trade call on the same page. Never re-introduce
  * a second cache key for this builder; route every consumer through this function instead.
  */
+/**
+ * buildSpxDesk() behind a 60s failure backoff — see build-failure-backoff.ts for the live incident.
+ * A failed desk build (e.g. index snapshot 403) is retried at most once a minute per process
+ * instead of on every poll; in-between calls throw fast so withServerCache serves its stale copy
+ * or the pulse-shell fallback, and the /spx/desk route's own catch path degrades as before.
+ */
+const SPX_DESK_BUILD_FAILURE_COOLDOWN_MS = 60_000;
+const buildSpxDeskGuarded = withFailureBackoff("spx-desk", buildSpxDesk, SPX_DESK_BUILD_FAILURE_COOLDOWN_MS);
+
 export async function loadSpxDesk(): Promise<SpxDeskPayload> {
   // ISSUE-25: Include session date in the cache key so a process running across midnight
   // serves fresh data on the new session rather than stale prior-day data.
   const date = todayEtYmd();
   // SWR: return last good snapshot immediately while the background refresh runs.
   // Prevents a cold Massive chain fetch (20s+) from blocking play/desk polling.
-  return withServerCache(`spx-desk:${date}`, deskCacheTtlMs(), buildSpxDesk, deskCacheOpts);
+  return withServerCache(`spx-desk:${date}`, deskCacheTtlMs(), buildSpxDeskGuarded, deskCacheOpts);
 }
 
 /**
