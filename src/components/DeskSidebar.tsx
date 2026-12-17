@@ -14,13 +14,14 @@ import { clsx } from "clsx";
 import { ProductMark, NAV_TO_MARK, type MarkProduct } from "@/components/marks/ProductMark";
 import { toolKeyForHref, type ToolKey } from "@/lib/tool-access";
 import { DESK_NAV_LINKS } from "@/lib/desk-nav-links";
+import { NetworkIcon } from "@/components/search/NetworkIcon";
 
 // desk-nav-links.ts's DeskNavLink carries `sub`/`adminOnly` (Nav.tsx's mega-menu needs them);
 // the rail only ever shows href/label/accent. It has no admin context, so adminOnly (hidden)
 // desks are left off the rail entirely; admins still reach them from the Features menu.
 const RAIL_LINKS = DESK_NAV_LINKS.filter((l) => !l.adminOnly && !l.hidden).map(({ href, label, accent }) => ({ href, label, accent }));
 
-export function DeskSidebar({ lockedTools = [] }: { lockedTools?: ToolKey[] }) {
+export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedTools?: ToolKey[]; showNetwork?: boolean }) {
   const path = usePathname();
 
   return (
@@ -51,6 +52,21 @@ export function DeskSidebar({ lockedTools = [] }: { lockedTools?: ToolKey[] }) {
             </li>
           );
         })}
+        {showNetwork && (
+          <li key="/search">
+            <Link
+              href="/search"
+              className={clsx("desk-sidebar-item", path.startsWith("/search") && "is-active")}
+              aria-current={path.startsWith("/search") ? "page" : undefined}
+              title="NETWORK"
+            >
+              <span className="desk-sidebar-icon" aria-hidden>
+                <NetworkIcon size={22} />
+              </span>
+              <span className="desk-sidebar-tooltip">NETWORK</span>
+            </Link>
+          </li>
+        )}
       </ul>
     </nav>
   );
