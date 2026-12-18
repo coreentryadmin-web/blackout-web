@@ -165,6 +165,6 @@ test("pipeline .pipe-status label has exactly one text source, not two overlappi
 // docs/audit/0DTE-RESEARCH.md) — never options contracts, which is not a metric this codebase
 // computes anywhere. The hero credibility bullet and pipeline ingress label both said
 // "contracts", which is a false claim as written.
-test("the homepage's 12,400+ daily-screen figure is labeled stocks/tickers, never contracts", () => {
-  assert.doesNotMatch(REDESIGN, /12,400\+?\s+contracts/i, "12,400+ is a real stock-universe count, not a contract count — never label it 'contracts'");
+test("the homepage's 5,500+ daily-screen figure is labeled stocks/tickers, never contracts", () => {
+  assert.doesNotMatch(REDESIGN, /(12,400|5,500)\+?\s+contracts/i, "5,500+ is a stock-universe count, not a contract count — never label it 'contracts'");
 });
