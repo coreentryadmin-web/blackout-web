@@ -35,8 +35,8 @@ test("/why-blackout's tool count is derived from the manifest, not a hardcoded n
 // the marketing copy mislabeled it "contracts" (options-chain entries), a metric that is never
 // actually computed anywhere in the codebase. The claim was false as written: BlackOut screens
 // ~12,400 STOCKS daily, not 12,400 options contracts.
-test("the 12,400+ daily-screen figure is labeled stocks/tickers, never contracts (unmeasured metric)", () => {
-  assert.doesNotMatch(src, /12,400\+?\s+contracts/i, "12,400+ is a real stock-universe count, not a contract count — never label it 'contracts'");
+test("the 5,500+ daily-screen figure is labeled stocks/tickers, never contracts (unmeasured metric)", () => {
+  assert.doesNotMatch(src, /(12,400|5,500)\+?\s+contracts/i, "5,500+ is a stock-universe count, not a contract count — never label it 'contracts'");
 });
 
 // Regression (found 2026-10-31, round 165 audit): #1944's breadcrumbs fix added
