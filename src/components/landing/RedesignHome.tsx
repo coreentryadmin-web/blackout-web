@@ -3,9 +3,7 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import { HOME_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { MARKETING_PRODUCTS, marketingModulesHeadline, marketingProductCount, premiumPricingPerks } from "@/lib/marketing/products";
-
-/** Homepage product carousel. SPX Slayer is hidden from the site for now. */
-const HOME_CARDS = MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
+import { NetworkIcon } from "@/components/search/NetworkIcon";
 import { MARKETING_DATA_FRESHNESS } from "@/lib/marketing/product-manifest";
 import { IMAGES, MARKETING_MODULE_GALLERY } from "@/lib/images";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
@@ -18,6 +16,9 @@ import { HomeGammaHeroLink, HomeGammaPromo } from "./HomeGammaPromo";
 import { HomeLiveDeskStrip } from "./HomeLiveDeskStrip";
 import { HomeCommunityRail } from "./HomeCommunityRail";
 import { MarketingHashLink } from "./MarketingHashLink";
+
+/** Homepage product carousel. SPX Slayer is hidden from the site for now. */
+const HOME_CARDS = MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 
 /** Redesigned homepage body — server-rendered content + one client FX layer (canvas, reveal, ticker). */
 export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot }) {
@@ -197,6 +198,52 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
                 </div>
               </article>
             ))}
+            {/* NETWORK — AI search across the site and the Discord (admin-only for now) */}
+            <article className="cmd-card" style={{ "--ac": "#2fd58c" } as CSSProperties}>
+              <div className="cmd-ring" aria-hidden="true">
+                <div className="cmd-ring-track" />
+              </div>
+              <div className="cmd-ring-glow" aria-hidden="true" />
+              <div className="cmd-ring-bloom" aria-hidden="true" />
+              <div className="cmd-chrome">
+                <div className="cmd-chrome-dots"><span /><span /><span /></div>
+                <span className="cmd-chrome-title">NETWORK &middot; search engine</span>
+              </div>
+              <div
+                className="cmd-visual"
+                style={{ display: "grid", placeItems: "center", background: "radial-gradient(circle at 50% 45%, rgba(47,213,140,.18), transparent 60%), #050806" }}
+              >
+                <NetworkIcon size={170} />
+                <div className="cmd-scan" aria-hidden="true" />
+              </div>
+              <div className="cmd-body">
+                <div className="cmd-top">
+                  <span className="cmd-num">{String(HOME_CARDS.length + 1).padStart(2, "0")}</span>
+                  <span className="cmd-tag">AI search</span>
+                  <span className="cmd-aud">All traders</span>
+                  <span className="cmd-aud" style={{ color: "#2fd58c", background: "#2fd58c1a" }}>Soon</span>
+                </div>
+                <div className="cmd-name">NETWORK</div>
+                <div className="cmd-hl">Ask the desk anything — site, traders &amp; Discord results.</div>
+                <div className="cmd-lede">One search box for the whole BLACKOUT community. Ask in plain English and get an answer with links back to the exact Discord posts and guides it came from.</div>
+                <ul className="cmd-bullets">
+                  <li>Top traders and what they&apos;re trading</li>
+                  <li>Today&apos;s results, linked to the original Discord posts</li>
+                  <li>How every BLACKOUT tool works, in plain English</li>
+                </ul>
+                <div className="cmd-foot">
+                  <div className="cmd-stat">
+                    <span className="cmd-stat-v">AI</span>
+                    <span className="cmd-stat-k">answers with sources</span>
+                  </div>
+                  <div className="cmd-actions">
+                    <Link href="/pricing" prefetch={false} className="cmd-cta">
+                      Get early access
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </article>
           </div>
 
           {/* Navigation */}
@@ -206,6 +253,7 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
               {HOME_CARDS.map((_, i) => (
                 <span key={i} className={`cmd-dot${i === 0 ? " active" : ""}`} />
               ))}
+              <span key="network" className="cmd-dot" />
             </div>
             <button className="cmd-arrow" id="cmd-next" aria-label="Next">&#8250;</button>
           </div>
