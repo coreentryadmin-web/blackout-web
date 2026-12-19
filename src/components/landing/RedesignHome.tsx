@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { HOME_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { MARKETING_PRODUCTS, marketingModulesHeadline, marketingProductCount, premiumPricingPerks } from "@/lib/marketing/products";
 import { NetworkIcon } from "@/components/search/NetworkIcon";
+import { MeridianTimeline } from "./MeridianTimeline";
 import { MARKETING_DATA_FRESHNESS } from "@/lib/marketing/product-manifest";
 import { IMAGES, MARKETING_MODULE_GALLERY } from "@/lib/images";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
@@ -142,7 +143,9 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
                   <span className="cmd-chrome-title">{m.label} &middot; live desk</span>
                 </div>
                 <div className="cmd-visual">
-                  {MARKETING_MODULE_GALLERY[m.id].length > 1 ? (
+                  {m.id === "meridian" ? (
+                    <MeridianTimeline />
+                  ) : MARKETING_MODULE_GALLERY[m.id].length > 1 ? (
                     <div className="cmd-gallery">
                       <div className="gal-track">
                         {MARKETING_MODULE_GALLERY[m.id].map((img, j) => (
