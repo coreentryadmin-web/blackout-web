@@ -637,10 +637,24 @@
 
 /* advertise box */
 .adbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 22px;
   border: 1px dashed rgba(47, 213, 140, 0.45);
   border-radius: 18px;
-  padding: 18px;
-  background: radial-gradient(260px 140px at 100% 0%, rgba(47, 213, 140, 0.16), transparent 70%), rgba(4, 12, 8, 0.85);
+  padding: 24px 28px;
+  background: radial-gradient(500px 160px at 100% 50%, rgba(47, 213, 140, 0.18), transparent 70%), rgba(4, 12, 8, 0.85);
+}
+.adTxt {
+  flex: 1;
+  min-width: 240px;
+  max-width: 640px;
+}
+.adCta {
+  text-align: center;
 }
 .adK {
   font-size: 10px;
@@ -648,8 +662,8 @@
   color: var(--nw);
 }
 .adT {
-  margin: 10px 0 6px;
-  font-size: 18px;
+  margin: 8px 0 6px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1.2;
 }
@@ -659,24 +673,8 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.adL {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.adL li {
-  font-size: 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 3px 9px;
-  color: rgba(255, 255, 255, 0.7);
-}
 .adBtn {
   display: inline-flex;
-  margin-top: 14px;
   border-radius: 12px;
   padding: 10px 14px;
   font-weight: 800;
