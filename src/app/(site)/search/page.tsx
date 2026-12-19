@@ -10,7 +10,7 @@ export const metadata: Metadata = noindexPageMetadata("NETWORK Search Engine · 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   return (
-    <PageShell>
+    <PageShell backdrop={false} contentClassName="mx-auto max-w-[1280px]">
       <SearchPageClient initialQuery={typeof q === "string" ? q.slice(0, 80) : ""} />
     </PageShell>
   );
