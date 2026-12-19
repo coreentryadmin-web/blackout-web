@@ -552,7 +552,7 @@ export async function anthropicVision(
   maxTokens = 300,
   options?: { model?: string; system?: string; timeoutMs?: number; maxRetries?: number }
 ): Promise<string | null> {
-  if (!anthropicGateOpen()) return null;
+  if (!anthropicGateOpen(undefined)) return null;
   const client = getClient();
   if (!client) return null;
   if (await isAiSpendCeilingTripped()) {
