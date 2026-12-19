@@ -2,10 +2,17 @@ import { Fragment } from "react";
 
 /** Tiny safe markdown: paragraphs, **bold**, `- ` bullets and pipe tables. No HTML injection. */
 function inline(text: string, key: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\[\d{1,2}\])/g);
   return parts.map((p, i) =>
     p.startsWith("**") && p.endsWith("**") ? (
       <b key={`${key}-${i}`} className="text-white">{p.slice(2, -2)}</b>
+    ) : /^\[\d{1,2}\]$/.test(p) ? (
+      <sup
+        key={`${key}-${i}`}
+        className="mx-0.5 rounded bg-indigo-400/15 px-1 py-px font-mono text-[10px] font-semibold text-indigo-300"
+      >
+        {p.slice(1, -1)}
+      </sup>
     ) : (
       <Fragment key={`${key}-${i}`}>{p}</Fragment>
     )

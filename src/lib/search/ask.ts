@@ -1,6 +1,6 @@
 import { anthropicText, anthropicConfigured, COMMENTARY_MODEL } from "@/lib/providers/anthropic";
 import { searchSite, type SiteSearchHit } from "./site-index";
-import { isTraderQuestion, questionWindowDays } from "./ask-helpers";
+import { isTraderQuestion, questionWindowDays, renumberCitations, TRADING_CHANNELS } from "./ask-helpers";
 import {
   discordAuthorStats,
   recentDiscordMessages,
@@ -15,7 +15,6 @@ export type AskSource =
 export type AskResult = { answer: string; sources: AskSource[]; ai: boolean };
 
 const GUILD = process.env.DISCORD_GUILD_ID?.trim() || "1504001263795306587";
-const TRADING_CHANNELS = "profit|loss|trad|alert|challenge|win|result|play|floor|monkey";
 
 const discordUrl = (m: DiscordHit) => `https://discord.com/channels/${GUILD}/${m.channel_id}/${m.id}`;
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 16).replace("T", " ");
@@ -94,15 +93,19 @@ export async function answerQuestion(question: string): Promise<AskResult> {
 
   // Keep only the sources the answer cited, in citation order.
   const cited: AskSource[] = [];
+  const citedKeys: string[] = [];
   for (const m of (answer ?? "").matchAll(/\[(D|S)(\d+)\]/g)) {
     const idx = Number(m[2]) - 1;
     const src = m[1] === "D" ? sources[idx] : sources[msgs.length + idx];
-    if (src && !cited.includes(src)) cited.push(src);
+    if (src && !cited.includes(src) && cited.length < 10) {
+      cited.push(src);
+      citedKeys.push(`${m[1]}${m[2]}`);
+    }
   }
 
   return {
     ai: answer != null,
-    answer: answer ?? "The AI didn't respond in time. Try again in a moment.",
+    answer: answer != null ? renumberCitations(answer, citedKeys) : "The AI didn't respond in time. Try again in a moment.",
     sources: (cited.length ? cited : sources).slice(0, 10),
   };
 }

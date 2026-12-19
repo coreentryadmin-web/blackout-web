@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTraderQuestion, questionWindowDays } from "./ask-helpers";
+import { isTraderQuestion, questionWindowDays, renumberCitations } from "./ask-helpers";
 import { toOrTsQuery } from "../discord-index/tsquery";
 
 test("question window", () => {
@@ -20,4 +20,11 @@ test("tsquery is sanitized", () => {
   assert.equal(toOrTsQuery("NVDA's 150C & stuff!"), "nvda | 150c | stuff");
   assert.equal(toOrTsQuery("!!!"), "");
   assert.ok(!toOrTsQuery("a'); drop table x;--").includes("'"));
+});
+
+test("citations are renumbered to the shown source cards", () => {
+  assert.equal(
+    renumberCitations("Trade Monkey leads [D12][D3]. See Thermal [S2]. Old [D40].", ["D12", "D3", "S2"]),
+    "Trade Monkey leads [1][2]. See Thermal [3]. Old."
+  );
 });
