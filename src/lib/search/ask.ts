@@ -1,7 +1,7 @@
 import { anthropicText, anthropicConfigured, COMMENTARY_MODEL } from "@/lib/providers/anthropic";
 import { searchSite, type SiteSearchHit } from "./site-index";
 import { buildLiveContext } from "./live-context";
-import { isTraderQuestion, questionWindowDays, renumberCitations, TRADING_CHANNELS } from "./ask-helpers";
+import { isTraderQuestion, questionWindowDays, citationKeys, renumberCitations, TRADING_CHANNELS } from "./ask-helpers";
 import {
   discordAuthorStats,
   recentDiscordMessages,
@@ -105,12 +105,12 @@ export async function answerQuestion(question: string): Promise<AskResult> {
   // Keep only the sources the answer cited, in citation order.
   const cited: AskSource[] = [];
   const citedKeys: string[] = [];
-  for (const m of (answer ?? "").matchAll(/\[(D|S)(\d+)\]/g)) {
-    const idx = Number(m[2]) - 1;
-    const src = m[1] === "D" ? sources[idx] : sources[msgs.length + idx];
+  for (const key of citationKeys(answer ?? "")) {
+    const idx = Number(key.slice(1)) - 1;
+    const src = key[0] === "D" ? sources[idx] : sources[msgs.length + idx];
     if (src && !cited.includes(src) && cited.length < 10) {
       cited.push(src);
-      citedKeys.push(`${m[1]}${m[2]}`);
+      citedKeys.push(key);
     }
   }
 

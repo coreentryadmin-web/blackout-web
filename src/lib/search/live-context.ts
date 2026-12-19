@@ -30,16 +30,17 @@ async function quotes(tickers: string[]): Promise<string[]> {
 
 async function gex(t: string): Promise<string | null> {
   if (t === "VIX") return null;
-  const g = await within(getGexPositioning(t));
+  // Index matrices (SPX) can take several seconds to build when the cache is cold.
+  const g = await within(getGexPositioning(t), 12_000);
   if (!g) return null;
   return `${t} gamma: ${g.gamma_posture} gamma, flip ${lvl(g.flip)}, call wall ${lvl(g.call_wall)}, put wall ${lvl(g.put_wall)}, max pain ${lvl(g.max_pain)}, biggest gamma strike ${lvl(g.gex_king_strike)} (as of ${g.as_of_et})`;
 }
 
 async function flow(t: string | null): Promise<string | null> {
-  const f = await within(getFlowTapeSummary({ ticker: t ?? undefined, since_hours: 24, limit: t ? 60 : 120 }));
-  if (!f || !f.count) return t ? `${t} options flow (24h): no large prints recorded.` : null;
+  const f = await within(getFlowTapeSummary({ ticker: t ?? undefined, since_hours: 72, limit: t ? 60 : 120 }));
+  if (!f || !f.count) return t ? `${t} options flow (last 3 days): no large prints recorded.` : null;
   const skew = f.pull_skew?.call_pct != null ? `, ${Math.round(f.pull_skew.call_pct)}% call premium` : "";
-  const head = `${t ?? "Market"} options flow (last 24h, ${f.count} large prints, ${money(f.total_premium)} premium${skew})`;
+  const head = `${t ?? "Market"} options flow (last 3 days, ${f.count} large prints, ${money(f.total_premium)} premium${skew})`;
   if (!t) {
     const top = f.top_tickers.slice(0, 6).map((x) => `${x.ticker} ${money(x.premium)}`).join(", ");
     return `${head}. Most premium: ${top}.`;
@@ -69,6 +70,9 @@ export async function buildLiveContext(q: string): Promise<string> {
     Promise.all(flowFor.map(flow)),
   ]);
   const lines = [...q1, ...g, ...f].filter((x): x is string => Boolean(x));
+  console.log(
+    `[network-search] live: ${focus.join(",")} quotes ${q1.length}/${focus.length}, gex ${g.filter(Boolean).length}/${gexFor.length}, flow ${f.filter(Boolean).length}/${flowFor.length}`
+  );
   if (!lines.length) return "";
   const at = new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return `LIVE market data (pulled ${at} ET; quotes may be delayed):\n${lines.join("\n")}`;

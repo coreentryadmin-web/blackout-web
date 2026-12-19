@@ -1,6 +1,7 @@
 import {
   discordAuthorStats,
   discordIndexStatus,
+  isBotName,
   recentDiscordMessages,
   type DiscordHit,
 } from "@/lib/discord-index/store";
@@ -30,10 +31,11 @@ async function build(): Promise<NetworkPulse> {
     discordIndexStatus(),
     discordAuthorStats(31, TRADING_CHANNELS).catch(() => []),
     recentDiscordMessages(7, 400, TRADING_CHANNELS).catch(() => [] as DiscordHit[]),
-    recentDiscordMessages(3, 40).catch(() => [] as DiscordHit[]),
+    recentDiscordMessages(3, 150).catch(() => [] as DiscordHit[]),
   ]);
 
   const wins = trades
+    .filter((m) => !isBotName(m.author_name))
     .map((m) => ({
       m,
       w:
@@ -50,6 +52,7 @@ async function build(): Promise<NetworkPulse> {
     .map(({ m, w }) => ({ author: m.author_name, label: w.label, contract: w.contract, channel: m.channel_name, url: url(m), at: m.created_at }));
 
   const feed = recent
+    .filter((m) => !isBotName(m.author_name))
     .map((m) => ({
       id: m.id,
       author: m.author_name,
