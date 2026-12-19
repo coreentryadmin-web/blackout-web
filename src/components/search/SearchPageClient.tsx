@@ -12,6 +12,8 @@ type Answer = { answer: string; sources: Source[]; ai: boolean };
 type Turn = { id: number; q: string; state: "loading" | "done" | "error" | "denied"; result?: Answer };
 type Mode = "All" | "Traders" | "Today" | "Tools";
 
+const DEX_URL = "https://dexscreener.com/solana/8THZ69JP2ErZuHVj4G5rcwkFfsQafp5mQsaoQReApump";
+
 const MODES: Mode[] = ["All", "Traders", "Today", "Tools"];
 const STEPS = ["Searching Discord", "Reading posts", "Checking guides", "Writing answer"];
 
@@ -434,6 +436,29 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
           </div>
         </aside>
       </div>
+      <section className={s.dex}>
+        <div className={s.dexHead}>
+          <div className={s.dexTitle}>
+            <NetworkIcon size={26} />
+            $NETWORK <small className={s.mono}>LIVE CHART</small>
+          </div>
+          <div className={s.dexLinks}>
+            <a href={DEX_URL} target="_blank" rel="noopener noreferrer">
+              DexScreener ↗
+            </a>
+            <a className={s.dexBuy} href="https://www.networkyournetworth.com/#top" target="_blank" rel="noopener noreferrer">
+              Buy $NETWORK
+            </a>
+          </div>
+        </div>
+        <iframe
+          className={s.dexFrame}
+          src={`${DEX_URL}?embed=1&theme=dark&trades=0&info=0`}
+          title="$NETWORK live chart on DexScreener"
+          loading="lazy"
+        />
+      </section>
+
       <div className={s.adbox}>
         <div className={s.adTxt}>
           <div className={`${s.adK} ${s.mono}`}>AD SPACE · AVAILABLE</div>
