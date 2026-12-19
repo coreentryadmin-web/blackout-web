@@ -153,7 +153,7 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
       if (!q || busy) return;
       const id = nextId.current++;
       setQuery("");
-      setTurns((ts) => [{ id, q, state: "loading" }, ...ts].slice(0, 8));
+      setTurns((ts): Turn[] => [{ id, q, state: "loading" as const }, ...ts].slice(0, 8));
       window.history.replaceState(null, "", `/search?q=${encodeURIComponent(q)}`);
       requestAnimationFrame(() => threadRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       const patch = (p: Partial<Turn>) => setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
@@ -250,13 +250,13 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
                 NETWORK · SEARCH ENGINE
               </div>
               <h1 className={s.title}>
-                The whole desk,
+                Your network is
                 <br />
-                <em>one question away.</em>
+                <em>your net worth.</em>
               </h1>
               <p className={s.lede}>
-                Ask about traders, today&apos;s plays, or any BLACKOUT tool. NETWORK reads every Discord channel and guide,
-                then answers with receipts.
+                Ask who&apos;s printing, what hit today, or how any BLACKOUT tool works. NETWORK reads every Discord channel
+                and guide, and every answer comes with the receipts.
               </p>
               <form
                 className={s.box}
