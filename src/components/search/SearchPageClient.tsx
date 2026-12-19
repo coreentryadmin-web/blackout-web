@@ -432,6 +432,19 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
               )}
             </div>
           </div>
+          <div className={s.adbox}>
+            <div className={`${s.adK} ${s.mono}`}>AD SPACE · AVAILABLE</div>
+            <h3 className={s.adT}>Showcase your business here</h3>
+            <p className={s.adD}>Put your brand in front of the options traders who use BLACKOUT every day.</p>
+            <ul className={s.adL}>
+              <li>Search page</li>
+              <li>Discord</li>
+            </ul>
+            <a className={s.adBtn} href="mailto:support@blackouttrades.com?subject=Advertising%20inquiry">
+              Advertise with us →
+            </a>
+            <span className={`${s.adMail} ${s.mono}`}>support@blackouttrades.com</span>
+          </div>
         </aside>
       </div>
     </div>

@@ -635,6 +635,64 @@
   color: var(--muted);
 }
 
+/* advertise box */
+.adbox {
+  border: 1px dashed rgba(47, 213, 140, 0.45);
+  border-radius: 18px;
+  padding: 18px;
+  background: radial-gradient(260px 140px at 100% 0%, rgba(47, 213, 140, 0.16), transparent 70%), rgba(4, 12, 8, 0.85);
+}
+.adK {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--nw);
+}
+.adT {
+  margin: 10px 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.adD {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.adL {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.adL li {
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.adBtn {
+  display: inline-flex;
+  margin-top: 14px;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 800;
+  font-size: 14px;
+  color: #03120a;
+  text-decoration: none;
+  background: linear-gradient(180deg, #46e8a0, #10b981);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.4);
+}
+.adMail {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .track,
   .box::before,
