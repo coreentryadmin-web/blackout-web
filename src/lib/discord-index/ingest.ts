@@ -1,3 +1,5 @@
+import { discordAvatarUrl, roleColorHex } from "./avatar";
+import { upsertMembers, upsertRoles, type StoredMember } from "./members";
 import {
   getChannelSync,
   saveChannelSync,
@@ -159,6 +161,60 @@ export async function syncChannel(ch: RawChannel): Promise<number> {
   return stored;
 }
 
+
+type RawRole = { id: string; name: string; color: number; position: number };
+type RawMember = {
+  user: RawAuthor & { avatar?: string | null };
+  nick?: string | null;
+  avatar?: string | null;
+  roles: string[];
+  joined_at?: string | null;
+};
+
+const MEMBER_SYNC_MS = 30 * 60_000;
+let lastMemberSync = 0;
+
+/** Profile pictures, display names and roles for NETWORK trader cards. Every 30 min. */
+export async function syncMembers(): Promise<number> {
+  const g = guildId();
+  const roles = await discordGet<RawRole[]>(`/guilds/${g}/roles`);
+  const roleList = roles.body ?? [];
+  await upsertRoles(roleList.map((r) => ({ id: r.id, name: r.name, color: roleColorHex(r.color), position: r.position })));
+  const byId = new Map(roleList.map((r) => [r.id, r]));
+
+  let after = "0";
+  let total = 0;
+  for (let page = 0; page < 50; page++) {
+    const r = await discordGet<RawMember[]>(`/guilds/${g}/members?limit=1000&after=${after}`);
+    const list = r.body ?? [];
+    if (!list.length) break;
+    const rows: StoredMember[] = list
+      .filter((m) => !m.user.bot)
+      .map((m) => {
+        const top = m.roles
+          .map((id) => byId.get(id))
+          .filter((x): x is RawRole => Boolean(x && x.color))
+          .sort((a, b) => b.position - a.position)[0];
+        return {
+          id: m.user.id,
+          username: m.user.username,
+          display_name: m.nick || m.user.global_name || m.user.username,
+          avatar_url: discordAvatarUrl({ guildId: g, userId: m.user.id, guildAvatar: m.avatar, userAvatar: m.user.avatar }),
+          banner_color: top ? roleColorHex(top.color) : null,
+          role_ids: m.roles,
+          joined_at: m.joined_at ?? null,
+        };
+      });
+    await upsertMembers(rows);
+    total += rows.length;
+    after = list[list.length - 1].user.id;
+    if (list.length < 1000) break;
+  }
+  lastMemberSync = Date.now();
+  console.log(`[discord-index] synced ${total} members, ${roleList.length} roles`);
+  return total;
+}
+
 let running = false;
 let started = false;
 
@@ -177,6 +233,12 @@ async function cycle(): Promise<void> {
       }
     }
     if (total > 0) console.log(`[discord-index] stored ${total} messages across ${channels.length} channels`);
+    if (Date.now() - lastMemberSync > MEMBER_SYNC_MS) {
+      await syncMembers().catch((e) => {
+        lastMemberSync = Date.now(); // don't hammer on failure; retry next window
+        console.warn("[discord-index] member sync failed:", e instanceof Error ? e.message : e);
+      });
+    }
   } catch (e) {
     console.warn("[discord-index] cycle failed:", e instanceof Error ? e.message : e);
   } finally {
