@@ -3,6 +3,9 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import { HOME_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { MARKETING_PRODUCTS, marketingModulesHeadline, marketingProductCount, premiumPricingPerks } from "@/lib/marketing/products";
+
+/** Homepage product carousel. SPX Slayer is hidden from the site for now. */
+const HOME_CARDS = MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 import { MARKETING_DATA_FRESHNESS } from "@/lib/marketing/product-manifest";
 import { IMAGES, MARKETING_MODULE_GALLERY } from "@/lib/images";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
@@ -126,7 +129,7 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
         {/* Carousel */}
         <div className="cmd-carousel-wrap">
           <div className="cmd-track" id="cmd-track">
-            {MARKETING_PRODUCTS.map((m) => (
+            {HOME_CARDS.map((m, idx) => (
               <article key={m.id} className="cmd-card" style={{ "--ac": m.accent } as CSSProperties}>
                 <div className="cmd-ring" aria-hidden="true">
                   <div className="cmd-ring-track" />
@@ -162,7 +165,7 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
                 </div>
                 <div className="cmd-body">
                   <div className="cmd-top">
-                    <span className="cmd-num">{String(m.index).padStart(2, "0")}</span>
+                    <span className="cmd-num">{String(idx + 1).padStart(2, "0")}</span>
                     <span className="cmd-tag">{m.tag}</span>
                     <span className="cmd-aud">{m.audience}</span>
                     {m.launchStatus === "soon" && (
@@ -200,7 +203,7 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
           <div className="cmd-nav">
             <button className="cmd-arrow" id="cmd-prev" aria-label="Previous">&#8249;</button>
             <div className="cmd-dots" id="cmd-dots">
-              {MARKETING_PRODUCTS.map((_, i) => (
+              {HOME_CARDS.map((_, i) => (
                 <span key={i} className={`cmd-dot${i === 0 ? " active" : ""}`} />
               ))}
             </div>
