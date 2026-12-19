@@ -1,5 +1,6 @@
 import { discordAvatarUrl, roleColorHex } from "./avatar";
 import { upsertMembers, upsertRoles, type StoredMember } from "./members";
+import { readScreenshots } from "./screenshot-reads";
 import {
   getChannelSync,
   saveChannelSync,
@@ -239,6 +240,7 @@ async function cycle(): Promise<void> {
         console.warn("[discord-index] member sync failed:", e instanceof Error ? e.message : e);
       });
     }
+    await readScreenshots().catch((e) => console.warn("[discord-index] screenshot reads failed:", e instanceof Error ? e.message : e));
   } catch (e) {
     console.warn("[discord-index] cycle failed:", e instanceof Error ? e.message : e);
   } finally {

@@ -10,6 +10,8 @@ export type TraderMsg = {
   channel_name: string;
   content: string;
   created_at: string;
+  /** AI read of an attached P&L screenshot, when there is one. */
+  image_read?: { is_pnl: boolean; percent: number | null; dollars: number | null; outcome: "win" | "loss" | "unknown"; tickers: string[] } | null;
 };
 
 export type TraderStats = {
@@ -76,6 +78,14 @@ export function computeTraderStats(msgs: TraderMsg[], now = new Date(), sparkDay
     const spark = new Array(sparkDays).fill(0);
     for (const m of list) {
       const p = parsePost(m.content);
+      const img = m.image_read;
+      if (img?.is_pnl) {
+        if (img.percent != null) p.pcts.push(img.percent);
+        if (img.dollars != null && img.dollars > 0) p.money.push(img.dollars);
+        if (img.outcome === "win" || (img.percent ?? 0) > 0 || (img.dollars ?? 0) > 0) p.win = true;
+        if (img.outcome === "loss" && !p.win) p.loss = true;
+        for (const t of img.tickers) if (!p.contracts.some((c) => c.ticker === t)) tickerCount.set(t, (tickerCount.get(t) ?? 0) + 1);
+      }
       for (const c of p.contracts) {
         tickerCount.set(c.ticker, (tickerCount.get(c.ticker) ?? 0) + 1);
         if (c.side === "C") calls++; else puts++;

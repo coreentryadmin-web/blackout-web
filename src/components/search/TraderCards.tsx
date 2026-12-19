@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import s from "./TraderCards.module.css";
+import { avatarAccent } from "./avatar-color";
 
 type Trader = {
   id: string;
@@ -35,11 +36,81 @@ function Spark({ v, c }: { v: number[]; c: string }) {
 const initials = (n: string) =>
   n.replace(/[^A-Za-z ]/g, "").split(" ").filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 
-function Avatar({ t }: { t: Trader }) {
+function Avatar({ t, onColor }: { t: Trader; onColor: (c: string) => void }) {
   const [broken, setBroken] = useState(false);
   if (!t.avatarUrl || broken) return <div className={s.initials}>{initials(t.name)}</div>;
-  // eslint-disable-next-line @next/next/no-img-element -- Discord CDN avatar; remotePatterns stays empty on purpose
-  return <img className={s.avatar} src={t.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- Discord CDN avatar; remotePatterns stays empty on purpose
+    <img
+      className={s.avatar}
+      src={t.avatarUrl}
+      alt=""
+      loading="lazy"
+      crossOrigin="anonymous"
+      referrerPolicy="no-referrer"
+      onLoad={(e) => {
+        const c = avatarAccent(e.currentTarget);
+        if (c) onColor(c);
+      }}
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
+function Card({ t, rank, onAsk }: { t: Trader; rank: number; onAsk: (q: string) => void }) {
+  const [color, setColor] = useState(t.color);
+  return (
+    <article className={s.card} style={{ ["--c" as string]: color }}>
+      <div className={s.banner} />
+      <div className={s.avatarWrap}>
+        <Avatar t={t} onColor={setColor} />
+      </div>
+      <div className={s.body}>
+        <div className={s.name}>
+          {t.name}
+          {rank < 5 && <span className={s.top}>TOP 5</span>}
+        </div>
+        {t.username && <div className={s.user}>{t.username}</div>}
+        <div className={s.meta}>
+          #{t.topChannel} · {t.postsToday ? `${t.postsToday} posts today` : "quiet today"}
+        </div>
+        <div className={s.bio}>{t.latest ?? "No recent posts."}</div>
+        <div className={s.stats}>
+          <div className={s.stat}>
+            <div className={s.statV}>{t.posts}</div>
+            <div className={s.statK}>POSTS</div>
+          </div>
+          <div className={s.stat}>
+            <div className={`${s.statV} ${s.up}`}>{t.winPct == null ? "—" : `${t.winPct}%`}</div>
+            <div className={s.statK}>WIN POSTS</div>
+          </div>
+          <div className={s.stat}>
+            <div className={`${s.statV} ${s.up}`}>{t.best ?? "—"}</div>
+            <div className={s.statK}>BEST</div>
+          </div>
+        </div>
+        <Spark v={t.spark} c={color} />
+        <div className={s.chips}>
+          {t.roles.map((r) => (
+            <span key={r.name} className={s.chip}>
+              <i className={s.dot} style={{ background: r.color ?? "#80848e" }} />
+              {r.name}
+            </span>
+          ))}
+          {t.moreRoles > 0 && <span className={s.chip}>+{t.moreRoles}</span>}
+          {t.tickers.map((k) => (
+            <span key={k} className={`${s.chip} ${s.tick}`}>{k}</span>
+          ))}
+        </div>
+        <a className={s.msg} href={t.discordUrl} target="_blank" rel="noopener noreferrer">
+          <span>Message @{t.name}</span>💬
+        </a>
+        <button type="button" className={s.view} onClick={() => onAsk(`What has ${t.name} been trading?`)}>
+          View trades
+        </button>
+      </div>
+    </article>
+  );
 }
 
 export function TraderCards({ onAsk }: { onAsk: (q: string) => void }) {
@@ -67,56 +138,7 @@ export function TraderCards({ onAsk }: { onAsk: (q: string) => void }) {
       </div>
       <div className={s.grid}>
         {traders.map((t, i) => (
-          <article key={t.id} className={s.card} style={{ ["--c" as string]: t.color }}>
-            <div className={s.banner} />
-            <div className={s.avatarWrap}>
-              <Avatar t={t} />
-            </div>
-            <div className={s.body}>
-              <div className={s.name}>
-                {t.name}
-                {i < 5 && <span className={s.top}>TOP 5</span>}
-              </div>
-              {t.username && <div className={s.user}>{t.username}</div>}
-              <div className={s.meta}>
-                #{t.topChannel} · {t.postsToday ? `${t.postsToday} posts today` : "quiet today"}
-              </div>
-              <div className={s.bio}>{t.latest ?? "No recent posts."}</div>
-              <div className={s.stats}>
-                <div className={s.stat}>
-                  <div className={s.statV}>{t.posts}</div>
-                  <div className={s.statK}>POSTS</div>
-                </div>
-                <div className={s.stat}>
-                  <div className={`${s.statV} ${s.up}`}>{t.winPct == null ? "—" : `${t.winPct}%`}</div>
-                  <div className={s.statK}>WIN POSTS</div>
-                </div>
-                <div className={s.stat}>
-                  <div className={`${s.statV} ${s.up}`}>{t.best ?? "—"}</div>
-                  <div className={s.statK}>BEST</div>
-                </div>
-              </div>
-              <Spark v={t.spark} c={t.color} />
-              <div className={s.chips}>
-                {t.roles.map((r) => (
-                  <span key={r.name} className={s.chip}>
-                    <i className={s.dot} style={{ background: r.color ?? "#80848e" }} />
-                    {r.name}
-                  </span>
-                ))}
-                {t.moreRoles > 0 && <span className={s.chip}>+{t.moreRoles}</span>}
-                {t.tickers.map((k) => (
-                  <span key={k} className={`${s.chip} ${s.tick}`}>{k}</span>
-                ))}
-              </div>
-              <a className={s.msg} href={t.discordUrl} target="_blank" rel="noopener noreferrer">
-                <span>Message @{t.name}</span>💬
-              </a>
-              <button type="button" className={s.view} onClick={() => onAsk(`What has ${t.name} been trading?`)}>
-                View trades
-              </button>
-            </div>
-          </article>
+          <Card key={t.id} t={t} rank={i} onAsk={onAsk} />
         ))}
       </div>
     </section>

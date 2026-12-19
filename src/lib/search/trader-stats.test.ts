@@ -39,3 +39,21 @@ test("aggregates per trader and ranks by wins then posts", () => {
   assert.equal(second.name, "Talker");
   assert.equal(second.winPct, null);
 });
+
+test("screenshot reads count toward wins and best close", () => {
+  const now = new Date("2026-12-19T18:00:00Z");
+  const [t] = computeTraderStats(
+    [
+      { author_id: "k", author_name: "Kitty", channel_name: "kitty", content: "", created_at: "2026-12-19T15:00:00Z", image_read: { is_pnl: true, percent: 64, dollars: 820, outcome: "win", tickers: ["SPY"] } },
+      { author_id: "k", author_name: "Kitty", channel_name: "kitty", content: "runner", created_at: "2026-12-18T15:00:00Z", image_read: { is_pnl: true, percent: -30, dollars: -100, outcome: "loss", tickers: [] } },
+      { author_id: "k", author_name: "Kitty", channel_name: "kitty", content: "gm", created_at: "2026-12-18T14:00:00Z", image_read: { is_pnl: false, percent: null, dollars: null, outcome: "unknown", tickers: [] } },
+      { author_id: "k", author_name: "Kitty", channel_name: "kitty", content: "QQQ 500C +20%", created_at: "2026-12-17T14:00:00Z" },
+    ],
+    now
+  );
+  assert.equal(t.wins, 2);
+  assert.equal(t.losses, 1);
+  assert.equal(t.winPct, 67);
+  assert.equal(t.best, "+64%");
+  assert.ok(t.tickers.includes("SPY"));
+});

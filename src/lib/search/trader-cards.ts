@@ -18,13 +18,17 @@ const FALLBACK_COLORS = ["#2fd58c", "#fbbf24", "#8b9cff", "#f472b6", "#38bdf8", 
 
 export async function loadTraderCards(limit = 12, days = 30): Promise<TraderCard[]> {
   await ensureDiscordTables();
+  const hasReads = (await dbQuery<{ t: string | null }>(`SELECT to_regclass('discord_image_reads')::text AS t`)).rows[0]?.t;
   const r = await dbQuery<TraderMsg>(
-    `SELECT author_id, author_name, channel_name, content, created_at::text AS created_at
-       FROM discord_messages
-      WHERE created_at >= now() - ($1::int * interval '1 day')
-        AND channel_name ~* $2
-      ORDER BY created_at DESC
-      LIMIT 20000`,
+    hasReads
+      ? `SELECT m.author_id, m.author_name, m.channel_name, m.content, m.created_at::text AS created_at, ir.read AS image_read
+           FROM discord_messages m LEFT JOIN discord_image_reads ir ON ir.message_id = m.id
+          WHERE m.created_at >= now() - ($1::int * interval '1 day') AND m.channel_name ~* $2
+          ORDER BY m.created_at DESC LIMIT 20000`
+      : `SELECT author_id, author_name, channel_name, content, created_at::text AS created_at
+           FROM discord_messages
+          WHERE created_at >= now() - ($1::int * interval '1 day') AND channel_name ~* $2
+          ORDER BY created_at DESC LIMIT 20000`,
     [days, TRADING_CHANNELS]
   );
   const stats = computeTraderStats(r.rows);
