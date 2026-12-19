@@ -542,6 +542,55 @@ export async function anthropicText(
   }
 }
 
+/**
+ * One image + one text prompt → text answer. Same gate, client, spend ceiling and telemetry as
+ * anthropicText; used for reading screenshots (e.g. P&L posts for NETWORK trader cards).
+ */
+export async function anthropicVision(
+  image: { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" },
+  prompt: string,
+  maxTokens = 300,
+  options?: { model?: string; system?: string; timeoutMs?: number; maxRetries?: number }
+): Promise<string | null> {
+  if (!anthropicGateOpen(undefined)) return null;
+  const client = getClient();
+  if (!client) return null;
+  if (await isAiSpendCeilingTripped()) {
+    console.warn("[anthropic] daily AI spend ceiling reached — skipping anthropic-vision");
+    return null;
+  }
+  const model = resolveModel(options?.model);
+  const body: MessageCreateParamsNonStreaming = {
+    model,
+    max_tokens: maxTokens,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: image.mediaType, data: image.base64 } },
+          { type: "text", text: prompt },
+        ],
+      },
+    ],
+  };
+  if (options?.system) body.system = options.system;
+  const reqOpts: { timeout?: number; maxRetries?: number } = {};
+  if (options?.timeoutMs != null) reqOpts.timeout = options.timeoutMs;
+  if (options?.maxRetries != null) reqOpts.maxRetries = options.maxRetries;
+  try {
+    const data = await withTelemetry(
+      "anthropic-vision",
+      () => client.messages.create(body, reqOpts),
+      options?.maxRetries ?? DEFAULT_MAX_RETRIES
+    );
+    trackSpend(model, data.usage);
+    const block = data.content.find((c) => c.type === "text");
+    return block?.type === "text" ? block.text.trim() || null : null;
+  } catch {
+    return null;
+  }
+}
+
 export type AnthropicToolDef = {
   name: string;
   description: string;
