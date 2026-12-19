@@ -27,6 +27,13 @@ export function ensureDiscordTables(): Promise<void> {
       )`);
     await dbQuery(`CREATE INDEX IF NOT EXISTS discord_messages_search_idx ON discord_messages USING GIN (search)`);
     await dbQuery(`CREATE INDEX IF NOT EXISTS discord_messages_created_idx ON discord_messages (created_at DESC)`);
+    await dbQuery(`
+      CREATE TABLE IF NOT EXISTS discord_image_reads (
+        message_id TEXT PRIMARY KEY,
+        read JSONB,
+        error TEXT,
+        read_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`);
     await dbQuery(`CREATE INDEX IF NOT EXISTS discord_messages_channel_idx ON discord_messages (channel_id, created_at DESC)`);
     await dbQuery(`
       CREATE TABLE IF NOT EXISTS discord_channel_sync (
@@ -99,9 +106,17 @@ export async function saveChannelSync(s: ChannelSync & { channel_name: string })
 
 export type DiscordHit = Pick<StoredDiscordMessage, "id" | "channel_id" | "channel_name" | "author_name" | "content" | "created_at"> & {
   attachment_count: number;
+  /** What the posted screenshot shows, when NETWORK has read it. */
+  image_text: string | null;
+  /** Gain/loss percent read off a P&L screenshot. */
+  image_pct: number | null;
 };
 
-const HIT_COLS = `id, channel_id, channel_name, author_name, content, created_at, jsonb_array_length(attachments) AS attachment_count`;
+const HIT_COLS = `m.id, m.channel_id, m.channel_name, m.author_name, m.content, m.created_at,
+  jsonb_array_length(m.attachments) AS attachment_count,
+  r.read->>'summary' AS image_text,
+  CASE WHEN jsonb_typeof(r.read->'percent') = 'number' THEN (r.read->>'percent')::float8 END AS image_pct`;
+const HIT_FROM = `discord_messages m LEFT JOIN discord_image_reads r ON r.message_id = m.id`;
 
 export async function searchDiscordMessages(q: string, limit = 60, sinceDays?: number): Promise<DiscordHit[]> {
   const tsq = toOrTsQuery(q);
@@ -109,10 +124,10 @@ export async function searchDiscordMessages(q: string, limit = 60, sinceDays?: n
   await ensureDiscordTables();
   const r = await dbQuery<DiscordHit>(
     `SELECT ${HIT_COLS}
-       FROM discord_messages
-      WHERE search @@ to_tsquery('english', $1)
-        AND ($3::int IS NULL OR created_at >= now() - ($3::int * interval '1 day'))
-      ORDER BY ts_rank(search, to_tsquery('english', $1)) DESC, created_at DESC
+       FROM ${HIT_FROM}
+      WHERE m.search @@ to_tsquery('english', $1)
+        AND ($3::int IS NULL OR m.created_at >= now() - ($3::int * interval '1 day'))
+      ORDER BY ts_rank(m.search, to_tsquery('english', $1)) DESC, m.created_at DESC
       LIMIT $2`,
     [tsq, limit, sinceDays ?? null]
   );
@@ -123,25 +138,29 @@ export async function recentDiscordMessages(sinceDays: number, limit = 200, chan
   await ensureDiscordTables();
   const r = await dbQuery<DiscordHit>(
     `SELECT ${HIT_COLS}
-       FROM discord_messages
-      WHERE created_at >= now() - ($1::int * interval '1 day')
-        AND ($3::text IS NULL OR channel_name ~* $3)
-        AND (length(content) > 0 OR jsonb_array_length(attachments) > 0)
-      ORDER BY created_at DESC
+       FROM ${HIT_FROM}
+      WHERE m.created_at >= now() - ($1::int * interval '1 day')
+        AND ($3::text IS NULL OR m.channel_name ~* $3)
+        AND (length(m.content) > 0 OR jsonb_array_length(m.attachments) > 0)
+      ORDER BY m.created_at DESC
       LIMIT $2`,
     [sinceDays, limit, channelPattern ?? null]
   );
   return r.rows;
 }
 
-export async function discordAuthorStats(sinceDays: number, channelPattern: string): Promise<{ author_name: string; posts: number; with_images: number }[]> {
+export type AuthorStat = { author_name: string; posts: number; with_images: number; shot_wins: number; shot_losses: number };
+
+export async function discordAuthorStats(sinceDays: number, channelPattern: string): Promise<AuthorStat[]> {
   await ensureDiscordTables();
-  const r = await dbQuery<{ author_name: string; posts: number; with_images: number }>(
-    `SELECT author_name, count(*)::int AS posts,
-            count(*) FILTER (WHERE jsonb_array_length(attachments) > 0)::int AS with_images
-       FROM discord_messages
-      WHERE created_at >= now() - ($1::int * interval '1 day') AND channel_name ~* $2
-      GROUP BY author_name ORDER BY posts DESC LIMIT 25`,
+  const r = await dbQuery<AuthorStat>(
+    `SELECT m.author_name, count(*)::int AS posts,
+            count(*) FILTER (WHERE jsonb_array_length(m.attachments) > 0)::int AS with_images,
+            count(*) FILTER (WHERE r.read->>'outcome' = 'win')::int AS shot_wins,
+            count(*) FILTER (WHERE r.read->>'outcome' = 'loss')::int AS shot_losses
+       FROM ${HIT_FROM}
+      WHERE m.created_at >= now() - ($1::int * interval '1 day') AND m.channel_name ~* $2
+      GROUP BY m.author_name ORDER BY posts DESC LIMIT 25`,
     [sinceDays, channelPattern]
   );
   return r.rows;

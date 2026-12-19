@@ -1,5 +1,6 @@
 import { anthropicText, anthropicConfigured, COMMENTARY_MODEL } from "@/lib/providers/anthropic";
 import { searchSite, type SiteSearchHit } from "./site-index";
+import { buildLiveContext } from "./live-context";
 import { isTraderQuestion, questionWindowDays, renumberCitations, TRADING_CHANNELS } from "./ask-helpers";
 import {
   discordAuthorStats,
@@ -20,16 +21,22 @@ const discordUrl = (m: DiscordHit) => `https://discord.com/channels/${GUILD}/${m
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 16).replace("T", " ");
 
 function fmtMsg(m: DiscordHit, i: number): string {
-  const img = m.attachment_count > 0 ? ` [+${m.attachment_count} image]` : "";
+  const img = m.image_text
+    ? ` [screenshot: ${m.image_text}]`
+    : m.attachment_count > 0
+      ? ` [+${m.attachment_count} image, not read]`
+      : "";
   return `[D${i}] ${day(m.created_at)} UTC #${m.channel_name} @${m.author_name}: ${m.content.replace(/\s+/g, " ").slice(0, 500)}${img}`;
 }
 
 const SYSTEM = `You are NETWORK, the search assistant for BLACKOUT, an options-trading platform with a Discord community.
-Answer the user's question using ONLY the context provided: Discord messages (tagged [D#]) and BLACKOUT site pages (tagged [S#]).
+Answer the user's question using ONLY the context provided: Discord messages (tagged [D#]), BLACKOUT site pages (tagged [S#]) and, when present, a LIVE market data block.
 Rules:
 - Be concise and direct. Lead with the answer. Use a short markdown table when comparing traders or listing trades.
 - Cite the context you used inline like [D3] or [S1].
-- For "top trader" style questions, rank from posted results (gains, P&L, win posts). Say plainly that rankings are estimated from what members posted in Discord, and note when many posts are screenshots you can't read.
+- For "top trader" style questions, rank from posted results (gains, P&L, win posts, and screenshots NETWORK has read). Say plainly that rankings are estimated from what members posted in Discord. Only mention unread screenshots if many posts are marked "not read".
+- "[screenshot: ...]" is what a posted image showed. Treat it like the member's own words.
+- Use LIVE market data for current prices, gamma levels and options flow. Say it is live and give its time. Don't cite it with a tag.
 - If the context doesn't contain the answer, say so in one sentence and suggest a better question. Never invent trades, numbers or people.
 - Never give personal financial advice.`;
 
@@ -38,10 +45,11 @@ export async function answerQuestion(question: string): Promise<AskResult> {
   const days = questionWindowDays(q);
   const trader = isTraderQuestion(q);
 
-  const [hits, recent, stats] = await Promise.all([
+  const [hits, recent, stats, live] = await Promise.all([
     searchDiscordMessages(q, 50, trader ? Math.max(days, 7) : undefined).catch(() => [] as DiscordHit[]),
     trader ? recentDiscordMessages(days, 150, TRADING_CHANNELS).catch(() => [] as DiscordHit[]) : Promise.resolve([] as DiscordHit[]),
     trader ? discordAuthorStats(days, TRADING_CHANNELS).catch(() => []) : Promise.resolve([]),
+    buildLiveContext(q).catch(() => ""),
   ]);
   const site: SiteSearchHit[] = searchSite(q, 6);
 
@@ -52,7 +60,7 @@ export async function answerQuestion(question: string): Promise<AskResult> {
     ...msgs.map((m) => ({
       kind: "discord" as const,
       label: `#${m.channel_name} · @${m.author_name} · ${day(m.created_at)}`,
-      text: m.content.slice(0, 200) || (m.attachment_count ? "[image]" : ""),
+      text: m.content.slice(0, 200) || (m.image_text ? `📷 ${m.image_text}` : m.attachment_count ? "[image]" : ""),
       url: discordUrl(m),
     })),
     ...site.map((s) => ({ kind: "site" as const, label: `${s.kind} · ${s.title}`, text: s.description, url: s.href })),
@@ -73,8 +81,11 @@ export async function answerQuestion(question: string): Promise<AskResult> {
     `Question window: last ${days} day(s). Now: ${new Date().toISOString()}.`,
     stats.length
       ? `Posting activity in trading channels (last ${days}d):\n` +
-        stats.map((s) => `@${s.author_name}: ${s.posts} posts (${s.with_images} with images)`).join("\n")
+        stats
+          .map((s) => `@${s.author_name}: ${s.posts} posts (${s.with_images} with images; screenshots read as ${s.shot_wins} wins / ${s.shot_losses} losses)`)
+          .join("\n")
       : "",
+    live,
     msgs.length ? `Discord messages:\n${msgs.map((m, i) => fmtMsg(m, i + 1)).join("\n")}` : "Discord messages: none matched.",
     site.length ? `BLACKOUT site:\n${site.map((s, i) => `[S${i + 1}] ${s.title} (${s.href}): ${s.description}`).join("\n")}` : "",
   ]

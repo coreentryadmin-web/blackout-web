@@ -34,7 +34,15 @@ async function build(): Promise<NetworkPulse> {
   ]);
 
   const wins = trades
-    .map((m) => ({ m, w: parseWin(m.content) }))
+    .map((m) => ({
+      m,
+      w:
+        parseWin(m.content) ??
+        // Trades posted only as a P&L screenshot count once NETWORK has read the image.
+        (m.image_pct != null && m.image_pct > 0 && m.image_pct <= 5000
+          ? { label: `+${Math.round(m.image_pct * 10) / 10}%`, contract: null, score: m.image_pct }
+          : null),
+    }))
     .filter((x): x is { m: DiscordHit; w: NonNullable<ReturnType<typeof parseWin>> } => x.w !== null)
     .slice(0, 40)
     .sort((a, b) => b.w.score - a.w.score)

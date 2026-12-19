@@ -1,3 +1,4 @@
+import { readScreenshots } from "./screenshot-reads";
 import {
   getChannelSync,
   saveChannelSync,
@@ -192,4 +193,9 @@ export function ensureDiscordIndexer(): void {
   console.log(`[discord-index] starting — guild ${guildId()}, history ${backfillDays()} days`);
   void cycle();
   setInterval(() => void cycle(), POLL_MS).unref?.();
+  // Screenshot reads run on their own clock so slow image reads never delay message sync.
+  const reads = () =>
+    void readScreenshots().catch((e) => console.warn("[discord-index] screenshot reads failed:", e instanceof Error ? e.message : e));
+  setTimeout(reads, 20_000).unref?.();
+  setInterval(reads, POLL_MS).unref?.();
 }
