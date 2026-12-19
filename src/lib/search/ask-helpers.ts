@@ -25,9 +25,35 @@ export function isTraderQuestion(q: string): boolean {
 export function renumberCitations(answer: string, shownKeys: string[]): string {
   const pos = new Map(shownKeys.map((k, i) => [k, i + 1]));
   return answer
-    .replace(/\[(D|S)(\d+)\]/g, (_, kind: string, n: string) => {
-      const p = pos.get(`${kind}${n}`);
-      return p ? `[${p}]` : "";
+    .replace(/\[((?:[DS]\d+)(?:\s*[,–—-]\s*[DS]?\d+)*)\]/g, (_, inner: string) => {
+      // "[D3]", "[D3, D4]" and ranges like "[D31–D50]" → the shown cards among them.
+      const nums: string[] = [];
+      for (const part of inner.split(/\s*,\s*/)) {
+        const m = part.match(/^([DS])(\d+)(?:\s*[–—-]\s*[DS]?(\d+))?$/);
+        if (!m) continue;
+        const lo = Number(m[2]);
+        const hi = m[3] ? Math.min(Number(m[3]), lo + 60) : lo;
+        for (let n = lo; n <= hi; n++) {
+          const p = pos.get(`${m[1]}${n}`);
+          if (p && !nums.includes(`[${p}]`)) nums.push(`[${p}]`);
+        }
+      }
+      return nums.join("");
     })
     .replace(/[ \t]+([.,;:])/g, "$1");
+}
+
+/** Every context key the answer cites, in order: [D3], [D3, S1] and [D31–D50] all count. */
+export function citationKeys(answer: string): string[] {
+  const out: string[] = [];
+  for (const b of answer.matchAll(/\[((?:[DS]\d+)(?:\s*[,–—-]\s*[DS]?\d+)*)\]/g)) {
+    for (const part of b[1].split(/\s*,\s*/)) {
+      const m = part.match(/^([DS])(\d+)(?:\s*[–—-]\s*[DS]?(\d+))?$/);
+      if (!m) continue;
+      const lo = Number(m[2]);
+      const hi = m[3] ? Math.min(Number(m[3]), lo + 60) : lo;
+      for (let n = lo; n <= hi; n++) if (!out.includes(`${m[1]}${n}`)) out.push(`${m[1]}${n}`);
+    }
+  }
+  return out;
 }

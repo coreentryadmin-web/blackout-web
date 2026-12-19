@@ -116,6 +116,11 @@ const HIT_COLS = `m.id, m.channel_id, m.channel_name, m.author_name, m.content, 
   jsonb_array_length(m.attachments) AS attachment_count,
   r.read->>'summary' AS image_text,
   CASE WHEN jsonb_typeof(r.read->'percent') = 'number' THEN (r.read->>'percent')::float8 END AS image_pct`;
+/** Bot and webhook accounts (BlackOut-News, BlackOut Thermal, BlackOut Alert Bot…), Postgres regex. */
+export const BOT_NAME_PG = "(\\mbot\\M|^blackout)";
+/** Same rule for JS-side filtering. */
+export const isBotName = (name: string) => /\bbot\b|^blackout/i.test(name);
+
 const HIT_FROM = `discord_messages m LEFT JOIN discord_image_reads r ON r.message_id = m.id`;
 
 export async function searchDiscordMessages(q: string, limit = 60, sinceDays?: number): Promise<DiscordHit[]> {
@@ -153,15 +158,19 @@ export type AuthorStat = { author_name: string; posts: number; with_images: numb
 
 export async function discordAuthorStats(sinceDays: number, channelPattern: string): Promise<AuthorStat[]> {
   await ensureDiscordTables();
+  // People post under slightly different display names ("Trade monkey", "TRADEMONKEY🐒"), so
+  // group on letters/digits only and show the name they use most.
   const r = await dbQuery<AuthorStat>(
-    `SELECT m.author_name, count(*)::int AS posts,
+    `SELECT mode() WITHIN GROUP (ORDER BY m.author_name) AS author_name, count(*)::int AS posts,
             count(*) FILTER (WHERE jsonb_array_length(m.attachments) > 0)::int AS with_images,
             count(*) FILTER (WHERE r.read->>'outcome' = 'win')::int AS shot_wins,
             count(*) FILTER (WHERE r.read->>'outcome' = 'loss')::int AS shot_losses
        FROM ${HIT_FROM}
       WHERE m.created_at >= now() - ($1::int * interval '1 day') AND m.channel_name ~* $2
-      GROUP BY m.author_name ORDER BY posts DESC LIMIT 25`,
-    [sinceDays, channelPattern]
+        AND m.author_name !~* $3
+      GROUP BY coalesce(nullif(regexp_replace(lower(m.author_name), '[^a-z0-9]', '', 'g'), ''), m.author_name)
+      ORDER BY posts DESC LIMIT 25`,
+    [sinceDays, channelPattern, BOT_NAME_PG]
   );
   return r.rows;
 }
