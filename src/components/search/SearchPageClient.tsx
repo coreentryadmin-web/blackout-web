@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MiniMarkdown } from "./MiniMarkdown";
 import { NetworkIcon } from "./NetworkIcon";
+import { TraderCards } from "./TraderCards";
 
 type Source = { kind: "discord" | "site"; label: string; text: string; url: string };
 type Answer = { answer: string; sources: Source[]; ai: boolean };
@@ -25,6 +26,7 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
     if (!question || state === "loading") return;
     setQuery(question);
     setAsked(question);
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setResult(null);
     setState("loading");
     window.history.replaceState(null, "", `/search?q=${encodeURIComponent(question)}`);
@@ -47,7 +49,7 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10">
+    <div className="mx-auto w-full max-w-5xl px-4 py-10">
       <div className="flex items-center gap-4">
         <NetworkIcon size={56} />
         <div>
@@ -137,6 +139,7 @@ export function SearchPageClient({ initialQuery }: { initialQuery: string }) {
           )}
         </div>
       )}
+      {state !== "denied" && <TraderCards onAsk={(q) => void ask(q)} />}
     </div>
   );
 }
