@@ -301,10 +301,20 @@ export function ProductDeck({
         const d = Math.abs(r.left + r.width / 2 - mid);
         if (d < bd) { bd = d; best = i; }
       });
-      if (row.scrollLeft < 30) best = 0;
-      if (row.scrollLeft > m - 30) best = cards.length - 1;
+      if (m > 30 && row.scrollLeft < 30) best = 0;
+      if (m > 30 && row.scrollLeft > m - 30) best = cards.length - 1;
       tabBtns.forEach((t, i) => t.classList.toggle("pd-on", i === best));
     };
+    // Land centered: when the cards are wider than the screen, start with the middle card
+    // (Night Hawk) in the center instead of pinned to the left edge.
+    const center = () => {
+      const mid = cards[Math.floor(cards.length / 2)];
+      if (!mid || row.scrollWidth <= row.clientWidth) return;
+      const r = mid.getBoundingClientRect();
+      const rr = row.getBoundingClientRect();
+      row.scrollLeft += r.left + r.width / 2 - (rr.left + row.clientWidth / 2);
+    };
+    center();
     const onScroll = () => requestAnimationFrame(sync);
     row.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", sync);
