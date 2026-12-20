@@ -1,12 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
-import type { CSSProperties } from "react";
 import { HOME_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { MARKETING_PRODUCTS, marketingModulesHeadline, marketingProductCount, premiumPricingPerks } from "@/lib/marketing/products";
-import { NetworkIcon } from "@/components/search/NetworkIcon";
-import { MeridianTimeline } from "./MeridianTimeline";
+import { ProductDeck } from "./product-deck/ProductDeck";
 import { MARKETING_DATA_FRESHNESS } from "@/lib/marketing/product-manifest";
-import { IMAGES, MARKETING_MODULE_GALLERY } from "@/lib/images";
+import { IMAGES } from "@/lib/images";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
 import { SITE } from "@/lib/site";
 import { WHOP_CHECKOUT } from "@/lib/whop-checkout";
@@ -113,154 +111,22 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
 
       <div className="node" aria-hidden="true" />
 
-      {/* ═══ §2 COMMAND MODULES — APPLE KEYNOTE CAROUSEL ═══ */}
-      <section className="sec-cmd" id="modules">
-        {/* Atmospheric background layer */}
-        <div className="cmd-atmos">
-          <canvas id="cmd-bg" />
-          <div className="cmd-glow" />
-        </div>
-
-        {/* Dominating headline */}
-        <div className="cmd-header">
-          <span className="kk"><span className="dot" />Every product, in depth</span>
-          <h2>{modulesHeadline}<br /><span className="gt">One edge.</span></h2>
-          <p className="cmd-sub">Each product is a full desk — purpose-built for one dimension of the tape, unified by BlackOut Intelligence. Full Desk includes every product — no per-product add-ons.</p>
-        </div>
-
-        {/* Carousel */}
-        <div className="cmd-carousel-wrap">
-          <div className="cmd-track" id="cmd-track">
-            {HOME_CARDS.map((m, idx) => (
-              <article key={m.id} className="cmd-card" style={{ "--ac": m.accent } as CSSProperties}>
-                <div className="cmd-ring" aria-hidden="true">
-                  <div className="cmd-ring-track" />
-                </div>
-                <div className="cmd-ring-glow" aria-hidden="true" />
-                <div className="cmd-ring-bloom" aria-hidden="true" />
-                <div className="cmd-chrome">
-                  <div className="cmd-chrome-dots"><span /><span /><span /></div>
-                  <span className="cmd-chrome-title">{m.label} &middot; live desk</span>
-                </div>
-                <div className="cmd-visual">
-                  {m.id === "meridian" ? (
-                    <MeridianTimeline />
-                  ) : MARKETING_MODULE_GALLERY[m.id].length > 1 ? (
-                    <div className="cmd-gallery">
-                      <div className="gal-track">
-                        {MARKETING_MODULE_GALLERY[m.id].map((img, j) => (
-                          <div key={j} className={`gal-slide${j === 0 ? " gal-active" : ""}`}>
-                            <Image className="cmd-img" src={img} alt={`${m.label} screenshot ${j + 1}`} fill sizes="(max-width: 480px) 300px, (max-width: 768px) 360px, 520px" loading="lazy" />
-                          </div>
-                        ))}
-                      </div>
-                      <button className="gal-arrow gal-prev" aria-label="Previous">&#8249;</button>
-                      <button className="gal-arrow gal-next" aria-label="Next">&#8250;</button>
-                      <div className="gal-dots">
-                        {MARKETING_MODULE_GALLERY[m.id].map((_, j) => (
-                          <span key={j} className={`gal-dot${j === 0 ? " gal-dot-active" : ""}`} />
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <Image className="cmd-img" src={MARKETING_MODULE_GALLERY[m.id][0]} alt={`${m.label} screenshot`} fill sizes="(max-width: 480px) 300px, (max-width: 768px) 360px, 520px" loading="lazy" />
-                  )}
-                  <div className="cmd-scan" aria-hidden="true" />
-                </div>
-                <div className="cmd-body">
-                  <div className="cmd-top">
-                    <span className="cmd-num">{String(idx + 1).padStart(2, "0")}</span>
-                    <span className="cmd-tag">{m.tag}</span>
-                    <span className="cmd-aud">{m.audience}</span>
-                    {m.launchStatus === "soon" && (
-                      <span className="cmd-aud" style={{ color: m.accent, background: `${m.accent}1a` }}>Soon</span>
-                    )}
-                  </div>
-                  <div className="cmd-name">{m.label}</div>
-                  <div className="cmd-hl">{m.headline}</div>
-                  <div className="cmd-lede">{m.lede}</div>
-                  <ul className="cmd-bullets">
-                    {m.bullets.map((b) => <li key={b}>{b}</li>)}
-                  </ul>
-                  <div className="cmd-foot">
-                    <div className="cmd-stat">
-                      <span className="cmd-stat-v">{m.stat.k}</span>
-                      <span className="cmd-stat-k">{m.stat.v}</span>
-                    </div>
-                    <div className="cmd-actions">
-                      {m.learnHref !== m.href && (
-                        <Link href={m.learnHref} prefetch={false} className="cmd-learn">
-                          Read the guide
-                        </Link>
-                      )}
-                      <Link href={m.href} prefetch={false} className="cmd-cta">
-                        {m.launchStatus === "soon" ? "Get early access" : `Open ${m.label}`}
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            ))}
-            {/* NETWORK — AI search across the site and the Discord (admin-only for now) */}
-            <article className="cmd-card" style={{ "--ac": "#2fd58c" } as CSSProperties}>
-              <div className="cmd-ring" aria-hidden="true">
-                <div className="cmd-ring-track" />
-              </div>
-              <div className="cmd-ring-glow" aria-hidden="true" />
-              <div className="cmd-ring-bloom" aria-hidden="true" />
-              <div className="cmd-chrome">
-                <div className="cmd-chrome-dots"><span /><span /><span /></div>
-                <span className="cmd-chrome-title">NETWORK &middot; search engine</span>
-              </div>
-              <div
-                className="cmd-visual"
-                style={{ display: "grid", placeItems: "center", background: "radial-gradient(circle at 50% 45%, rgba(47,213,140,.18), transparent 60%), #050806" }}
-              >
-                <NetworkIcon size={170} />
-                <div className="cmd-scan" aria-hidden="true" />
-              </div>
-              <div className="cmd-body">
-                <div className="cmd-top">
-                  <span className="cmd-num">{String(HOME_CARDS.length + 1).padStart(2, "0")}</span>
-                  <span className="cmd-tag">AI search</span>
-                  <span className="cmd-aud">All traders</span>
-                  <span className="cmd-aud" style={{ color: "#2fd58c", background: "#2fd58c1a" }}>Soon</span>
-                </div>
-                <div className="cmd-name">NETWORK</div>
-                <div className="cmd-hl">Ask the desk anything — site, traders &amp; Discord results.</div>
-                <div className="cmd-lede">One search box for the whole BLACKOUT community. Ask in plain English and get an answer with links back to the exact Discord posts and guides it came from.</div>
-                <ul className="cmd-bullets">
-                  <li>Top traders and what they&apos;re trading</li>
-                  <li>Today&apos;s results, linked to the original Discord posts</li>
-                  <li>How every BLACKOUT tool works, in plain English</li>
-                </ul>
-                <div className="cmd-foot">
-                  <div className="cmd-stat">
-                    <span className="cmd-stat-v">AI</span>
-                    <span className="cmd-stat-k">answers with sources</span>
-                  </div>
-                  <div className="cmd-actions">
-                    <Link href="/pricing" prefetch={false} className="cmd-cta">
-                      Get early access
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </article>
-          </div>
-
-          {/* Navigation */}
-          <div className="cmd-nav">
-            <button className="cmd-arrow" id="cmd-prev" aria-label="Previous">&#8249;</button>
-            <div className="cmd-dots" id="cmd-dots">
-              {HOME_CARDS.map((_, i) => (
-                <span key={i} className={`cmd-dot${i === 0 ? " active" : ""}`} />
-              ))}
-              <span key="network" className="cmd-dot" />
-            </div>
-            <button className="cmd-arrow" id="cmd-next" aria-label="Next">&#8250;</button>
-          </div>
-        </div>
+      {/* ═══ §2 PRODUCTS — animated mini-desk cards ═══ */}
+      <section className="sec-pd" id="modules">
+        <ProductDeck
+          eyebrow="Every product, in depth"
+          headline={modulesHeadline}
+          sub="Each product is a full desk built for one part of the tape, all running on the same live data. Full Desk includes every product — no per-product add-ons."
+          guideLabel="Read the guide"
+          products={HOME_CARDS.map((m) => ({
+            id: m.id,
+            label: m.label,
+            accent: m.accent,
+            href: m.href,
+            // Meridian has no guide of its own yet (learnHref === href), so hide its guide button.
+            learnHref: m.learnHref !== m.href ? m.learnHref : undefined,
+          }))}
+        />
       </section>
 
       <div className="node" aria-hidden="true" />
