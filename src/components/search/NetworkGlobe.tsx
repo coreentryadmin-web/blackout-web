@@ -26,7 +26,7 @@ const CITIES: [string, number, number][] = [
 const HUBS = [0, 7, 13, 15];
 
 const RAD = Math.PI / 180;
-const vec = (lo: number, la: number): V3 => [Math.cos(la * RAD) * Math.cos(lo * RAD), Math.sin(la * RAD), Math.cos(la * RAD) * Math.sin(lo * RAD)];
+const vec = (lo: number, la: number): V3 => [Math.cos(la * RAD) * Math.cos(lo * RAD), Math.sin(la * RAD), -Math.cos(la * RAD) * Math.sin(lo * RAD)];
 
 function inPoly(lo: number, la: number, poly: [number, number][]) {
   let c = false;
@@ -59,7 +59,7 @@ function spherePoints() {
     const th = i * 2.399963;
     const v: V3 = [Math.cos(th) * r, y, Math.sin(th) * r];
     const la = Math.asin(v[1]) / RAD;
-    const lo = Math.atan2(v[2], v[0]) / RAD;
+    const lo = Math.atan2(-v[2], v[0]) / RAD;
     (LAND.some((p) => inPoly(lo, la, p)) ? land : sea).push(v);
   }
   points = { land, sea };
