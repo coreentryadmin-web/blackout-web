@@ -1,5 +1,6 @@
 import { fetchIndexMinuteBars, fetchIndexSnapshots, fetchStockMinuteBars, fetchStockSnapshots } from "@/lib/providers/polygon";
 import { getFlowTape } from "@/lib/platform/flow-service";
+import { etStamp } from "@/lib/largo/temporal/bar-session-date";
 import { buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, withHeat, type RadarFlowRow, type RadarPayload } from "./radar-build";
 
 /** The names on the Night Hawk radar: the Magnificent 7 plus SPX. */
@@ -45,7 +46,7 @@ async function build(): Promise<RadarPayload> {
     const q = INDEX.has(t) ? iq?.[t] : sq?.[t];
     return buildRadarTicker(t, q ? { price: q.price, change_pct: q.change_pct ?? null } : null, flowBy.get(t) ?? [], spark[t] ?? []);
   });
-  return { as_of: new Date().toISOString(), session_date: day, tickers: withHeat(tickers), signals: buildSignals(flows.flatMap(([t, rows]) => rows.map((r) => ({ ...r, radar: t }))), 24) };
+  return { as_of: etStamp(Date.now()) ?? "", session_date: day, tickers: withHeat(tickers), signals: buildSignals(flows.flatMap(([t, rows]) => rows.map((r) => ({ ...r, radar: t }))), 24) };
 }
 
 let cache: { at: number; value: RadarPayload } | null = null;
