@@ -141,7 +141,7 @@ type BoardGovernor = {
   would_halt?: string | null;
 };
 
-type BoardResponse = {
+export type BoardResponse = {
   available: boolean;
   degraded?: boolean;
   as_of?: string;
@@ -226,7 +226,7 @@ function largoHref(ticker: string, contract: string, entry: string): string {
 
 // ── merged play row (ledger = source of truth; fresh finds not yet persisted merge in) ──
 
-type PlayRow = {
+export type PlayRow = {
   ticker: string;
   direction: "long" | "short";
   strike: number | null;

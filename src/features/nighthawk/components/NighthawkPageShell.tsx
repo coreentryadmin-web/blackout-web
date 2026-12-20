@@ -3,15 +3,16 @@
 import dynamic from "next/dynamic";
 import { clsx } from "clsx";
 import { PageShell } from "@/components/ui";
-import { NighthawkRadarBackdrop } from "@/features/nighthawk/components/NighthawkRadarBackdrop";
 import { NightHawkDeskThemeProvider } from "@/features/nighthawk/components/NightHawkDeskThemeProvider";
 import { NightHawkLoadingSkeleton } from "@/features/nighthawk/components/NightHawkLoadingSkeleton";
 import { useIosNativeShell } from "@/hooks/useIosNativeShell";
 import type { NightHawkSeedProps } from "@/features/nighthawk/lib/nighthawk-seed-props";
 
-const NightHawkFeed = dynamic(
+// Night Hawk is 0DTE-only: the Command screen (Mag 7 radar + 0DTE plays) replaces the
+// old 0DTE / Swings / Legacy feed.
+const NightHawkCommand = dynamic(
   () =>
-    import("@/features/nighthawk/components/NightHawkFeed").then((m) => m.NightHawkFeed),
+    import("@/features/nighthawk/components/command/NightHawkCommand").then((m) => m.NightHawkCommand),
   {
     ssr: false,
     loading: () => <NightHawkLoadingSkeleton />,
@@ -19,7 +20,7 @@ const NightHawkFeed = dynamic(
 );
 
 /** /nighthawk page frame — radar ambient + v2 column polish. */
-export function NighthawkPageShell({ seed }: { seed?: NightHawkSeedProps | null }) {
+export function NighthawkPageShell(_props: { seed?: NightHawkSeedProps | null }) {
   const nativeShell = useIosNativeShell();
 
   return (
@@ -36,7 +37,6 @@ export function NighthawkPageShell({ seed }: { seed?: NightHawkSeedProps | null 
           nativeShell ? "nighthawk-page-shell-native" : "nighthawk-page-shell-fill"
         )}
       >
-        {!nativeShell && <NighthawkRadarBackdrop />}
         <div
           className={clsx(
             "nighthawk-page-root flex max-w-none flex-col",
@@ -46,7 +46,7 @@ export function NighthawkPageShell({ seed }: { seed?: NightHawkSeedProps | null 
           )}
         >
           {/* PageHeader removed — view toggle identifies the desk. */}
-          <NightHawkFeed seed={seed ?? null} />
+          <NightHawkCommand />
         </div>
       </PageShell>
     </NightHawkDeskThemeProvider>
