@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
 import { useZeroDteLiveMarks } from "@/features/nighthawk/hooks/useZeroDteLiveMarks";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
+import RunnerHunt from "./RunnerHunt";
 import { MagRadar } from "./MagRadar";
 import "./nighthawk-command.css";
 
@@ -444,6 +445,8 @@ export function NightHawkCommand() {
           <Detail r={selected} why={selected ? whyBy.get(selected.ticker) ?? null : null} />
         </div>
       </div>
+
+      <RunnerHunt />
     </div>
   );
 }

@@ -202,6 +202,19 @@ export const CRON_JOBS: CronJobDefinition[] = [
     description: "Warms 0DTE Command's earnings-match cache (readGridEarnings, relocated from the deleted classic-Grid tool) and runs its always-on scanner tick (warmZeroDteBoard) so zerodte_setup_log stays current",
   },
   {
+    key: "runner-hunt",
+    name: "Night Hawk Runner Hunt",
+    kind: "http",
+    path: "/api/cron/runner-hunt",
+    schedule_label: "~Every minute in market hours (in-app RTH leader; Railway runner-hunt-fn every 5 min as backup) + lazy tick while viewed",
+    schedule_cron_utc: "*/5 13-21 * * 1-5",
+    stale_after_min: 15,
+    weekdays_only: true,
+    market_hours_only: true,
+    description:
+      "Logs $1–$3 0DTE contracts that heavy options flow is hitting (SPX; TSLA/META 1–2% OTM, no 1–2 PM entries) and re-prices/grades each from its own minute bars so the panel's hit rate vs the 18% baseline is real",
+  },
+  {
     key: "zerodte-grade",
     name: "0DTE Ledger Grade",
     kind: "http",

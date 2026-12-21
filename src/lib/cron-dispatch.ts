@@ -26,6 +26,7 @@ import { GET as bieFullStateSnapshotGet } from "@/app/api/cron/bie-full-state-sn
 import { GET as swingActiveRefreshGet } from "@/app/api/cron/swing-active-refresh/route";
 import { GET as swingDiscoveryGet } from "@/app/api/cron/swing-discovery/route";
 import { GET as nighthawkEditionGet } from "@/app/api/cron/nighthawk-edition/route";
+import { GET as runnerHuntGet } from "@/app/api/cron/runner-hunt/route";
 
 export type CronHandler = (req: NextRequest) => Promise<Response>;
 
@@ -47,6 +48,9 @@ export const CRON_DISPATCH: Record<string, { handler: CronHandler; force: boolea
   "meridian-warm": { handler: meridianWarmGet, force: true },
   "desk-warm": { handler: deskWarmGet, force: true },
   "zerodte-warm": { handler: zerodteWarmGet, force: true },
+  // Night Hawk Runner Hunt — idempotent per (session, contract) insert + re-price; the in-app
+  // leader is its PRIMARY 1-minute driver (Railway cron floors at 5 min).
+  "runner-hunt": { handler: runnerHuntGet, force: false },
   // RTH-critical crons — safe to re-trigger during an incident (idempotent read+evaluate)
   "spx-evaluate": { handler: spxEvaluateGet, force: false },
   "market-regime-detector": { handler: marketRegimeGet, force: false },

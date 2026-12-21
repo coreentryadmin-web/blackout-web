@@ -39,6 +39,7 @@ const RUNNABLE_CRONS = new Set([
   "meridian-warm",
   "desk-warm",
   "zerodte-warm",
+  "runner-hunt",
   "spx-evaluate",
   "market-regime-detector",
   "spx-signal-observe",

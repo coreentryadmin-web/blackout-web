@@ -1,0 +1,20 @@
+# Railway config for the Runner-Hunt cron trigger (Night Hawk Runner Hunt backup tick).
+# The PRIMARY ~1-minute cadence is the in-app RTH warm leader (cron-dispatch.ts); Railway cron
+# floors at 5 min, so this is the backup that keeps the job firing if the leader stalls.
+# Live trigger is the runner-hunt-fn Railway Function (same route, same CRON_SECRET).
+[build]
+builder = "nixpacks"
+buildCommand = "echo 'cron trigger service: no app build needed'"
+watchPatterns = [
+  "scripts/hit-cron.mjs",
+  "railway.runner-hunt.toml",
+  "nixpacks.toml",
+]
+
+[deploy]
+startCommand = "CRON_HTTP_TIMEOUT_MS=60000 node scripts/hit-cron.mjs /api/cron/runner-hunt"
+# 13-21 UTC brackets the 9:30–16:00 ET session in both EDT and EST; the route self-gates to
+# market hours (and grades after 16:02 ET), so off-window fires are cheap no-ops.
+cronSchedule = "*/5 13-21 * * 1-5"
+restartPolicyType = "NEVER"
+numReplicas = 1

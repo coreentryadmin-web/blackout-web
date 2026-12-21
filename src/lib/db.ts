@@ -424,6 +424,32 @@ async function runMigrations(): Promise<void> {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     );
   `);
+  /* Night Hawk Runner Hunt: flow-flagged $1–$3 0DTE contracts, graded by real same-day peak.
+   * See src/lib/nighthawk/runner-hunt.ts. One row per contract per session (UNIQUE). */
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS nighthawk_runner_alerts (
+      id BIGSERIAL PRIMARY KEY,
+      session_date DATE NOT NULL,
+      occ TEXT NOT NULL,
+      underlying TEXT NOT NULL,
+      side TEXT NOT NULL,
+      strike NUMERIC NOT NULL,
+      entry_price NUMERIC NOT NULL,
+      flow_premium NUMERIC NOT NULL,
+      prints INTEGER NOT NULL,
+      otm_pct NUMERIC,
+      alerted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_price NUMERIC,
+      peak_price NUMERIC,
+      peak_at TIMESTAMPTZ,
+      graded BOOLEAN NOT NULL DEFAULT FALSE,
+      graded_at TIMESTAMPTZ,
+      UNIQUE (session_date, occ)
+    );
+  `);
+  await p.query(`
+    CREATE INDEX IF NOT EXISTS idx_runner_alerts_session ON nighthawk_runner_alerts (session_date DESC);
+  `);
   /* platform_meta: shared KV (key TEXT PK, value TEXT, updated_at). See platform-meta-keys.ts */
   await p.query(`
     CREATE TABLE IF NOT EXISTS spx_signal_log (

@@ -13,6 +13,7 @@ export const CRON_SERVICE_NAMES = {
   "gex-eod-snapshot": "GEX-EOD-Snapshot",
   "zerodte-warm": "ZeroDTE-Warm-Cron",
   "zerodte-grade": "ZeroDTE-Grade-Cron",
+  "runner-hunt": "runner-hunt-fn",
   "heatmap-warm": "heatmap-warm",
   "helix-signal-outcomes": "Helix-Signal-Outcomes",
   "meridian-warm": "Meridian-Warm",
