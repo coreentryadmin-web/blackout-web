@@ -1,4 +1,12 @@
-import { fetchIndexMinuteBars, fetchIndexSnapshots, fetchStockMinuteBars, fetchStockSnapshots } from "@/lib/providers/polygon";
+import {
+  fetchIndexDailyBars,
+  fetchIndexMinuteBars,
+  fetchIndexSnapshots,
+  fetchStockDailyBars,
+  fetchStockMinuteBars,
+  fetchStockSnapshots,
+} from "@/lib/providers/polygon";
+import { isEtCashRth } from "@/lib/et-market-hours";
 import { getFlowTape } from "@/lib/platform/flow-service";
 import { etStamp } from "@/lib/largo/temporal/bar-session-date";
 import { buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, withHeat, type RadarFlowRow, type RadarPayload } from "./radar-build";
@@ -26,12 +34,34 @@ async function sparklines(day: string): Promise<Record<string, number[]>> {
   return out;
 }
 
+type SessionClose = { price: number; change_pct: number | null };
+let dailyCache: { day: string; at: number; data: Record<string, SessionClose | null> } | null = null;
+
+/** Last completed session's close and % change vs the session before it, from daily bars.
+ *  Used outside cash hours, when the live snapshot only reports the (≈0) after-hours move. */
+async function sessionCloses(day: string): Promise<Record<string, SessionClose | null>> {
+  if (dailyCache && dailyCache.day === day && Date.now() - dailyCache.at < 10 * 60_000) return dailyCache.data;
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - 12 * 86_400_000).toISOString().slice(0, 10);
+  const out: Record<string, SessionClose | null> = {};
+  await Promise.all(
+    RADAR_TICKERS.map(async (t) => {
+      const bars = (await within(INDEX.has(t) ? fetchIndexDailyBars(`I:${t}`, from, day) : fetchStockDailyBars(t, from, day), 6_000)) ?? [];
+      const ok = bars.filter((b) => Number.isFinite(b.c) && b.c > 0);
+      const last = ok.at(-1);
+      const prev = ok.at(-2);
+      out[t] = last ? { price: last.c, change_pct: prev ? Number((((last.c - prev.c) / prev.c) * 100).toFixed(2)) : null } : null;
+    })
+  );
+  dailyCache = { day, at: Date.now(), data: out };
+  return out;
+}
+
 async function build(): Promise<RadarPayload> {
   const day = lastSessionDate(new Date());
   const stocks = RADAR_TICKERS.filter((t) => !INDEX.has(t));
   const [sq, iq, spark, flows] = await Promise.all([
     within(fetchStockSnapshots([...stocks]), 6_000),
-    within(fetchIndexSnapshots(["SPX"]), 6_000),
+    within(fetchIndexSnapshots(["I:SPX"]), 6_000),
     sparklines(day),
     Promise.all(
       RADAR_TICKERS.map(async (t) => {
@@ -42,9 +72,17 @@ async function build(): Promise<RadarPayload> {
     ),
   ]);
   const flowBy = new Map(flows);
+  const live = isEtCashRth(new Date());
+  const closes = live ? {} : await sessionCloses(day);
   const tickers = RADAR_TICKERS.map((t) => {
-    const q = INDEX.has(t) ? iq?.[t] : sq?.[t];
-    return buildRadarTicker(t, q ? { price: q.price, change_pct: q.change_pct ?? null } : null, flowBy.get(t) ?? [], spark[t] ?? []);
+    const snap = INDEX.has(t) ? iq?.[`I:${t}`] ?? iq?.[t] : sq?.[t];
+    const close = closes[t] ?? null;
+    const quote = live
+      ? snap ? { price: snap.price, change_pct: snap.change_pct ?? null } : null
+      : close
+        ? { price: snap?.price ?? close.price, change_pct: close.change_pct }
+        : snap ? { price: snap.price, change_pct: snap.change_pct ?? null } : null;
+    return buildRadarTicker(t, quote, flowBy.get(t) ?? [], spark[t] ?? []);
   });
   return { as_of: etStamp(Date.now()) ?? "", session_date: day, tickers: withHeat(tickers), signals: buildSignals(flows.flatMap(([t, rows]) => rows.map((r) => ({ ...r, radar: t }))), 24) };
 }
