@@ -1,6 +1,7 @@
 // Cron: Night Hawk Runner Hunt tick — logs flow-flagged $1–$3 0DTE contracts and re-prices /
-// grades them from their own minute bars. Fired every minute in market hours by the
-// runner-hunt-fn Railway function; the Night Hawk panel also drives a lazy tick while viewed.
+// grades them from their own minute bars. Driven ~every minute in market hours by the in-app RTH
+// warm leader (cron-dispatch.ts), with the runner-hunt-fn Railway function every 5 min as a
+// backup; the Night Hawk panel also drives a lazy tick while viewed.
 import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/market-api-auth";
 import { logCronRun } from "@/lib/cron-run";

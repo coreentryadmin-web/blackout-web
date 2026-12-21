@@ -39,6 +39,9 @@ export const RTH_WRITER_HEAL_AFTER_MIN: Record<string, number> = {
   "desk-warm": 1.5,
   "uw-cache-refresh": 4,
   "zerodte-warm": 4,
+  /** 1 min — Runner Hunt entry prices go stale fast on $1–$3 0DTE contracts; the Railway
+   *  trigger floors at 5 min, so the in-app leader is the primary minute cadence. */
+  "runner-hunt": 1,
   "flow-ingest": 4,
 };
 
