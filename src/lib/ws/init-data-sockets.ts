@@ -89,6 +89,10 @@ export function ensureDataSockets() {
   }
 
   void initFlowEventBridge();
+  // Keyless Nasdaq halt poll — keeps the G-11 halt read fresh when the UW halt WS isn't on the plan.
+  void import("@/lib/ws/rest-halt-feed")
+    .then(({ startRestHaltPoller }) => startRestHaltPoller())
+    .catch((err) => console.warn("[init-data-sockets] rest halt feed skipped (non-fatal):", err));
   initUwSocket();
   initPolygonSocket();
   // Once-per-deploy Cloudflare edge purge for the static marketing pages. Fired from

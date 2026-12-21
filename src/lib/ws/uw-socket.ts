@@ -71,6 +71,7 @@ import {
   warmClusterHaltsFromRedis,
 } from "@/lib/ws/halt-cluster-store";
 import { getUwCacheRedis } from "@/lib/providers/uw-shared-cache";
+import { getActiveRestHalts, isRestHaltSourceStale, warmRestHaltsFromRedis } from "./rest-halt-feed";
 import { isWsUpdatedAtFresh, wsUpdatedAtAgeMs } from "@/lib/ws/timestamp-freshness";
 import { inOptionsMarketHours } from "./options-socket";
 import {
@@ -1158,16 +1159,20 @@ function isUwHaltSourceStale(maxAgeMs = TRADING_HALT_CHANNEL_MAX_AGE_MS): boolea
 }
 
 export function isTradingHaltChannelStale(maxAgeMs = TRADING_HALT_CHANNEL_MAX_AGE_MS): boolean {
+  // Stale only when EVERY halt source is unavailable. Sources: UW trading_halts WS (needs UW API
+  // Advanced), Polygon/Massive LULD WS (needs a stocks-streaming plan), and the keyless Nasdaq
+  // trade-halt RSS poll (rest-halt-feed.ts) — the third keeps G-11 honest on plans without either.
+  if (!isRestHaltSourceStale(maxAgeMs)) return false;
   const uwStale = isUwHaltSourceStale(maxAgeMs);
   if (!luldWsEnabled()) return uwStale;
   const luldStale = isLuldHaltSourceStale(maxAgeMs);
-  // Stale only when BOTH halt sources are unavailable (LULD de-risks UW SPOF).
   return uwStale && luldStale;
 }
 
 /** Check if any watched symbol has an active trading halt. */
 export function hasActiveTradingHalt(symbols: readonly string[] = PLAY_HALT_WATCH_SYMBOLS): boolean {
   if (hasActiveLuldHalt(symbols)) return true;
+  if (getActiveRestHalts(symbols).length) return true;
   pruneExpiredHalts(tradingHaltsStore.halts, Date.now(), TRADING_HALT_MAX_AGE_MS);
   const watch = new Set(symbols.map((s) => s.toUpperCase()));
   for (const sym of Array.from(tradingHaltsStore.halts.keys())) {
@@ -1191,7 +1196,7 @@ export function shouldBlockForTradingHalt(
   if (opts?.failClosedOnStale !== false && isTradingHaltChannelStale()) {
     return {
       block: true,
-      reason: "Trading halt feed stale — entries blocked until UW halts channel recovers",
+      reason: "Trading halt feed stale — entries blocked until a halt source (UW, LULD or Nasdaq) recovers",
     };
   }
   return { block: false, reason: null };
@@ -1199,7 +1204,7 @@ export function shouldBlockForTradingHalt(
 
 /** List active halts for watched symbols (local ingest store + Redis cluster mirror). */
 export function getActiveTradingHalts(symbols: readonly string[] = PLAY_HALT_WATCH_SYMBOLS): TradingHaltEvent[] {
-  const luld = getActiveLuldHalts(symbols);
+  const luld = [...getActiveLuldHalts(symbols), ...getActiveRestHalts(symbols)];
   pruneExpiredHalts(tradingHaltsStore.halts, Date.now(), TRADING_HALT_MAX_AGE_MS);
   const watch = new Set(symbols.map((s) => s.toUpperCase()));
   const uw = Array.from(tradingHaltsStore.halts.values()).filter((h) => watch.has(h.symbol) && h.active);
@@ -1277,7 +1282,7 @@ export async function warmUwClusterFreshnessFromRedis(): Promise<void> {
 }
 
 async function warmUwClusterFreshnessFromRedisCore(): Promise<void> {
-  await warmClusterHaltsFromRedis();
+  await Promise.all([warmClusterHaltsFromRedis(), warmRestHaltsFromRedis()]);
   try {
     const redis = await getUwCacheRedis();
     if (!redis) return;
@@ -1302,6 +1307,7 @@ export function ensureUwClusterFreshnessPoller(): void {
   clusterFreshnessPollerStarted = true;
   void warmUwClusterFreshnessFromRedis();
   const poll = () => {
+    void warmRestHaltsFromRedis();
     void getUwCacheRedis()
       .then(async (redis) => {
         if (!redis) return;
