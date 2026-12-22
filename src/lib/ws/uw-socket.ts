@@ -72,6 +72,7 @@ import {
 } from "@/lib/ws/halt-cluster-store";
 import { getUwCacheRedis } from "@/lib/providers/uw-shared-cache";
 import { getActiveRestHalts, isRestHaltSourceStale, warmRestHaltsFromRedis } from "./rest-halt-feed";
+import { probeUwWsEntitlement } from "./uw-ws-entitlement";
 import { isWsUpdatedAtFresh, wsUpdatedAtAgeMs } from "@/lib/ws/timestamp-freshness";
 import { inOptionsMarketHours } from "./options-socket";
 import {
@@ -92,6 +93,10 @@ const CHANNEL_JOIN_NAME: Record<UwWsChannel, string> = Object.fromEntries(
 ) as Record<UwWsChannel, string>;
 
 const AUTH_FAILED_BACKOFF_MS = 5 * 60_000;
+/** A plan that does not include WebSockets won't change mid-session — re-check every 6h, not every 5 min. */
+const PLAN_REJECTED_BACKOFF_MS = 6 * 60 * 60_000;
+/** Consecutive closes that never reached onopen before we probe the handshake for the real status. */
+const NEVER_OPENED_PROBE_AFTER = 3;
 
 /**
  * May the cluster leader hold / (re)open the UW multiplex socket right now?
@@ -275,6 +280,8 @@ class UwSocketManager {
   private authenticated = new Map<UwWsChannel, boolean>();
   private channelState = new Map<UwWsChannel, ChannelState>();
   private authFailedUntil = 0;
+  private neverOpenedCloses = 0;
+  private entitlementProbeInFlight = false;
   private lastCloseReason: string | null = null;
   private authFailedLogged = false;
   private connectStarted = false;
@@ -299,6 +306,23 @@ class UwSocketManager {
       this.authFailedLogged = true;
       console.error(`[uw-socket] auth failed (${reason}) — check UW_API_KEY`);
     }
+    this.scheduleReconnect();
+  }
+
+  /** The UW key's plan does not include WebSockets (API Basic). Stop the reconnect storm for 6h;
+   *  REST flow ingest and the keyless halt feed (rest-halt-feed.ts) cover what the socket would. */
+  private markPlanRejected(status: number, reason: string) {
+    this.authFailedUntil = Date.now() + PLAN_REJECTED_BACKOFF_MS;
+    this.lastCloseReason = `HTTP ${status}: ${reason}`;
+    for (const ch of ALL_CHANNELS) {
+      this.authenticated.set(ch, false);
+      this.channelState.set(ch, "auth_failed");
+    }
+    this.joined.clear();
+    this.teardownSocket();
+    console.error(
+      `[uw-socket] WebSocket not available on this UW plan (HTTP ${status}) — pausing reconnects for 6h; REST ingest covers flow. ${reason.slice(0, 160)}`
+    );
     this.scheduleReconnect();
   }
 
@@ -554,7 +578,9 @@ class UwSocketManager {
         // path that bypasses it).
         if (this.ws !== ws) return;
         this.connectStarted = false;
+        const wasOpened = this.openedAt != null;
         this.openedAt = null;
+        this.neverOpenedCloses = wasOpened ? 0 : this.neverOpenedCloses + 1;
         const reason = event.reason?.trim() || `code=${event.code}`;
         this.lastCloseReason = reason;
         this.ws = null;
@@ -582,6 +608,24 @@ class UwSocketManager {
 
         console.warn(`[uw-socket] multiplex closed (${reason}) — reconnecting`);
         this.reconnectDelay = Math.min(this.reconnectDelay * 2, 30_000);
+        if (this.neverOpenedCloses >= NEVER_OPENED_PROBE_AFTER && !this.entitlementProbeInFlight) {
+          // The handshake keeps failing before open — ask the server why instead of retrying blind.
+          this.entitlementProbeInFlight = true;
+          void probeUwWsEntitlement(buildSocketUrl(), { Accept: "application/json", "UW-CLIENT-API-ID": UW_CLIENT_ID })
+            .then((r) => {
+              if (r.entitled === false) {
+                this.markPlanRejected(r.status, r.reason);
+                return;
+              }
+              this.neverOpenedCloses = 0;
+              this.scheduleReconnect();
+            })
+            .catch(() => this.scheduleReconnect())
+            .finally(() => {
+              this.entitlementProbeInFlight = false;
+            });
+          return;
+        }
         this.scheduleReconnect();
       };
     } catch (err) {
