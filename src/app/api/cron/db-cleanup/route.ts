@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { dbQuery, requireDatabaseInProduction } from "@/lib/db";
 import { logCronRun } from "@/lib/cron-run";
 import { isCronAuthorized } from "@/lib/market-api-auth";
-import { isAllowedCleanupTarget, cleanupRetentionDays } from "@/lib/db-cleanup-targets";
+import { isAllowedCleanupTarget, cleanupRetentionDays, retentionOverrideDays } from "@/lib/db-cleanup-targets";
 import { sumCleanupDeletes } from "@/lib/db-cleanup-sum";
 import { sharedCacheDel, sharedCacheSetNx } from "@/lib/shared-cache";
 import { runWithDeadlockRetry } from "@/lib/deadlock-retry";
@@ -138,7 +138,8 @@ const STATUS_GUARDS: Readonly<Record<string, string>> = {
 const CLEANUP_BATCH_SIZE = 5000;
 const CLEANUP_MAX_BATCHES = 10_000;
 
-async function deleteOlderThan(table: string, column: string, days: number): Promise<number> {
+async function deleteOlderThan(table: string, column: string, defaultDays: number): Promise<number> {
+  const days = retentionOverrideDays(table, defaultDays);
   // Identifiers cannot be parameterized — validate against the allow-list and reject unknowns.
   if (!isAllowedCleanupTarget(table, column)) {
     throw new Error(`Refusing cleanup of unrecognized target: ${table}.${column}`);

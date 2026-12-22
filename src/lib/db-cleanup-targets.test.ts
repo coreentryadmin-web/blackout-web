@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAllowedCleanupTarget, cleanupRetentionDays } from "./db-cleanup-targets";
+import { isAllowedCleanupTarget, cleanupRetentionDays, retentionOverrideDays } from "./db-cleanup-targets";
 
 test("accepts all real (table,column) pairs incl. outcome tables", () => {
   assert.ok(isAllowedCleanupTarget("api_telemetry_events", "at"));
@@ -63,4 +63,12 @@ test("cleanupRetentionDays: env override, fallback, and >=90d floor", () => {
   assert.equal(cleanupRetentionDays("abc", 365), 365);
   // Upper clamp.
   assert.equal(cleanupRetentionDays("99999", 365), 3650);
+});
+
+test("retentionOverrideDays: tighten-only per-table override", () => {
+  const env = { CLEANUP_RETENTION_DAYS_FLOW_ALERTS: "3", CLEANUP_RETENTION_DAYS_LOTTO_PLAYS: "900", CLEANUP_RETENTION_DAYS_CRON_JOB_RUNS: "0" };
+  assert.equal(retentionOverrideDays("flow_alerts", 30, env), 3, "shortens");
+  assert.equal(retentionOverrideDays("lotto_plays", 365, env), 365, "never lengthens");
+  assert.equal(retentionOverrideDays("cron_job_runs", 7, env), 7, "below 1 day is ignored");
+  assert.equal(retentionOverrideDays("market_regime", 7, env), 7, "unset = default");
 });

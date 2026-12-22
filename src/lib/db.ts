@@ -424,6 +424,17 @@ async function runMigrations(): Promise<void> {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     );
   `);
+  /* zerodte_scan_rejections.counterfactual_json was only ever added lazily by skip-grading.ts at
+   * grade time; on a FRESH database every rejection read errors ("column does not exist") until the
+   * first 4 PM grade. Add it at boot too (idempotent, same column definition). Guarded: the table is
+   * itself created lazily elsewhere, so a fresh DB may not have it yet. */
+  await p.query(`
+    DO $$ BEGIN
+      IF to_regclass('public.zerodte_scan_rejections') IS NOT NULL THEN
+        ALTER TABLE zerodte_scan_rejections ADD COLUMN IF NOT EXISTS counterfactual_json JSONB;
+      END IF;
+    END $$;
+  `);
   /* Night Hawk Runner Hunt: flow-flagged $1–$3 0DTE contracts, graded by real same-day peak.
    * See src/lib/nighthawk/runner-hunt.ts. One row per contract per session (UNIQUE). */
   await p.query(`
