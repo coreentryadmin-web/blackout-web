@@ -42,7 +42,10 @@ export const RTH_WRITER_HEAL_AFTER_MIN: Record<string, number> = {
   /** 1 min — Runner Hunt entry prices go stale fast on $1–$3 0DTE contracts; the Railway
    *  trigger floors at 5 min, so the in-app leader is the primary minute cadence. */
   "runner-hunt": 1,
-  "flow-ingest": 4,
+  /** 2 min — matches the registry's "~every 2 min" cadence. On Railway there is no separate flow-ingest
+   *  trigger and, on a UW plan without WebSockets, REST is the ONLY flow writer, so this leader IS the
+   *  ingest schedule. */
+  "flow-ingest": 2,
 };
 
 /** Pure overdue logic — exported for unit tests without pulling cron route handlers. */
