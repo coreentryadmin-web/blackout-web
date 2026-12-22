@@ -56,3 +56,21 @@ export function isAllowedCleanupTarget(table: string, column: string): boolean {
   if (!Object.prototype.hasOwnProperty.call(CLEANUP_TARGETS, table)) return false;
   return CLEANUP_TARGETS[table].includes(column);
 }
+
+/**
+ * Per-table retention override, TIGHTEN-ONLY: `CLEANUP_RETENTION_DAYS_<TABLE>` (upper-cased table
+ * name, e.g. CLEANUP_RETENTION_DAYS_FLOW_ALERTS=3) can shorten a table's window but never lengthen
+ * it, and never below 1 day. Exists for small database volumes (e.g. a 5 GB Railway Hobby volume),
+ * where the code-literal windows sized for the old AWS RDS fill the disk within days.
+ */
+export function retentionOverrideDays(
+  table: string,
+  defaultDays: number,
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env[`CLEANUP_RETENTION_DAYS_${table.toUpperCase()}`]?.trim();
+  if (!raw) return defaultDays;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n < 1) return defaultDays;
+  return Math.min(n, defaultDays);
+}
