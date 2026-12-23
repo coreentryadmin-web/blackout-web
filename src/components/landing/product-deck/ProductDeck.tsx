@@ -203,16 +203,11 @@ const Book = () => (
   </svg>
 );
 
-function Card(props: { n: number; label: string; accent: string; href: string; learnHref?: string; guideLabel?: string; copy: Copy; cta: string; soon?: boolean }) {
-  const { n, label, accent, href, learnHref, guideLabel, copy, cta, soon } = props;
+function Card(props: { label: string; accent: string; href: string; learnHref?: string; guideLabel?: string; copy: Copy; cta: string; soon?: boolean }) {
+  const { label, accent, href, learnHref, guideLabel, copy, cta, soon } = props;
   return (
     <article className="pd-card" style={{ "--ac": accent } as CSSProperties}>
-      <div className="pd-glow" />
-      <div className="pd-spl" />
-      <div className="pd-edge" />
-      <div className="pd-wm" aria-hidden="true">{String(n).padStart(2, "0")}</div>
       <div className="pd-win" aria-hidden="true">
-        <div className="pd-hud"><i /><i /><i /><i /></div>
         <div className="pd-chrome">
           <div className="pd-dots"><i /><i /><i /></div>
           <div className="pd-ctitle pd-mono">{copy.win}</div>
@@ -222,33 +217,27 @@ function Card(props: { n: number; label: string; accent: string; href: string; l
       </div>
       <div className="pd-body">
         <div className="pd-meta">
-          <span className="pd-num pd-mono">{String(n).padStart(2, "0")}</span>
-          <span className="pd-cat pd-mono">{copy.cat}</span>
-          <span className="pd-aud pd-mono">{copy.aud}</span>
+          <span className="pd-cat"><i />{copy.cat}</span>
+          <span className="pd-aud">For {copy.aud.toLowerCase()}</span>
         </div>
-        <h3 className="pd-name pd-disp">{label}</h3>
+        <h3 className="pd-name">{titleCase(label)}</h3>
         <div className="pd-copy">
-          <div className="pd-hlw"><span className="pd-hl">{copy.headline}</span></div>
+          <p className="pd-hl">{copy.headline}</p>
           <p className="pd-desc">{copy.desc}</p>
         </div>
-        <div className="pd-feats">
+        <ul className="pd-feats">
           {copy.feats.map((f) => (
-            <div key={f.t} className="pd-feat">
-              <span className="pd-fi"><svg viewBox="0 0 24 24">{f.icon}</svg></span>
-              <div className="pd-ft"><b>{f.t}</b><span>{f.d}</span></div>
-            </div>
+            <li key={f.t} className="pd-feat">
+              <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg>
+              <span><b>{f.t}</b> <span>{f.d}</span></span>
+            </li>
           ))}
-        </div>
-        <div className="pd-inc">
-          <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg>
-          <span>Included in <b>Full Desk</b></span>
-          <span className="pd-sep" />
-        </div>
-        <div className="pd-specs pd-mono">
+        </ul>
+        <dl className="pd-specs">
           {copy.specs.map(([k, v]) => (
-            <div key={k} className="pd-spec"><small>{k}</small><b>{v}</b></div>
+            <div key={k} className="pd-spec"><dt>{k}</dt><dd>{v}</dd></div>
           ))}
-        </div>
+        </dl>
         <div className="pd-foot">
           <Link href={href} prefetch={false} className="pd-cta">{cta}<Arrow /></Link>
           {learnHref ? (
@@ -277,14 +266,12 @@ export function ProductDeck({
   const rowRef = useRef<HTMLDivElement>(null);
   const progRef = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const dustRef = useRef<HTMLCanvasElement>(null);
   const known = products.filter((p) => COPY[p.id]);
   const tabs = [...known.map((p) => ({ label: titleCase(displayLabel(p)), accent: p.accent })), { label: "Network", accent: "#2fd58c" }];
 
   useEffect(() => {
     const row = rowRef.current;
     if (!row) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cards = [...row.querySelectorAll<HTMLElement>(".pd-card")];
     const tabBtns = [...(tabsRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
     const sync = () => {
@@ -326,79 +313,9 @@ export function ProductDeck({
     sync();
     tabBtns.forEach((t, i) => (t.onclick = () => cards[i]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })));
 
-    const cleanups: (() => void)[] = [];
-    if (!reduce && window.matchMedia("(hover:hover)").matches) {
-      cards.forEach((c) => {
-        const move = (e: PointerEvent) => {
-          const r = c.getBoundingClientRect();
-          const px = (e.clientX - r.left) / r.width;
-          const py = (e.clientY - r.top) / r.height;
-          c.style.setProperty("--mx", `${px * 100}%`);
-          c.style.setProperty("--my", `${py * 100}%`);
-          c.style.transform = `translateY(-8px) rotateX(${(0.5 - py) * 7}deg) rotateY(${(px - 0.5) * 9}deg)`;
-        };
-        const enter = () => (c.style.transition = "transform .15s");
-        const leave = () => {
-          c.style.transition = "transform .6s cubic-bezier(.2,.8,.2,1)";
-          c.style.transform = "";
-        };
-        c.addEventListener("pointermove", move);
-        c.addEventListener("pointerenter", enter);
-        c.addEventListener("pointerleave", leave);
-        cleanups.push(() => {
-          c.removeEventListener("pointermove", move);
-          c.removeEventListener("pointerenter", enter);
-          c.removeEventListener("pointerleave", leave);
-        });
-      });
-    }
-
-    // Floating dust behind the cards, only while the section is on screen.
-    const cv = dustRef.current;
-    const x = cv?.getContext("2d");
-    let raf = 0;
-    let visible = false;
-    let io: IntersectionObserver | null = null;
-    if (cv && x && !reduce) {
-      const D = Math.min(window.devicePixelRatio || 1, 2);
-      let W = 0;
-      let H = 0;
-      const fit = () => {
-        W = cv.clientWidth;
-        H = cv.clientHeight;
-        cv.width = W * D;
-        cv.height = H * D;
-        x.setTransform(D, 0, 0, D, 0, 0);
-      };
-      fit();
-      const P = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), r: 0.4 + Math.random(), v: 0.00005 + Math.random() * 0.0002, a: 0.1 + Math.random() * 0.4 }));
-      const frame = () => {
-        x.clearRect(0, 0, W, H);
-        for (const p of P) {
-          p.y -= p.v;
-          if (p.y < 0) p.y = 1;
-          x.fillStyle = `rgba(200,255,170,${p.a})`;
-          x.beginPath();
-          x.arc(p.x * W, p.y * H, p.r, 0, 7);
-          x.fill();
-        }
-        raf = visible ? requestAnimationFrame(frame) : 0;
-      };
-      io = new IntersectionObserver(([e]) => {
-        visible = e.isIntersecting;
-        if (visible && !raf) raf = requestAnimationFrame(frame);
-      });
-      io.observe(cv);
-      window.addEventListener("resize", fit);
-      cleanups.push(() => window.removeEventListener("resize", fit));
-    }
-
     return () => {
       row.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", sync);
-      cleanups.forEach((f) => f());
-      io?.disconnect();
-      cancelAnimationFrame(raf);
     };
   }, []);
 
@@ -407,8 +324,6 @@ export function ProductDeck({
   return (
     <div className="pd">
       <div className="pd-atmos" />
-      <div className="pd-aurora" />
-      <canvas id="pd-dust" ref={dustRef} />
       <div className="pd-grain" />
 
       <header>
@@ -436,11 +351,11 @@ export function ProductDeck({
 
       <div className="pd-stage">
         <div className="pd-row" ref={rowRef}>
-          {known.map((p, i) => {
+          {known.map((p) => {
             const label = displayLabel(p);
-            return <Card key={p.id} n={i + 1} label={label} accent={p.accent} href={p.href} learnHref={p.learnHref} guideLabel={guideLabel} copy={COPY[p.id]} cta={`Open ${titleCase(label)}`} />;
+            return <Card key={p.id} label={label} accent={p.accent} href={p.href} learnHref={p.learnHref} guideLabel={guideLabel} copy={COPY[p.id]} cta={`Open ${titleCase(label)}`} />;
           })}
-          <Card n={known.length + 1} label="Network" accent="#2fd58c" href="/pricing" copy={NETWORK} cta="Get early access" soon />
+          <Card label="Network" accent="#2fd58c" href="/pricing" copy={NETWORK} cta="Get early access" soon />
         </div>
         <div className="pd-nav">
           <button type="button" aria-label="Previous product" onClick={() => step(-1)}>
