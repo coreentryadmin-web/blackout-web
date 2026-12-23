@@ -292,11 +292,25 @@ export function ProductDeck({
       });
       if (m > 30 && row.scrollLeft < 30) best = 0;
       if (m > 30 && row.scrollLeft > m - 30) best = cards.length - 1;
-      tabBtns.forEach((t, i) => t.classList.toggle("pd-on", i === best));
-      // Light up the card in focus; when the row scrolls, the others step back a little.
-      cards.forEach((c, i) => c.classList.toggle("pd-act", i === best));
+      // A tab the user clicked stays selected until they scroll the row themselves; on wide
+      // screens the row can't scroll far enough to center an end card, so position alone
+      // would snap the highlight back to the first or last tab.
+      select(picked >= 0 ? picked : best);
       row.classList.toggle("pd-scroll", m > 30);
     };
+    let picked = -1;
+    const select = (idx: number) => {
+      tabBtns.forEach((t, i) => {
+        t.classList.toggle("pd-on", i === idx);
+        t.setAttribute("aria-selected", String(i === idx));
+      });
+      // Light up the card in focus; when the row scrolls, the others step back a little.
+      cards.forEach((c, i) => c.classList.toggle("pd-act", i === idx));
+    };
+    const release = () => (picked = -1);
+    row.addEventListener("wheel", release, { passive: true });
+    row.addEventListener("touchstart", release, { passive: true });
+    row.addEventListener("pointerdown", release);
     // Land centered: when the cards are wider than the screen, start with the middle card
     // (Night Hawk) in the center instead of pinned to the left edge.
     const center = () => {
@@ -311,9 +325,28 @@ export function ProductDeck({
     row.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", sync);
     sync();
-    tabBtns.forEach((t, i) => (t.onclick = () => cards[i]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })));
+    const pulses: number[] = [];
+    tabBtns.forEach((t, i) => {
+      t.onclick = () => {
+        const card = cards[i];
+        if (!card) return;
+        picked = i;
+        select(i);
+        // Scroll only the row (never the page) so the chosen card sits as close to center as it can.
+        const target = card.offsetLeft + card.offsetWidth / 2 - row.clientWidth / 2;
+        row.scrollTo({ left: Math.max(0, Math.min(target, row.scrollWidth - row.clientWidth)), behavior: "smooth" });
+        card.classList.remove("pd-pulse");
+        void card.offsetWidth;
+        card.classList.add("pd-pulse");
+        pulses.push(window.setTimeout(() => card.classList.remove("pd-pulse"), 900));
+      };
+    });
 
     return () => {
+      pulses.forEach((id) => clearTimeout(id));
+      row.removeEventListener("wheel", release);
+      row.removeEventListener("touchstart", release);
+      row.removeEventListener("pointerdown", release);
       row.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", sync);
     };
@@ -343,7 +376,7 @@ export function ProductDeck({
 
       <div className="pd-tabs" ref={tabsRef} role="tablist" aria-label="Products">
         {tabs.map((t, i) => (
-          <button key={t.label} type="button" className={i === 0 ? "pd-on" : undefined} style={{ "--ac": t.accent } as CSSProperties}>
+          <button key={t.label} type="button" role="tab" aria-selected={i === 0} className={i === 0 ? "pd-on" : undefined} style={{ "--ac": t.accent } as CSSProperties}>
             <i />{t.label}
           </button>
         ))}

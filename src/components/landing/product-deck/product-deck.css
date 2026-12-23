@@ -60,3 +60,6 @@ header{text-align:center;padding:72px 20px 40px;position:relative}.pd .pd-beam{w
 .pd .pd-copy{min-height:120px}
 .pd .pd-card{border-color:color-mix(in srgb,var(--ac) 42%,rgba(255,255,255,.08));box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 10%,transparent),0 0 36px -18px var(--ac),0 24px 48px -32px rgba(0,0,0,.9)}
 .pd .pd-card:hover,.pd .pd-card.pd-act{border-color:color-mix(in srgb,var(--ac) 70%,rgba(255,255,255,.1));box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 18%,transparent),0 0 48px -16px var(--ac),0 24px 48px -32px rgba(0,0,0,.9)}
+.pd .pd-card.pd-pulse{animation:pdpulse .9s ease-out}
+@keyframes pdpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 70%,transparent),0 0 60px -10px var(--ac)}100%{box-shadow:0 0 0 14px transparent,0 0 48px -16px var(--ac)}}
+@media (prefers-reduced-motion:reduce){.pd .pd-card.pd-pulse{animation:none}}
