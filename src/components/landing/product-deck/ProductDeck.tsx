@@ -138,15 +138,15 @@ const COPY: Record<string, Copy> = {
     desk: <LargoDesk />,
   },
   hawk: {
-    cat: "0DTE scanner", aud: "Day traders", win: "night hawk · scanner", status: "SCANNING",
-    headline: "Plays found for you, all day.",
-    desc: "Scans the whole market for 0DTE setups during the session, then preps tomorrow's plays every evening.",
+    cat: "0DTE scanner", aud: "Day traders", win: "night hawk · 0dte radar", status: "SCANNING",
+    headline: "0DTE plays, found for you all day.",
+    desc: "Watches SPX and the Mag 7 on one live radar and only surfaces a play when flow, gamma and price agree.",
     feats: [
-      { icon: I.radar, t: "Whole-market 0DTE scan", d: "Runs nonstop from the open to the close." },
+      { icon: I.radar, t: "SPX + Mag 7 radar", d: "Every name on one sweep, live from the open." },
       { icon: I.check, t: "Every play graded A–F", d: "Only setups that pass every check make the board." },
-      { icon: I.moon, t: "Evening prep", d: "Tomorrow's plays, published after the close." },
+      { icon: I.bolt, t: "Runner Hunt", d: "Cheap contracts with heavy buying, flagged early." },
     ],
-    specs: [["Scans", "All day"], ["Grades", "A–F"], ["Tracks", "0DTE + swings"]],
+    specs: [["Covers", "SPX + Mag 7"], ["Grades", "A–F"], ["Expiry", "0DTE only"]],
     desk: <NightHawkDesk />,
   },
   vector: {
@@ -227,8 +227,10 @@ function Card(props: { n: number; label: string; accent: string; href: string; l
           <span className="pd-aud pd-mono">{copy.aud}</span>
         </div>
         <h3 className="pd-name pd-disp">{label}</h3>
-        <div className="pd-hlw"><span className="pd-hl">{copy.headline}</span></div>
-        <p className="pd-desc">{copy.desc}</p>
+        <div className="pd-copy">
+          <div className="pd-hlw"><span className="pd-hl">{copy.headline}</span></div>
+          <p className="pd-desc">{copy.desc}</p>
+        </div>
         <div className="pd-feats">
           {copy.feats.map((f) => (
             <div key={f.t} className="pd-feat">
@@ -304,6 +306,9 @@ export function ProductDeck({
       if (m > 30 && row.scrollLeft < 30) best = 0;
       if (m > 30 && row.scrollLeft > m - 30) best = cards.length - 1;
       tabBtns.forEach((t, i) => t.classList.toggle("pd-on", i === best));
+      // Light up the card in focus; when the row scrolls, the others step back a little.
+      cards.forEach((c, i) => c.classList.toggle("pd-act", i === best));
+      row.classList.toggle("pd-scroll", m > 30);
     };
     // Land centered: when the cards are wider than the screen, start with the middle card
     // (Night Hawk) in the center instead of pinned to the left edge.
