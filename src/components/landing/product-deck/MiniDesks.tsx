@@ -254,7 +254,7 @@ const PLAYS: [string, string, string, number][] = [
   ["A", "NVDA 145P", "0DTE · entry 2.10", 38],
   ["A", "SPX 7300P", "0DTE · entry 4.80", 61],
   ["B", "META 700C", "0DTE · entry 3.25", -12],
-  ["A", "QQQ 630C", "0DTE · entry 1.40", 27],
+  ["A", "SPX 7310C", "0DTE · entry 1.40", 27],
   ["B", "TSLA 480C", "0DTE · entry 2.95", 14],
 ];
 export function NightHawkDesk() {
@@ -329,7 +329,7 @@ export function NightHawkDesk() {
       x.fillStyle = "rgba(255,255,255,.4)";
       x.font = "600 8px ui-monospace,monospace";
       x.textAlign = "center";
-      x.fillText("WHOLE MARKET", cx, H - 14);
+      x.fillText("SPX + MAG 7", cx, H - 14);
       ang += 0.03;
     };
     let k = 0;
