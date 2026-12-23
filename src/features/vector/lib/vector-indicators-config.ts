@@ -252,6 +252,15 @@ export type VectorGexHeatmapId = "gex-heatmap";
 export type VectorGammaRegimeId = "gamma-regime";
 
 /**
+ * "Call wall / Put wall" — the single strongest call wall and put wall of the active lens and DTE
+ * horizon, drawn as solid labelled lines across the chart with their price on the axis (member ask:
+ * "show the call wall and put wall on the chart", like the SPX Slayer level lines). One line per
+ * side, not the old 6–12 "Call/Put wall — %" guide stack that was removed for clutter; the bead rail
+ * still carries the full wall ladder. Default ON. Real-data-only: no walls → no lines.
+ */
+export type VectorDealerWallsId = "dealer-walls";
+
+/**
  * "Volume profile" — the session's volume bucketed by PRICE (not time), drawn as horizontal bars
  * anchored to the right edge of the chart, background-layer like the GEX heatmap/gamma-regime glow.
  * Pairs with the GEX ladder's volume-at-STRIKE view: this is volume-at-PRICE for the underlying, so
@@ -303,6 +312,7 @@ export type VectorIndicatorId =
   | VectorExpectedMoveConeId
   | VectorGexHeatmapId
   | VectorGammaRegimeId
+  | VectorDealerWallsId
   | VectorVolumeProfileId
   | VectorBeadDisplayId;
 
@@ -359,6 +369,7 @@ export const VECTOR_INDICATOR_GROUPS: ReadonlyArray<{
   {
     title: "Positioning",
     items: [
+      { id: "dealer-walls", label: "Call wall / Put wall lines", color: "#facc15" },
       {
         id: "gex-heatmap",
         label: "GEX heatmap (reconstructed dealer positioning)",
@@ -393,11 +404,12 @@ export const VECTOR_INDICATOR_GROUPS: ReadonlyArray<{
   },
 ];
 
-/** Indicators enabled on first paint — VWAP, market structure, session volume profile only. */
+/** Indicators enabled on first paint — VWAP, market structure, session volume profile, call/put wall lines. */
 export const VECTOR_DEFAULT_ENABLED_INDICATORS: readonly VectorIndicatorId[] = [
   "vwap",
   "market-structure",
   "volume-profile",
+  "dealer-walls",
 ] as const;
 
 export function defaultVectorIndicators(): Set<VectorIndicatorId> {

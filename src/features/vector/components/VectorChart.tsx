@@ -723,6 +723,38 @@ function applyFlipGuide(
  * pickKingStrikes from the HORIZON-SCOPED walls, so the anchor re-scopes with the DTE toggle and is
  * redrawn every refreshOverlays (live + replay). Null strike → the line is removed.
  */
+/**
+ * "Call wall / Put wall" line (the `dealer-walls` toggle): ONE solid, labelled line at the strongest
+ * wall on a side, with its strike on the price axis — the SPX-Slayer-style level line members asked
+ * for. Passing a null strike (or the toggle off) clears it.
+ */
+function applyDealerWallLine(
+  series: ISeriesApi<"Candlestick">,
+  lineRef: React.MutableRefObject<IPriceLine | null>,
+  strike: number | null,
+  color: string,
+  title: string
+): void {
+  if (strike == null || !Number.isFinite(strike) || strike <= 0) {
+    if (lineRef.current) {
+      series.removePriceLine(lineRef.current);
+      lineRef.current = null;
+    }
+    return;
+  }
+  const opts = {
+    price: strike,
+    title,
+    color: withAlpha(color, 0.9),
+    lineWidth: 2 as const,
+    lineStyle: LineStyle.Solid,
+    lineVisible: true,
+    axisLabelVisible: true,
+  };
+  if (lineRef.current) lineRef.current.applyOptions(opts);
+  else lineRef.current = series.createPriceLine(opts);
+}
+
 function applyKingAnchor(
   series: ISeriesApi<"Candlestick">,
   lineRef: React.MutableRefObject<IPriceLine | null>,
@@ -1525,6 +1557,11 @@ export function VectorChart({
   // ticker switch / unmount alongside the flip line.
   const kingCallLineRef = useRef<IPriceLine | null>(null);
   const kingPutLineRef = useRef<IPriceLine | null>(null);
+  // "Call wall / Put wall" lines (dealer-walls toggle). The last strongest strikes + lens visuals are
+  // cached so a bare toggle flip (paintOverlays) can redraw/clear them without waiting for a tick.
+  const dealerCallLineRef = useRef<IPriceLine | null>(null);
+  const dealerPutLineRef = useRef<IPriceLine | null>(null);
+  const dealerWallsRef = useRef<{ call: number | null; put: number | null; callColor: string; putColor: string; callLabel: string; putLabel: string } | null>(null);
   // Max-pain level — a single dotted amber line at the horizon-scoped max-pain strike, fetched from
   // /api/market/vector/max-pain and redrawn on ticker/DTE change (like the king anchor). Cleared on
   // ticker switch / unmount alongside the other price lines. The VALUE is kept too — the confluence
@@ -2728,6 +2765,16 @@ export function VectorChart({
     refreshTrails(lensRef.current);
   }, [initialWallHistory, initialHorizonWallHistory, refreshTrails]);
 
+  const paintDealerWallsRef = useRef<() => void>(() => {});
+  paintDealerWallsRef.current = () => {
+    const series = seriesRef.current;
+    if (!series) return;
+    const d = dealerWallsRef.current;
+    const on = indicatorsRef.current.has("dealer-walls") && d != null;
+    applyDealerWallLine(series, dealerCallLineRef, on ? d!.call : null, d?.callColor ?? CALL_WALL_COLOR, d?.callLabel ?? "CALL WALL");
+    applyDealerWallLine(series, dealerPutLineRef, on ? d!.put : null, d?.putColor ?? PUT_WALL_COLOR, d?.putLabel ?? "PUT WALL");
+  };
+
   const refreshOverlays = useCallback(
     (
       activeLens: VectorWallLens,
@@ -2786,6 +2833,17 @@ export function VectorChart({
       // still holds from before this deploy.
       applyKingAnchor(series, kingCallLineRef, null, v.callColor);
       applyKingAnchor(series, kingPutLineRef, null, v.putColor);
+      // Call wall / Put wall lines: the single strongest wall per side of the active lens + horizon
+      // (walls arrive strength-ranked, so [0] is the strongest).
+      dealerWallsRef.current = {
+        call: walls?.callWalls?.[0]?.strike ?? null,
+        put: walls?.putWalls?.[0]?.strike ?? null,
+        callColor: v.callColor,
+        putColor: v.putColor,
+        callLabel: v.callLabel.toUpperCase(),
+        putLabel: v.putLabel.toUpperCase(),
+      };
+      paintDealerWallsRef.current();
       applyDarkPoolGuides(series, dpGuideRefs, dp, darkPoolWallsEnabledRef.current);
       // Feed the just-drawn strikes to the autoscale provider and nudge a rescale, so
       // the axis widens to reveal support/resistance walls the moment the lens/horizon
@@ -3014,6 +3072,8 @@ export function VectorChart({
         spot: resolvedSpot,
         enabled: enabled.has("gamma-regime"),
       });
+      // Call wall / Put wall lines follow the toggle instantly (same repaint path as the glow).
+      paintDealerWallsRef.current();
       // Session volume profile (P2 #4) — recompute from the raw 1m session bars (not the
       // display-timeframe-aggregated `bars`, so a coarser candle interval doesn't thin the price
       // resolution) whenever this paint runs (tick, timeframe switch, toggle). Cheap: a session's
@@ -5216,6 +5276,8 @@ export function VectorChart({
       // remount (ticker switch) starts clean instead of calling removePriceLine on a dead series.
       kingCallLineRef.current = null;
       kingPutLineRef.current = null;
+      dealerCallLineRef.current = null;
+      dealerPutLineRef.current = null;
       maxPainLineRef.current = null;
       maxPainValueRef.current = null;
       // chart.remove() disposed the band's price lines; drop refs + sig so a remount redraws cleanly.

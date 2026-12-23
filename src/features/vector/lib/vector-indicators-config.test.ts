@@ -105,6 +105,7 @@ test("VECTOR_INDICATOR_GROUPS: covers every family + level + structure id exactl
     "expected-move-cone",
     "gex-heatmap",
     "gamma-regime",
+    "dealer-walls",
     "volume-profile",
     // "bead-integrity-rings" is deliberately ABSENT — see the retired-toggle test below.
     "bead-event-glyphs",
@@ -130,16 +131,18 @@ test("expected-move-cone: opt-in companion to the flat band, in the Expected mov
   assert.ok(!defaultVectorIndicators().has("expected-move-cone"));
 });
 
-test("VECTOR_DEFAULT_ENABLED_INDICATORS: VWAP + market structure + volume profile on first paint", () => {
+test("VECTOR_DEFAULT_ENABLED_INDICATORS: VWAP + market structure + volume profile + wall lines on first paint", () => {
   assert.deepEqual([...VECTOR_DEFAULT_ENABLED_INDICATORS], [
     "vwap",
     "market-structure",
     "volume-profile",
+    "dealer-walls",
   ]);
+  assert.ok(defaultVectorIndicators().has("dealer-walls"));
   assert.ok(defaultVectorIndicators().has("vwap"));
   assert.ok(defaultVectorIndicators().has("market-structure"));
   assert.ok(defaultVectorIndicators().has("volume-profile"));
-  assert.equal(defaultVectorIndicators().size, 3);
+  assert.equal(defaultVectorIndicators().size, 4);
   assert.ok(!defaultVectorIndicators().has("gex-heatmap"));
   assert.ok(!defaultVectorIndicators().has("bead-integrity-rings"));
   assert.ok(!defaultVectorIndicators().has("bead-event-glyphs"));
@@ -201,11 +204,11 @@ test("no two distinct indicator ids share a hex colour across the WHOLE toggle s
   assert.deepEqual(collisions, [], `duplicate indicator colours found: ${collisions.join(" | ")}`);
 });
 
-test("gamma-regime lives in the Positioning group alongside gex-heatmap", () => {
+test("gamma-regime lives in the Positioning group alongside gex-heatmap and the wall lines", () => {
   const positioning = VECTOR_INDICATOR_GROUPS.find((g) => g.title === "Positioning");
   assert.ok(positioning);
   assert.deepEqual(
     positioning!.items.map((i) => i.id).sort(),
-    ["gamma-regime", "gex-heatmap"]
+    ["dealer-walls", "gamma-regime", "gex-heatmap"]
   );
 });
