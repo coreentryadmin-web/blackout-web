@@ -17,6 +17,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
+    // ?asof=<ISO> replays the rules at a past moment (dry run, writes nothing) — diagnosis only,
+    // still behind the cron bearer.
+    const asof = req.nextUrl.searchParams.get("asof");
+    if (asof && Number.isFinite(Date.parse(asof))) {
+      return NextResponse.json(await runRunnerHuntTick(new Date(asof), { dryRun: true }));
+    }
     const payload = await runRunnerHuntTick(new Date(started));
     await logCronRun("runner-hunt", started, payload);
     return NextResponse.json(payload);
