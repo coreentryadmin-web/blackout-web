@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Drift guard: /vector and /dashboard both client-bootstrap Vector — no SSR seed blocking HTML.
+ * Drift guard: /vector client-bootstraps Vector — no SSR seed blocking HTML (/dashboard now redirects).
  * loadVectorSeedProps remains the server pipeline for API/cron paths; pages must not await it.
  */
 test("Vector seed pipeline: pages client-bootstrap; loadVectorSeedProps stays server-only", () => {
@@ -25,7 +25,9 @@ test("Vector seed pipeline: pages client-bootstrap; loadVectorSeedProps stays se
   assert.match(clientSeed, /lastSessionBars/);
   assert.match(vectorClient, /fetchVectorClientSeed/);
 
-  assert.match(dashboardPage, /SpxVectorEmbed/);
+  // /dashboard (SPX Slayer) is retired: it now only redirects to Night Hawk, and must never
+  // reintroduce a blocking SSR seed.
+  assert.match(dashboardPage, /redirect\("\/nighthawk"\)/);
   assert.doesNotMatch(dashboardPage, /await loadVectorSeedProps/);
 
   const pipelineInternals = [

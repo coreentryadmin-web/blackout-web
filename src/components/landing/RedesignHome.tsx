@@ -215,7 +215,7 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
                 <div className="pipe-stage-text">
                   <h3>Execute</h3>
                   <p className="pipe-hl">Structure, strike, timing. You pull the trigger.</p>
-                  <p className="pipe-desc">Night Hawk and SPX Slayer surface the play with entry, stop, and target. No order routing, no broker lock-in — pure intelligence delivered to your screen.</p>
+                  <p className="pipe-desc">Night Hawk surfaces the play with entry, stop, and target. No order routing, no broker lock-in — pure intelligence delivered to your screen.</p>
                   <div className="pipe-chips">
                     <span className="pipe-chip live">READY</span>
                     <span className="pipe-chip">ENTRY</span>

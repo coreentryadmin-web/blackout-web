@@ -3,7 +3,7 @@ import { ProductMark } from "@/components/marks/ProductMark";
 import { toolMeta, type ToolKey } from "@/lib/tool-access";
 
 // Full-page padlock screen for locked tools (non-admin). ProductMark carries brand;
-// SPX Slayer + HELIX are the live alternatives so users always have somewhere to go.
+// Night Hawk + HELIX are the live alternatives so users always have somewhere to go.
 export function ComingSoon({ toolKey }: { toolKey: ToolKey }) {
   const meta = toolMeta(toolKey);
   const label = meta?.label ?? "This tool";
@@ -35,16 +35,16 @@ export function ComingSoon({ toolKey }: { toolKey: ToolKey }) {
         </p>
 
         <p className="text-sm text-mute">
-          Available now: <strong className="font-semibold text-white">SPX Slayer</strong> and{" "}
+          Available now: <strong className="font-semibold text-white">Night Hawk</strong> and{" "}
           <strong className="font-semibold text-white">HELIX</strong>.
         </p>
 
         <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/dashboard"
+            href="/nighthawk"
             className="rounded-md border border-bull/40 bg-bull/10 px-5 py-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-bull transition-colors hover:border-bull/60 hover:bg-bull/15"
           >
-            Open SPX Slayer
+            Open Night Hawk
           </Link>
           <Link
             href="/flows"
