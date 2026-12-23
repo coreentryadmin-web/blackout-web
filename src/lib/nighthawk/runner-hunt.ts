@@ -55,11 +55,17 @@ async function spots(): Promise<Partial<Record<RunnerUnderlying, number>>> {
   };
 }
 
-async function recentFlow(): Promise<RunnerFlowRow[]> {
+const FLOW_TICKERS = ["SPXW", "SPX", "TSLA", "META"] as const;
+
+/** Flow for the runner set. `sinceHours` widens the read for a replay; `fetched` reports per-ticker
+ *  row counts (-1 = the read timed out / failed) so a quiet tape and a broken read never look alike. */
+async function recentFlow(sinceHours = 1): Promise<{ rows: RunnerFlowRow[]; fetched: Record<string, number> }> {
   const sets = await Promise.all(
-    ["SPXW", "SPX", "TSLA", "META"].map((t) => within(getFlowTape({ ticker: t, since_hours: 1, limit: 300, order: "recent" }), 6_000))
+    FLOW_TICKERS.map((t) => within(getFlowTape({ ticker: t, since_hours: sinceHours, limit: 500, order: "recent" }), 12_000))
   );
-  return sets.flatMap((rows) => (rows ?? []) as RunnerFlowRow[]);
+  const fetched: Record<string, number> = {};
+  FLOW_TICKERS.forEach((t, i) => (fetched[t] = sets[i] ? sets[i]!.length : -1));
+  return { rows: sets.flatMap((rows) => (rows ?? []) as RunnerFlowRow[]), fetched };
 }
 
 /** Re-price one alert from its own minute bars: best close after the alert, and the latest close. */
@@ -96,18 +102,36 @@ async function updatePrices(rows: AlertRow[], grade: boolean): Promise<number> {
   return n;
 }
 
-export type RunnerTickResult = { ok: true; skipped?: boolean; reason?: string; logged: number; repriced: number; graded: number };
+export type RunnerTickDiag = { fetched: Record<string, number>; zero_dte: number; in_band: number; candidates: number; candidate_occs: string[] };
+export type RunnerTickResult = { ok: true; skipped?: boolean; reason?: string; logged: number; repriced: number; graded: number; diag?: RunnerTickDiag; dry_run?: boolean };
 
 /** One Runner Hunt pass. Safe to call often: inserts are idempotent per (session, contract). */
-export async function runRunnerHuntTick(now = new Date()): Promise<RunnerTickResult> {
+/**
+ * @param opts.dryRun replay mode for diagnosis: evaluate the rules as of `now` (a past moment) over
+ *   the flow that existed then, report what WOULD fire, and write nothing.
+ */
+export async function runRunnerHuntTick(now = new Date(), opts: { dryRun?: boolean } = {}): Promise<RunnerTickResult> {
   if (!dbConfigured()) return { ok: true, skipped: true, reason: "no database", logged: 0, repriced: 0, graded: 0 };
   const today = todayEt(now);
   if (!isTradingDayEt(today)) return { ok: true, skipped: true, reason: `non-trading day (${today})`, logged: 0, repriced: 0, graded: 0 };
 
   let logged = 0;
+  let diag: RunnerTickDiag | undefined;
   if (isEtCashRth(now)) {
-    const [rows, spot] = await Promise.all([recentFlow(), spots()]);
+    const ageH = Math.max(0, (Date.now() - now.getTime()) / 3_600_000);
+    const [{ rows: allRows, fetched }, spot] = await Promise.all([recentFlow(Math.ceil(1 + ageH)), spots()]);
+    // Replay: only prints that existed at `now`.
+    const rows = opts.dryRun ? allRows.filter((r) => Date.parse(r.alerted_at) <= now.getTime()) : allRows;
     const found = detectRunners(rows, { today, nowMs: now.getTime(), spots: spot });
+    const zero = rows.filter((r) => r.expiry === today);
+    diag = {
+      fetched,
+      zero_dte: zero.length,
+      in_band: zero.filter((r) => Number(r.fill_price) >= 1 && Number(r.fill_price) <= 3).length,
+      candidates: found.length,
+      candidate_occs: found.slice(0, 8).map((c) => `${c.occ}@${c.entry_price}`),
+    };
+    if (opts.dryRun) return { ok: true, dry_run: true, logged: 0, repriced: 0, graded: 0, diag };
     for (const c of found) {
       const r = await dbQuery(
         `INSERT INTO nighthawk_runner_alerts
@@ -133,7 +157,7 @@ export async function runRunnerHuntTick(now = new Date()): Promise<RunnerTickRes
   );
   const repriced = await updatePrices(open.rows, afterClose);
   const gradedStale = await updatePrices(stale.rows, true);
-  return { ok: true, logged, repriced, graded: (afterClose ? open.rows.length : 0) + gradedStale };
+  return { ok: true, logged, repriced, graded: (afterClose ? open.rows.length : 0) + gradedStale, diag };
 }
 
 export type RunnerAlertView = {
