@@ -77,7 +77,7 @@ export const LINKS = {
    * one resolves to the real BLACKOUT server). Reconciled 2026-08-28 — see
    * docs/audit/findings-staging for the live proof; both now point at this same invite.
    */
-  discord: "https://discord.gg/j9FNuBXfMH",
+  discord: "https://discord.gg/9DgMZ7F4rB",
   whop: "https://whop.com/joined/blackout-2d9c/",
   site: "https://www.blackouttrades.com",
 } as const;
