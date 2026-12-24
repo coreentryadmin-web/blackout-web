@@ -374,30 +374,21 @@ export function RedesignHome({ initialGamma, videos = [] }: { initialGamma: Publ
             <h2>One desk.<br /><span className="gt">Your price.</span></h2>
           </div>
           <div className="price-grid">
-            {/* SPX Slayer */}
+            {/* Free Discord (replaced the retired $49 SPX Slayer tier, 2026-12-24) */}
             <div className="pc">
-              <div className="plan">SPX Slayer</div>
-              <div className="amt">{usd(MEMBERSHIP_PRICING.community)}<small> / mo</small></div>
-              <div className="sub">SPX structure + 0DTE desk access</div>
+              <div className="plan">Community</div>
+              <div className="amt">Free</div>
+              <div className="sub">Start in the BlackOut Discord</div>
               <ul className="perks">
-                <li>Live SPX regime &amp; GEX</li>
-                <li>0DTE graded plays A–F</li>
-                <li>Dealer gamma positioning</li>
-                <li>Strike-level heatmaps</li>
+                <li>Trade talk with BlackOut members</li>
+                <li>Announcements &amp; platform updates</li>
+                <li>Free guides &amp; gamma snapshot</li>
+                <li>Upgrade to the full desk anytime</li>
               </ul>
-              {WHOP_CHECKOUT.community ? (
-                <a href={WHOP_CHECKOUT.community} className="btn-g">Get SPX access</a>
-              ) : (
-                <MarketingAuthAnchor
-                  serverSignedIn={false}
-                  hrefSignedIn="/upgrade"
-                  hrefSignedOut="/sign-up?redirect_url=%2Fupgrade"
-                  className="btn-g"
-                >
-                  Get SPX access
-                </MarketingAuthAnchor>
-              )}
-              <p className="trust">Cancel anytime &middot; No contracts</p>
+              <a href={SITE.social.discord.url} target="_blank" rel="noopener noreferrer" className="btn-g">
+                Join the Discord free
+              </a>
+              <p className="trust">No card needed</p>
             </div>
 
             {/* Premium (featured) */}
