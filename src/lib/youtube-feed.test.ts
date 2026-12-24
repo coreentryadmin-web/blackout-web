@@ -18,3 +18,8 @@ test("parseYoutubeFeed: skips Shorts, malformed entries, and respects the limit"
   assert.deepEqual(parseYoutubeFeed(xml, 1).map((x) => x.id), ["aaaaaaaaaaa"]);
   assert.deepEqual(parseYoutubeFeed("not xml"), []);
 });
+
+test("parseYoutubeFeed: decodes &amp; last (no double-unescape)", () => {
+  const xml = `<feed>${entry("ccccccccccc", "A &amp;lt;b&amp;gt; tag")}</feed>`;
+  assert.equal(parseYoutubeFeed(xml)[0].title, "A &lt;b&gt; tag");
+});
