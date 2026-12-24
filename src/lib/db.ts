@@ -83,6 +83,35 @@ const SAFE_PG_POOL_MAX_DEFAULT = computeSafePgPoolMaxDefault(
   PGBOUNCER_RESERVED_FOR_OTHER_SERVICES
 );
 
+/**
+ * Logs event-loop stalls once a minute when the p99 delay passes 1s — the signal that tells a
+ * "Postgres is slow" incident apart from "this replica's thread was busy" (a connect/handshake
+ * timer firing late because synchronous work held the loop). Cheap: one histogram, unref'd timer.
+ */
+let loopLagStarted = false;
+function startEventLoopLagMonitor(): void {
+  if (loopLagStarted || typeof process === "undefined" || !process.versions?.node) return;
+  loopLagStarted = true;
+  void import("node:perf_hooks")
+    .then(({ monitorEventLoopDelay }) => {
+      const h = monitorEventLoopDelay({ resolution: 20 });
+      h.enable();
+      const t = setInterval(() => {
+        const p99 = h.percentile(99) / 1e6;
+        const max = h.max / 1e6;
+        if (p99 > 1_000) {
+          console.warn(
+            `[loop-lag] event loop p99=${Math.round(p99)}ms max=${Math.round(max)}ms over the last minute ` +
+              `(role=${process.env.PROCESS_ROLE ?? "all"})`
+          );
+        }
+        h.reset();
+      }, 60_000);
+      (t as unknown as { unref?: () => void }).unref?.();
+    })
+    .catch(() => undefined);
+}
+
 let pool: Pool | null = null;
 let poolInit: Promise<Pool> | null = null;
 let activeMode: "private" | "public" | "unknown" = "unknown";
@@ -235,12 +264,23 @@ async function createPool(): Promise<Pool> {
         );
       }
       const viaPooler = connectionViaPooler(candidate.url);
+      startEventLoopLagMonitor();
       const livePool = new Pool({
         connectionString: candidate.url,
         max: poolMax,
-        idleTimeoutMillis: 30_000,
+        // Keep warm connections around (was 30s). Every reconnect is a fresh TCP + TLS + auth
+        // handshake over the private network, and on 2026-12-23 the web tier was opening
+        // ~1–4K new Postgres connections an hour while holding only a handful — each one another
+        // chance to hit the connect timeout below ("Connection terminated due to connection
+        // timeout", ~15K times that day). Postgres has 100 slots and the cluster uses ~13.
+        idleTimeoutMillis: envNumber("PG_IDLE_TIMEOUT_MS", 300_000),
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
         ssl: poolSsl(candidate.url),
-        connectionTimeoutMillis: 15_000,
+        // The handshake is timed in-process, so a busy event loop (heavy GEX builds on the same
+        // thread) counts against it even when Postgres answered promptly. 30s rides out those
+        // stalls; the [loop-lag] monitor shows when they happen.
+        connectionTimeoutMillis: envNumber("PG_CONNECT_TIMEOUT_MS", 30_000),
         // PgBouncer rejects statement_timeout as a startup parameter — use driver query_timeout only.
         ...(viaPooler || statementTimeoutMs <= 0
           ? {}
