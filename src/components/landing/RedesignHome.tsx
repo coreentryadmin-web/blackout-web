@@ -16,6 +16,8 @@ import { HomeGammaHeroLink, HomeGammaPromo } from "./HomeGammaPromo";
 import { HomeLiveDeskStrip } from "./HomeLiveDeskStrip";
 import { HomeCommunityRail } from "./HomeCommunityRail";
 import { HomeVideoCarousel } from "./HomeVideoCarousel";
+import { FreeSpotsMeter } from "./FreeSpotsMeter";
+import { DISCORD_FALLBACK_MEMBERS } from "@/lib/discord-invite";
 import type { YoutubeVideo } from "@/lib/youtube-feed";
 import { MarketingHashLink } from "./MarketingHashLink";
 
@@ -23,7 +25,7 @@ import { MarketingHashLink } from "./MarketingHashLink";
 const HOME_CARDS = MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 
 /** Redesigned homepage body — server-rendered content + one client FX layer (canvas, reveal, ticker). */
-export function RedesignHome({ initialGamma, videos = [] }: { initialGamma: PublicGexSnapshot; videos?: YoutubeVideo[] }) {
+export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCORD_FALLBACK_MEMBERS }: { initialGamma: PublicGexSnapshot; videos?: YoutubeVideo[]; discordMembers?: number }) {
   const productCount = marketingProductCount();
   const pricingPerks = premiumPricingPerks();
   const modulesHeadline = marketingModulesHeadline();
@@ -379,6 +381,7 @@ export function RedesignHome({ initialGamma, videos = [] }: { initialGamma: Publ
               <div className="plan">Community</div>
               <div className="amt">Free</div>
               <div className="sub">Start in the BlackOut Discord</div>
+              <FreeSpotsMeter members={discordMembers} />
               <ul className="perks">
                 <li>Trade talk with BlackOut members</li>
                 <li>Announcements &amp; platform updates</li>

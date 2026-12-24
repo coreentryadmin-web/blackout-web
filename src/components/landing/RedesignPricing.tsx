@@ -10,13 +10,15 @@ import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
 import { PLAN_MATRIX } from "@/lib/plan-matrix";
 import { WHOP_CHECKOUT } from "@/lib/whop-checkout";
 import { SITE } from "@/lib/site";
+import { FreeSpotsMeter } from "./FreeSpotsMeter";
+import { DISCORD_FALLBACK_MEMBERS } from "@/lib/discord-invite";
 
 /** Full-desk perks — every product, one membership. */
 const DESK_PERKS = PLAN_MATRIX.premium_monthly.includes;
 
 
 /** Redesigned pricing page — three tiers, real perks, the "lights on" language. */
-export function RedesignPricing() {
+export function RedesignPricing({ discordMembers = DISCORD_FALLBACK_MEMBERS }: { discordMembers?: number } = {}) {
   return (
     <div className="rl">
       <section className="rl-pricing-page">
@@ -37,6 +39,7 @@ export function RedesignPricing() {
               <div className="pl">Community</div>
               <div className="amt">Free</div>
               <div className="save">Start in the BlackOut Discord</div>
+              <FreeSpotsMeter members={discordMembers} />
               <ul className="perks">
                 <li>Trade talk with BlackOut members</li>
                 <li>Announcements &amp; platform updates</li>

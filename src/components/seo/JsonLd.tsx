@@ -154,8 +154,8 @@ export function SoftwareApplicationJsonLd() {
         offers: [
           {
             "@type": "Offer",
-            name: "SPX Slayer",
-            price: String(MEMBERSHIP_PRICING.community),
+            name: "Community (Discord)",
+            price: "0",
             priceCurrency: "USD",
             url: `${SITE.url}/pricing`,
             availability: "https://schema.org/InStock",

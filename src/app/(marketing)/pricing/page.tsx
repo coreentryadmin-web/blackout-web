@@ -6,16 +6,19 @@ import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { PRICING_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { publicPageMetadata } from "@/lib/page-metadata";
 import { manifestProductCountWord } from "@/lib/marketing/product-manifest";
+import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
+import { DISCORD_FREE_CAP, readDiscordMemberCount } from "@/lib/discord-invite";
 
-const PRICING_TITLE = "BlackOut Pricing — Plans From $49/mo, Cancel Anytime";
+const PRICING_TITLE = `BlackOut Pricing — Free Discord, Full Desk ${usd(MEMBERSHIP_PRICING.monthly)}/mo`;
 // Derived from the manifest's live product count, not hand-typed — a stale count survived
 // here for a full product launch after the catalog expanded (P3 finding 2026-09-04) because
 // this string had no link back to what actually ships.
-const PRICING_DESCRIPTION = `Get BlackOut's SPX 0DTE desk from $49/mo, or all ${manifestProductCountWord()} products plus Discord from $199/mo. No contracts, cancel anytime. See plans and get access.`;
+const PRICING_DESCRIPTION = `Join the BlackOut Discord free (first ${DISCORD_FREE_CAP} members), or get all ${manifestProductCountWord()} products for ${usd(MEMBERSHIP_PRICING.monthly)}/mo. No contracts, cancel anytime. See plans and get access.`;
 
 export const metadata: Metadata = publicPageMetadata(PRICING_TITLE, PRICING_DESCRIPTION, "/pricing");
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const discordMembers = await readDiscordMemberCount();
   return (
     <MarketingPageShell showChart={false}>
       <SoftwareApplicationJsonLd />
@@ -26,7 +29,7 @@ export default function PricingPage() {
         path="/pricing"
       />
       <div className="hide-in-ios-app">
-        <RedesignPricing />
+        <RedesignPricing discordMembers={discordMembers} />
       </div>
       <div className="show-in-ios-app px-6 py-32 text-center">
         <Breadcrumbs items={[
