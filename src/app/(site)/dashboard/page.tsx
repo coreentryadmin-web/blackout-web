@@ -1,22 +1,13 @@
-import type { Metadata } from "next";
-import { canAccessTool } from "@/lib/tool-access-server";
-import { SpxDashboard } from "@/features/spx";
-import { DeskShell } from "@/components/layout/DeskShell";
-import { noindexPageMetadata } from "@/lib/page-metadata";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
-export const metadata: Metadata = noindexPageMetadata("SPX Slayer · BlackOut", "/dashboard");
-
-export default async function DashboardPage() {
-  // Vector chart is client-hydrated (SpxVectorEmbed) — no SSR vector seed on this route.
-  // Cold Polygon reconstruct can block HTML for 30–90s; /vector keeps full SSR seed.
-  const vectorEnabled = await canAccessTool("vector");
-
-  return (
-    <DeskShell fullBleed className="ios-native-page ios-native-page-spx">
-      <SpxDashboard vectorEnabled={vectorEnabled} />
-    </DeskShell>
-  );
+/**
+ * SPX Slayer is taken down from the site (owner call, 2026-12-23). `/dashboard` is still where every
+ * "Open desk" button, the nav and the iOS header point, so it now lands members on Night Hawk instead
+ * of SPX Slayer. The SPX Slayer feature code stays in `@/features/spx` (admin terminal still uses it)
+ * so it can come back by restoring the old page.
+ */
+export default function DashboardPage() {
+  redirect("/nighthawk");
 }
