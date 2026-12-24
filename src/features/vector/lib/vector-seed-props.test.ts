@@ -25,9 +25,9 @@ test("Vector seed pipeline: pages client-bootstrap; loadVectorSeedProps stays se
   assert.match(clientSeed, /lastSessionBars/);
   assert.match(vectorClient, /fetchVectorClientSeed/);
 
-  // /dashboard (SPX Slayer) is retired: it now only redirects to Night Hawk, and must never
+  // /dashboard (SPX Slayer) is retired: it now only redirects to HELIX, and must never
   // reintroduce a blocking SSR seed.
-  assert.match(dashboardPage, /redirect\("\/nighthawk"\)/);
+  assert.match(dashboardPage, /redirect\("\/flows"\)/);
   assert.doesNotMatch(dashboardPage, /await loadVectorSeedProps/);
 
   const pipelineInternals = [
