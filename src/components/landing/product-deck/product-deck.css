@@ -75,3 +75,7 @@ header{text-align:center;padding:72px 20px 40px;position:relative}.pd .pd-beam{w
 .pd .pd-vid-text b{font-size:13px;font-weight:600}
 .pd .pd-vid-text span{font-size:12px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pd .pd-vid-go{flex:none;width:16px;height:16px;fill:none;stroke:var(--ac);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-right:4px}
+/* Pin the video row to the bottom with the buttons so every card lines up even when a spec wraps. */
+.pd .pd-vid{margin-top:auto}
+.pd .pd-specs{margin-bottom:18px}
+.pd .pd-vid + .pd-foot{margin-top:0}
