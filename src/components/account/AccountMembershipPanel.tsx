@@ -31,9 +31,12 @@ export function resolveMembershipPanelView(
  * portal instead of a dead end.
  */
 export function AccountMembershipPanel() {
-  const { tier: rawTier, isLoaded } = useAppAuth();
+  const { tier: rawTier, isLoaded, hasStripeBilling } = useAppAuth();
   const { tier } = resolveMembershipPanelView(rawTier, isLoaded);
-  const manageHref = WHOP_CHECKOUT.store || WHOP_CHECKOUT.monthly || WHOP_CHECKOUT.community;
+  // Stripe members manage billing in Stripe's portal; existing Whop members keep the Whop store.
+  const manageHref = hasStripeBilling
+    ? "/api/billing/portal"
+    : WHOP_CHECKOUT.store || WHOP_CHECKOUT.community;
 
   return (
     <div className="account-page-membership-block mt-8 rounded-xl border border-white/10 bg-white/[0.02] p-5">
