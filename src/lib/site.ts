@@ -16,5 +16,10 @@ export const SITE = {
     x: { handle: "BlackOutTrade", url: "https://x.com/BlackOutTrade" },
     instagram: { handle: "blackouttrades", url: "https://www.instagram.com/blackouttrades" },
     discord: { url: "https://discord.gg/j9FNuBXfMH" },
+    youtube: {
+      handle: "Blackout_trades",
+      url: "https://www.youtube.com/@Blackout_trades",
+      channelId: "UCJUv42l6NCLuX4xaTEu8feg",
+    },
   },
 } as const;
