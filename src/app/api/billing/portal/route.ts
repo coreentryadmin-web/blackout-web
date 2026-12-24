@@ -2,9 +2,15 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth-server";
 import { clerkClient } from "@clerk/nextjs/server";
 import { SITE } from "@/lib/site";
+import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 import { getStripe } from "@/lib/stripe-server";
 
 export const dynamic = "force-dynamic";
+
+/** 303 redirect that is never cached (per-user destination). */
+function go(url: string) {
+  return NextResponse.redirect(url, { status: 303, headers: NO_STORE_HEADERS });
+}
 
 /**
  * GET /api/billing/portal — "Manage billing" for Stripe members: opens Stripe's own customer
@@ -13,13 +19,13 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const base = SITE.url.replace(/\/$/, "");
   const { userId } = await auth();
-  if (!userId) return NextResponse.redirect(`${base}/sign-in?redirect_url=%2Faccount`, 303);
+  if (!userId) return go(`${base}/sign-in?redirect_url=%2Faccount`);
 
   const client = await clerkClient();
   const user = await client.users.getUser(userId);
   const customer = (user.publicMetadata as Record<string, unknown> | undefined)?.stripe_customer_id;
   if (typeof customer !== "string" || !customer) {
-    return NextResponse.redirect(`${base}/account`, 303);
+    return go(`${base}/account`);
   }
 
   try {
@@ -27,9 +33,9 @@ export async function GET() {
       customer,
       return_url: `${base}/account`,
     });
-    return NextResponse.redirect(session.url, 303);
+    return go(session.url);
   } catch (error) {
     console.error("[billing portal]", error);
-    return NextResponse.redirect(`${base}/account?billing_error=1`, 303);
+    return go(`${base}/account?billing_error=1`);
   }
 }

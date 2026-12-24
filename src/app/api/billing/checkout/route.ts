@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth-server";
 import { clerkClient } from "@clerk/nextjs/server";
 import { parseTier } from "@/lib/tiers";
 import { SITE } from "@/lib/site";
+import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 import { getStripe } from "@/lib/stripe-server";
 import {
   isStripeEntitled,
@@ -13,6 +14,11 @@ import {
 } from "@/lib/stripe-billing";
 
 export const dynamic = "force-dynamic";
+
+/** 303 redirect that is never cached (per-user destination). */
+function go(url: string) {
+  return NextResponse.redirect(url, { status: 303, headers: NO_STORE_HEADERS });
+}
 
 /**
  * GET /api/billing/checkout?plan=monthly|yearly — every Join / Upgrade button lands here once
@@ -28,24 +34,24 @@ export async function GET(req: NextRequest) {
   const plan = parseStripePlan(req.nextUrl.searchParams.get("plan")) ?? "monthly";
 
   if (!stripeCheckoutEnabled()) {
-    return NextResponse.redirect(`${base}/pricing`, 303);
+    return go(`${base}/pricing`);
   }
 
   const { userId } = await auth();
   if (!userId) {
     const back = encodeURIComponent(stripeCheckoutPath(plan));
-    return NextResponse.redirect(`${base}/sign-up?redirect_url=${back}`, 303);
+    return go(`${base}/sign-up?redirect_url=${back}`);
   }
 
   const client = await clerkClient();
   const user = await client.users.getUser(userId);
   const meta = (user.publicMetadata ?? {}) as Record<string, unknown>;
   if (parseTier(meta.tier) === "premium" || isStripeEntitled(meta)) {
-    return NextResponse.redirect(`${base}/account?already_member=1`, 303);
+    return go(`${base}/account?already_member=1`);
   }
 
   const price = stripePriceIdForPlan(plan);
-  if (!price) return NextResponse.redirect(`${base}/pricing`, 303);
+  if (!price) return go(`${base}/pricing`);
 
   const email =
     user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? undefined;
@@ -66,9 +72,9 @@ export async function GET(req: NextRequest) {
       cancel_url: `${base}/pricing`,
     });
     if (!session.url) throw new Error("Stripe returned no checkout URL");
-    return NextResponse.redirect(session.url, 303);
+    return go(session.url);
   } catch (error) {
     console.error("[billing checkout]", error);
-    return NextResponse.redirect(`${base}/pricing?checkout_error=1`, 303);
+    return go(`${base}/pricing?checkout_error=1`);
   }
 }

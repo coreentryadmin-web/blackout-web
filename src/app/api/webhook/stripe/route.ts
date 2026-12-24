@@ -5,6 +5,7 @@ import { getStripe } from "@/lib/stripe-server";
 import { stripeMetaFromSubscription, type StripeSubscriptionLike } from "@/lib/stripe-billing";
 import { syncWhopMembershipForEmail } from "@/lib/membership";
 import { publishTierChanged } from "@/lib/tier-cache";
+import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 import { notifyOpsDiscord } from "@/features/spx/lib/spx-play-notify";
 
 export const dynamic = "force-dynamic";
@@ -53,17 +54,17 @@ async function applySubscription(sub: Stripe.Subscription, fallbackUserId?: stri
 export async function POST(req: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
   if (!secret || !process.env.STRIPE_SECRET_KEY?.trim()) {
-    return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
+    return NextResponse.json({ error: "Stripe not configured" }, { status: 503, headers: NO_STORE_HEADERS });
   }
   const signature = req.headers.get("stripe-signature");
-  if (!signature) return NextResponse.json({ error: "Missing signature" }, { status: 400 });
+  if (!signature) return NextResponse.json({ error: "Missing signature" }, { status: 400, headers: NO_STORE_HEADERS });
 
   const raw = await req.text();
   let event: Stripe.Event;
   try {
     event = getStripe().webhooks.constructEvent(raw, signature, secret);
   } catch {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
   try {
@@ -82,13 +83,13 @@ export async function POST(req: NextRequest) {
       const subId = typeof subRef === "string" ? subRef : subRef?.id;
       if (subId) await applySubscription(await getStripe().subscriptions.retrieve(subId));
     }
-    return NextResponse.json({ received: true });
+    return NextResponse.json({ received: true }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("[stripe webhook]", event.type, error);
     void notifyOpsDiscord({
       title: "Stripe webhook FAILED (500)",
       body: `event=${event.type} id=${event.id} — Stripe will retry. error=${String(error).slice(0, 300)}`,
     }).catch(() => {});
-    return NextResponse.json({ error: "Processing failed" }, { status: 500 });
+    return NextResponse.json({ error: "Processing failed" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
