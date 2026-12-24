@@ -98,3 +98,10 @@ test("runnerStats counts only graded alerts", () => {
   assert.equal(s.spx_graded, 2);
   assert.equal(s.spx_hit10_rate, 0.5);
 });
+
+test("sessionYmd: pg Date and string session dates both become YYYY-MM-DD (minute-bars URL)", async () => {
+  const { sessionYmd } = await import("./runner-hunt-logic");
+  assert.equal(sessionYmd(new Date("2026-12-24T00:00:00.000Z")), "2026-12-24");
+  assert.equal(sessionYmd("2026-12-24"), "2026-12-24");
+  assert.equal(sessionYmd("2026-12-24T00:00:00.000Z"), "2026-12-24");
+});

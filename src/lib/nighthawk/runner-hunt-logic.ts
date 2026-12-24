@@ -195,3 +195,9 @@ export function runnerStats(rows: RunnerStatsInput[]) {
     spx_hit10_rate: spx.length ? spx.filter((r) => (r.peak_price ?? 0) >= 10).length / spx.length : null,
   };
 }
+
+/** pg returns DATE columns as JS Date objects (UTC midnight), not "YYYY-MM-DD" strings. */
+export function sessionYmd(d: unknown): string {
+  if (d instanceof Date) return d.toISOString().slice(0, 10);
+  return String(d).slice(0, 10);
+}
