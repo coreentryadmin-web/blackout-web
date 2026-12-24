@@ -203,8 +203,10 @@ const Book = () => (
   </svg>
 );
 
-function Card(props: { label: string; accent: string; href: string; learnHref?: string; guideLabel?: string; copy: Copy; cta: string; soon?: boolean }) {
-  const { label, accent, href, learnHref, guideLabel, copy, cta, soon } = props;
+export type DeckVideo = { href: string; thumb: string; title?: string };
+
+function Card(props: { label: string; accent: string; href: string; learnHref?: string; guideLabel?: string; copy: Copy; cta: string; soon?: boolean; video?: DeckVideo }) {
+  const { label, accent, href, learnHref, guideLabel, copy, cta, soon, video } = props;
   return (
     <article className="pd-card" style={{ "--ac": accent } as CSSProperties}>
       <div className="pd-win" aria-hidden="true">
@@ -238,6 +240,20 @@ function Card(props: { label: string; accent: string; href: string; learnHref?: 
             <div key={k} className="pd-spec"><dt>{k}</dt><dd>{v}</dd></div>
           ))}
         </dl>
+        {video ? (
+          <a className="pd-vid" href={video.href} target="_blank" rel="noopener noreferrer" aria-label={`Watch the ${titleCase(label)} breakdown on YouTube`}>
+            <span className="pd-vid-thumb">
+              {/* eslint-disable-next-line @next/next/no-img-element -- remote YouTube thumbnail */}
+              <img src={video.thumb} alt="" loading="lazy" decoding="async" />
+              <i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></i>
+            </span>
+            <span className="pd-vid-text">
+              <b>Watch the breakdown</b>
+              <span>{video.title ?? "Full walkthrough on YouTube"}</span>
+            </span>
+            <svg className="pd-vid-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
+          </a>
+        ) : null}
         <div className="pd-foot">
           <Link href={href} prefetch={false} className="pd-cta">{cta}<Arrow /></Link>
           {learnHref ? (
@@ -256,8 +272,11 @@ export function ProductDeck({
   eyebrow,
   sub,
   guideLabel,
+  videos,
 }: {
   products: DeckProduct[];
+  /** Optional per-product breakdown video (keyed by product id, e.g. "thermal"). */
+  videos?: Record<string, DeckVideo>;
   headline: string;
   eyebrow: string;
   sub: string;
@@ -386,7 +405,7 @@ export function ProductDeck({
         <div className="pd-row" ref={rowRef}>
           {known.map((p) => {
             const label = displayLabel(p);
-            return <Card key={p.id} label={label} accent={p.accent} href={p.href} learnHref={p.learnHref} guideLabel={guideLabel} copy={COPY[p.id]} cta={`Open ${titleCase(label)}`} />;
+            return <Card key={p.id} label={label} accent={p.accent} href={p.href} learnHref={p.learnHref} guideLabel={guideLabel} copy={COPY[p.id]} cta={`Open ${titleCase(label)}`} video={videos?.[p.id]} />;
           })}
           <Card label="Network" accent="#2fd58c" href="/pricing" copy={NETWORK} cta="Get early access" soon />
         </div>
