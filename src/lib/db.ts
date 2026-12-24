@@ -238,9 +238,18 @@ async function createPool(): Promise<Pool> {
       const livePool = new Pool({
         connectionString: candidate.url,
         max: poolMax,
-        idleTimeoutMillis: 30_000,
+        // Keep warm connections around (was 30s). Every reconnect is a fresh TCP + TLS + auth
+        // handshake over the private network, and on 2026-12-23 the web tier was opening
+        // ~1–4K new Postgres connections an hour while holding only a handful — each one another
+        // chance to hit the connect timeout below ("Connection terminated due to connection
+        // timeout", ~15K times that day). Postgres has 100 slots and the cluster uses ~13.
+        idleTimeoutMillis: envNumber("PG_IDLE_TIMEOUT_MS", 300_000),
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
         ssl: poolSsl(candidate.url),
-        connectionTimeoutMillis: 15_000,
+        // The handshake is timed in-process, so a busy event loop (heavy GEX builds on the same
+        // thread) counts against it even when Postgres answered promptly. 30s rides out those stalls.
+        connectionTimeoutMillis: envNumber("PG_CONNECT_TIMEOUT_MS", 30_000),
         // PgBouncer rejects statement_timeout as a startup parameter — use driver query_timeout only.
         ...(viaPooler || statementTimeoutMs <= 0
           ? {}
