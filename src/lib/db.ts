@@ -1,4 +1,3 @@
-import { monitorEventLoopDelay } from "perf_hooks";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { isTransientPgError } from "@/lib/db-transient";
 import { resolveFlowTimes } from "@/lib/flow-timestamp";
@@ -83,35 +82,6 @@ const SAFE_PG_POOL_MAX_DEFAULT = computeSafePgPoolMaxDefault(
   REPLICA_COUNT_MAX_FOR_POOL,
   PGBOUNCER_RESERVED_FOR_OTHER_SERVICES
 );
-
-/**
- * Logs event-loop stalls once a minute when the p99 delay passes 1s — the signal that tells a
- * "Postgres is slow" incident apart from "this replica's thread was busy" (a connect/handshake
- * timer firing late because synchronous work held the loop). Cheap: one histogram, unref'd timer.
- */
-let loopLagStarted = false;
-function startEventLoopLagMonitor(): void {
-  if (loopLagStarted || typeof process === "undefined" || !process.versions?.node) return;
-  loopLagStarted = true;
-  try {
-    const h = monitorEventLoopDelay({ resolution: 20 });
-    h.enable();
-    const t = setInterval(() => {
-      const p99 = h.percentile(99) / 1e6;
-      const max = h.max / 1e6;
-      if (p99 > 1_000) {
-        console.warn(
-          `[loop-lag] event loop p99=${Math.round(p99)}ms max=${Math.round(max)}ms over the last minute ` +
-            `(role=${process.env.PROCESS_ROLE ?? "all"})`
-        );
-      }
-      h.reset();
-    }, 60_000);
-    (t as unknown as { unref?: () => void }).unref?.();
-  } catch {
-    /* monitoring is best-effort */
-  }
-}
 
 let pool: Pool | null = null;
 let poolInit: Promise<Pool> | null = null;
@@ -265,7 +235,6 @@ async function createPool(): Promise<Pool> {
         );
       }
       const viaPooler = connectionViaPooler(candidate.url);
-      startEventLoopLagMonitor();
       const livePool = new Pool({
         connectionString: candidate.url,
         max: poolMax,
@@ -279,8 +248,7 @@ async function createPool(): Promise<Pool> {
         keepAliveInitialDelayMillis: 10_000,
         ssl: poolSsl(candidate.url),
         // The handshake is timed in-process, so a busy event loop (heavy GEX builds on the same
-        // thread) counts against it even when Postgres answered promptly. 30s rides out those
-        // stalls; the [loop-lag] monitor shows when they happen.
+        // thread) counts against it even when Postgres answered promptly. 30s rides out those stalls.
         connectionTimeoutMillis: envNumber("PG_CONNECT_TIMEOUT_MS", 30_000),
         // PgBouncer rejects statement_timeout as a startup parameter — use driver query_timeout only.
         ...(viaPooler || statementTimeoutMs <= 0
