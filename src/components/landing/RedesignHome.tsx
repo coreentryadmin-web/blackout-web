@@ -3,6 +3,7 @@ import Image from "next/image";
 import { HOME_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { MARKETING_PRODUCTS, marketingModulesHeadline, marketingProductCount, premiumPricingPerks } from "@/lib/marketing/products";
 import { ProductDeck } from "./product-deck/ProductDeck";
+import { PRODUCT_VIDEOS } from "@/lib/marketing/product-videos";
 import { MARKETING_DATA_FRESHNESS } from "@/lib/marketing/product-manifest";
 import { IMAGES } from "@/lib/images";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
@@ -128,6 +129,7 @@ export function RedesignHome({ initialGamma, videos = [] }: { initialGamma: Publ
             // Meridian has no guide of its own yet (learnHref === href), so hide its guide button.
             learnHref: m.learnHref !== m.href ? m.learnHref : undefined,
           }))}
+          videos={PRODUCT_VIDEOS}
         />
       </section>
 
