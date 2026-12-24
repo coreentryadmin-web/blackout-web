@@ -24,6 +24,20 @@ import { MarketingHashLink } from "./MarketingHashLink";
 /** Homepage product carousel. SPX Slayer is hidden from the site for now. */
 const HOME_CARDS = MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 
+/**
+ * Homepage card colours matched to each product's YouTube breakdown thumbnail (owner, 2026-12-24),
+ * so a card and its "Watch the breakdown" video read as one brand. Homepage-only; product pages
+ * keep their MARKETING_PRODUCTS accent.
+ */
+const HOME_CARD_ACCENT: Record<string, string> = {
+  helix: "#a855f7", // purple — HELIX "Follow the Flow"
+  thermal: "#ff7a1a", // molten orange — Thermal
+  largo: "#38bdf8", // electric sky blue — Largo
+  hawk: "#ef2b2b", // blood red — Night Hawk
+  vector: "#3d6bff", // deep blue — Vector
+  meridian: "#d4d9e2", // silver — Meridian
+};
+
 /** Redesigned homepage body — server-rendered content + one client FX layer (canvas, reveal, ticker). */
 export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCORD_FALLBACK_MEMBERS }: { initialGamma: PublicGexSnapshot; videos?: YoutubeVideo[]; discordMembers?: number }) {
   const productCount = marketingProductCount();
@@ -126,7 +140,7 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
           products={HOME_CARDS.map((m) => ({
             id: m.id,
             label: m.label,
-            accent: m.accent,
+            accent: HOME_CARD_ACCENT[m.id] ?? m.accent,
             href: m.href,
             // Meridian has no guide of its own yet (learnHref === href), so hide its guide button.
             learnHref: m.learnHref !== m.href ? m.learnHref : undefined,
