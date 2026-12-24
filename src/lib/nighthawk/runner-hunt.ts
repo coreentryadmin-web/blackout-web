@@ -20,6 +20,7 @@ import {
   type RunnerFlowRow,
   type RunnerStatus,
   type RunnerUnderlying,
+  sessionYmd,
 } from "./runner-hunt-logic";
 
 function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
@@ -70,9 +71,12 @@ async function recentFlow(sinceHours = 1): Promise<{ rows: RunnerFlowRow[]; fetc
 
 /** Re-price one alert from its own minute bars: best close after the alert, and the latest close. */
 async function priceAlert(a: AlertRow): Promise<{ last: number; peak: number; peakAt: string } | null> {
-  const bars = await within(fetchOptionMinuteBars(a.occ, a.session_date, a.session_date), 6_000);
+  // The minute-bars URL needs YYYY-MM-DD; passing the raw pg Date put "Thu Dec 24 2026 …" in the
+  // path, so every re-price silently came back empty and alerts never tracked a peak (2026-12-24).
+  const day = sessionYmd(a.session_date);
+  const bars = await within(fetchOptionMinuteBars(a.occ, day, day), 6_000);
   if (!bars?.length) return null;
-  const since = Date.parse(a.alerted_at) - 60_000;
+  const since = new Date(a.alerted_at as unknown as string).getTime() - 60_000;
   const after = bars.filter((b): b is typeof b & { t: number } => b.t != null && b.t >= since && Number.isFinite(b.c) && b.c > 0);
   if (!after.length) return null;
   let peak = after[0];
