@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MarketingPageShell } from "@/components/landing/MarketingPageShell";
 import { RedesignHome } from "@/components/landing/RedesignHome";
+import { readYoutubeVideos } from "@/lib/youtube-feed";
 import { FAQPageJsonLd, WebPageJsonLd } from "@/components/seo/JsonLd";
 import { HOME_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { publicPageMetadata } from "@/lib/page-metadata";
@@ -35,7 +36,7 @@ const LANDING_REDIRECT_SCRIPT =
  * self-heals with its own live fetch on mount, so this seed only needs to be "best cached value."
  */
 export default async function LandingPage() {
-  const initialGamma = await readPublicGexSnapshotSeed("SPX");
+  const [initialGamma, videos] = await Promise.all([readPublicGexSnapshotSeed("SPX"), readYoutubeVideos()]);
 
   return (
     <MarketingPageShell showChart={false}>
@@ -46,7 +47,7 @@ export default async function LandingPage() {
         path="/"
       />
       <script dangerouslySetInnerHTML={{ __html: LANDING_REDIRECT_SCRIPT }} />
-      <RedesignHome initialGamma={initialGamma} />
+      <RedesignHome initialGamma={initialGamma} videos={videos} />
     </MarketingPageShell>
   );
 }

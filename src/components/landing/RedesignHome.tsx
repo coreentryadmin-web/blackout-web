@@ -14,13 +14,15 @@ import { MarketingAuthAnchor, MarketingAuthCta, MarketingAuthLabel } from "./Mar
 import { HomeGammaHeroLink, HomeGammaPromo } from "./HomeGammaPromo";
 import { HomeLiveDeskStrip } from "./HomeLiveDeskStrip";
 import { HomeCommunityRail } from "./HomeCommunityRail";
+import { HomeVideoCarousel } from "./HomeVideoCarousel";
+import type { YoutubeVideo } from "@/lib/youtube-feed";
 import { MarketingHashLink } from "./MarketingHashLink";
 
 /** Homepage product carousel. SPX Slayer is hidden from the site for now. */
 const HOME_CARDS = MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 
 /** Redesigned homepage body — server-rendered content + one client FX layer (canvas, reveal, ticker). */
-export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot }) {
+export function RedesignHome({ initialGamma, videos = [] }: { initialGamma: PublicGexSnapshot; videos?: YoutubeVideo[] }) {
   const productCount = marketingProductCount();
   const pricingPerks = premiumPricingPerks();
   const modulesHeadline = marketingModulesHeadline();
@@ -310,6 +312,13 @@ export function RedesignHome({ initialGamma }: { initialGamma: PublicGexSnapshot
           </div>
         </div>
       </section>
+
+      {videos.length ? (
+        <>
+          <div className="node" aria-hidden="true" />
+          <HomeVideoCarousel videos={videos} />
+        </>
+      ) : null}
 
       <div className="node" aria-hidden="true" />
 
