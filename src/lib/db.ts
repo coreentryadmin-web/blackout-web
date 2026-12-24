@@ -1,3 +1,4 @@
+import { monitorEventLoopDelay } from "perf_hooks";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { isTransientPgError } from "@/lib/db-transient";
 import { resolveFlowTimes } from "@/lib/flow-timestamp";
@@ -92,24 +93,24 @@ let loopLagStarted = false;
 function startEventLoopLagMonitor(): void {
   if (loopLagStarted || typeof process === "undefined" || !process.versions?.node) return;
   loopLagStarted = true;
-  void import("node:perf_hooks")
-    .then(({ monitorEventLoopDelay }) => {
-      const h = monitorEventLoopDelay({ resolution: 20 });
-      h.enable();
-      const t = setInterval(() => {
-        const p99 = h.percentile(99) / 1e6;
-        const max = h.max / 1e6;
-        if (p99 > 1_000) {
-          console.warn(
-            `[loop-lag] event loop p99=${Math.round(p99)}ms max=${Math.round(max)}ms over the last minute ` +
-              `(role=${process.env.PROCESS_ROLE ?? "all"})`
-          );
-        }
-        h.reset();
-      }, 60_000);
-      (t as unknown as { unref?: () => void }).unref?.();
-    })
-    .catch(() => undefined);
+  try {
+    const h = monitorEventLoopDelay({ resolution: 20 });
+    h.enable();
+    const t = setInterval(() => {
+      const p99 = h.percentile(99) / 1e6;
+      const max = h.max / 1e6;
+      if (p99 > 1_000) {
+        console.warn(
+          `[loop-lag] event loop p99=${Math.round(p99)}ms max=${Math.round(max)}ms over the last minute ` +
+            `(role=${process.env.PROCESS_ROLE ?? "all"})`
+        );
+      }
+      h.reset();
+    }, 60_000);
+    (t as unknown as { unref?: () => void }).unref?.();
+  } catch {
+    /* monitoring is best-effort */
+  }
 }
 
 let pool: Pool | null = null;
