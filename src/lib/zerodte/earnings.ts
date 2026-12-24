@@ -22,8 +22,7 @@ import {
   uwCacheSet,
 } from "@/lib/providers/uw-shared-cache";
 import {
-  fetchUwEarningsPremarket,
-  fetchUwEarningsAfterhours,
+  fetchUwEarningsFeed,
 } from "@/lib/providers/unusual-whales";
 import { serverCache } from "@/lib/server-cache";
 import { todayEt, nextTradingDayEt } from "@/features/nighthawk/lib/session";
@@ -81,16 +80,38 @@ function shapeEarningsRows(
   }).filter((x) => x.ticker);
 }
 
-async function fetchUwEarnings(): Promise<ZeroDteEarningsSnapshot> {
+/**
+ * UW premarket + afterhours earnings. Returns null unless BOTH feeds answered — a half-read could
+ * hide a print — and otherwise a snapshot whose `items` may legitimately be EMPTY (holiday weeks:
+ * "nobody reports" is a successful read, not a failure).
+ */
+async function fetchUwEarnings(): Promise<ZeroDteEarningsSnapshot | null> {
   const [pm, ah] = await Promise.all([
-    fetchUwEarningsPremarket(20).then((r) =>
-      shapeEarningsRows(r as Record<string, unknown>[], "premarket")
-    ).catch(() => [] as ZeroDteEarningsItem[]),
-    fetchUwEarningsAfterhours(20).then((r) =>
-      shapeEarningsRows(r as Record<string, unknown>[], "afterhours")
-    ).catch(() => [] as ZeroDteEarningsItem[]),
+    fetchUwEarningsFeed("premarket", 20).catch(() => null),
+    fetchUwEarningsFeed("afterhours", 20).catch(() => null),
   ]);
-  return { as_of: new Date().toISOString(), items: [...pm, ...ah] };
+  if (pm == null || ah == null) return null;
+  return {
+    as_of: new Date().toISOString(),
+    items: [
+      ...shapeEarningsRows(pm as Record<string, unknown>[], "premarket"),
+      ...shapeEarningsRows(ah as Record<string, unknown>[], "afterhours"),
+    ],
+  };
+}
+
+/**
+ * Which snapshot G-11 should trust. A UW snapshot that ANSWERED wins even when empty (that is
+ * "no candidate reports today", a safe state). Only when UW failed do we fall back to Alpha
+ * Vantage; null means every source failed and the gate must fail closed.
+ */
+export function pickEarningsSnapshot(
+  uw: ZeroDteEarningsSnapshot | null | undefined,
+  av: ZeroDteEarningsSnapshot | null | undefined
+): ZeroDteEarningsSnapshot | null {
+  if (uw && Array.isArray(uw.items)) return uw;
+  if (av && Array.isArray(av.items)) return av;
+  return null;
 }
 
 async function loadAvEarningsCalendar(): Promise<Record<string, string>> {
@@ -170,8 +191,8 @@ export async function warmGridEarnings(): Promise<ZeroDteEarningsSnapshot | null
     fetchUwEarnings(),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), UW_READ_RACE_MS)),
   ]);
-  const snapshot = uw?.items?.length ? uw : await readAvEarningsSnapshot();
-  if (!snapshot?.items?.length) return null;
+  const snapshot = pickEarningsSnapshot(uw, uw ? null : await readAvEarningsSnapshot());
+  if (!snapshot) return null;
   const redis = await getUwCacheRedis();
   await uwCacheSet(redis, ZERODTE_EARNINGS_KEY, ZERODTE_EARNINGS_TTL, snapshot);
   return snapshot;
@@ -183,7 +204,8 @@ export async function readGridEarnings(): Promise<ZeroDteEarningsSnapshot | null
   if (redis) {
     try {
       const cached = await uwCacheRead<ZeroDteEarningsSnapshot>(ZERODTE_EARNINGS_KEY);
-      if (cached?.items?.length) return cached;
+      // An empty cached snapshot is a confirmed "nobody reports" read — trust it too.
+      if (cached && Array.isArray(cached.items)) return cached;
     } catch {
       /* fall through */
     }
@@ -194,7 +216,7 @@ export async function readGridEarnings(): Promise<ZeroDteEarningsSnapshot | null
       fetchUwEarnings(),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), UW_READ_RACE_MS)),
     ]);
-    if (uw?.items?.length) {
+    if (uw && Array.isArray(uw.items)) {
       void uwCacheSet(redis, ZERODTE_EARNINGS_KEY, ZERODTE_EARNINGS_TTL, uw).catch(() => undefined);
       return uw;
     }

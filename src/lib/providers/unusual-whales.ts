@@ -2715,6 +2715,21 @@ export async function fetchUwEarningsAfterhours(limit = 25) {
   return extractRows(data).slice(0, limit);
 }
 
+/**
+ * Earnings feed read that keeps "UW answered: nobody reports" apart from "the read failed":
+ * rows (possibly empty) when UW returned a payload, null when the request failed. The plain
+ * fetchUwEarnings* helpers above collapse both into [], which made a quiet holiday-week calendar
+ * look like a dead feed to the Night Hawk G-11 earnings gate.
+ */
+export async function fetchUwEarningsFeed(
+  kind: "premarket" | "afterhours",
+  limit = 20
+): Promise<Record<string, unknown>[] | null> {
+  const data = await uwGetSafe<unknown>(`/api/earnings/${kind}`, { limit: Math.min(limit, 50) });
+  if (data == null) return null;
+  return extractRows(data).slice(0, limit);
+}
+
 // Fetches historical earnings for a specific ticker
 export async function fetchUwTickerEarningsHistory(ticker: string, limit = 8) {
   const data = await uwGetSafe<unknown>(`/api/earnings/${safeTicker(ticker)}`, { limit });
