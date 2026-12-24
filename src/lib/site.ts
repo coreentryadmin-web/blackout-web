@@ -15,7 +15,7 @@ export const SITE = {
   social: {
     x: { handle: "BlackOutTrade", url: "https://x.com/BlackOutTrade" },
     instagram: { handle: "blackouttrades", url: "https://www.instagram.com/blackouttrades" },
-    discord: { url: "https://discord.gg/j9FNuBXfMH" },
+    discord: { url: "https://discord.gg/QhjxanZzm" },
     youtube: {
       handle: "Blackout_trades",
       url: "https://www.youtube.com/@Blackout_trades",
