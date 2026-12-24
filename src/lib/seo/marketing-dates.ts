@@ -11,7 +11,7 @@
 
 export const MARKETING_DATES: Record<string, string> = {
   "/": "2026-12-24",
-  "/pricing": "2026-09-04",
+  "/pricing": "2026-12-24",
   "/faq": "2026-08-08",
   "/why-blackout": "2026-08-08",
   "/methodology": "2026-09-09",

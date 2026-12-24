@@ -25,11 +25,13 @@ test("SoftwareApplicationJsonLd Offer prices match the canonical MEMBERSHIP_PRIC
   const data = JSON.parse(match[1]);
   const offers = data.offers as { name: string; price: string }[];
 
-  const spxSlayer = offers.find((o) => o.name === "SPX Slayer");
+  // The $49 SPX Slayer tier was retired 2026-12-24; the free Discord Community tier replaced it.
+  const community = offers.find((o) => o.name === "Community (Discord)");
   const premium = offers.find((o) => o.name === "Premium");
 
-  assert.ok(spxSlayer, "expected an SPX Slayer offer");
+  assert.ok(community, "expected a free Community (Discord) offer");
   assert.ok(premium, "expected a Premium offer");
-  assert.equal(spxSlayer?.price, String(MEMBERSHIP_PRICING.community));
+  assert.equal(community?.price, "0");
+  assert.ok(!offers.some((o) => o.name === "SPX Slayer"), "retired SPX Slayer tier must not be advertised");
   assert.equal(premium?.price, String(MEMBERSHIP_PRICING.monthly));
 });

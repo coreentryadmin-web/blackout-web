@@ -9,14 +9,16 @@ import { PRICING_FAQ_IDS, selectFaqItems } from "@/lib/faq/content";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
 import { PLAN_MATRIX } from "@/lib/plan-matrix";
 import { WHOP_CHECKOUT } from "@/lib/whop-checkout";
+import { SITE } from "@/lib/site";
+import { FreeSpotsMeter } from "./FreeSpotsMeter";
+import { DISCORD_FALLBACK_MEMBERS } from "@/lib/discord-invite";
 
 /** Full-desk perks — every product, one membership. */
 const DESK_PERKS = PLAN_MATRIX.premium_monthly.includes;
 
-const SPX_PERKS = PLAN_MATRIX.spx_slayer.includes.slice(0, 4);
 
 /** Redesigned pricing page — three tiers, real perks, the "lights on" language. */
-export function RedesignPricing() {
+export function RedesignPricing({ discordMembers = DISCORD_FALLBACK_MEMBERS }: { discordMembers?: number } = {}) {
   return (
     <div className="rl">
       <section className="rl-pricing-page">
@@ -28,28 +30,26 @@ export function RedesignPricing() {
               <span className="dot" aria-hidden />Membership
             </span>
             <h1>One desk. <span className="rl-gt">Your price.</span></h1>
-            <p>SPX Slayer or the full desk — monthly or yearly. Priced for traders who already pay for edge. No broker lock-in, cancel anytime.</p>
+            <p>Start free in the Discord, or get the full desk — monthly or yearly. Priced for traders who already pay for edge. No broker lock-in, cancel anytime.</p>
           </div>
 
           <div className="rl-tier-grid">
-            {/* SPX Slayer */}
+            {/* Free Discord (replaced the retired $49 SPX Slayer tier, 2026-12-24) */}
             <div className="rl-plan">
-              <div className="pl">SPX Slayer</div>
-              <div className="amt">{usd(MEMBERSHIP_PRICING.community)}<span> / mo</span></div>
-              <div className="save">SPX structure · 0DTE desk · graded plays</div>
+              <div className="pl">Community</div>
+              <div className="amt">Free</div>
+              <div className="save">Start in the BlackOut Discord</div>
+              <FreeSpotsMeter members={discordMembers} />
               <ul className="perks">
-                {SPX_PERKS.map((p) => <li key={p}>{p}</li>)}
+                <li>Trade talk with BlackOut members</li>
+                <li>Announcements &amp; platform updates</li>
+                <li>Free guides &amp; gamma snapshot</li>
+                <li>Upgrade to the full desk anytime</li>
               </ul>
-              <CheckoutLink
-                href={WHOP_CHECKOUT.community || "/sign-up?redirect_url=%2Fupgrade"}
-                plan="community"
-                campaignSource="pricing"
-                campaign="spx_slayer"
-                className="rl-btn rl-btn-ghost"
-              >
-                Get SPX access
-              </CheckoutLink>
-              <p className="trust">Cancel anytime · no contracts</p>
+              <a href={SITE.social.discord.url} target="_blank" rel="noopener noreferrer" className="rl-btn rl-btn-ghost">
+                Join the Discord free
+              </a>
+              <p className="trust">No card needed</p>
             </div>
 
             {/* Premium Monthly — featured */}

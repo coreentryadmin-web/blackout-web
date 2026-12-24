@@ -22,13 +22,13 @@ test("homepage's Premium Yearly card states the 7-day money-back guarantee, matc
 });
 
 // Monthly plans are explicitly non-refundable per /refund-policy — the guarantee line must never
-// spread to the monthly/SPX Slayer cards, which would misstate the refund policy in the other
+// spread to the free Community or monthly cards, which would misstate the refund policy in the other
 // direction.
-test("homepage's monthly-billed cards (SPX Slayer, Premium monthly) do not claim a money-back guarantee", () => {
+test("homepage's free Community and Premium monthly cards do not claim a money-back guarantee", () => {
   const priceGridMatch = homeSrc.match(/<div className="price-grid">[\s\S]*?<\/div>\s*<\/div>\s*<\/section>/);
   const priceGrid = priceGridMatch ? priceGridMatch[0] : homeSrc;
   const trustLines = [...priceGrid.matchAll(/<p className="trust">([^<]*)<\/p>/g)].map((m) => m[1]);
-  assert.equal(trustLines.length, 3, "expected exactly 3 pricing-card trust lines (SPX Slayer, Premium monthly, Premium yearly)");
+  assert.equal(trustLines.length, 3, "expected exactly 3 pricing-card trust lines (free Community, Premium monthly, Premium yearly)");
   const [spxTrust, monthlyTrust, yearlyTrust] = trustLines;
   assert.doesNotMatch(spxTrust, /money-back/i);
   assert.doesNotMatch(monthlyTrust, /money-back/i);
