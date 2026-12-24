@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { inferWhenForDate } from "./earnings";
+import { inferWhenForDate, pickEarningsSnapshot } from "./earnings";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -29,4 +29,15 @@ test("scan.ts treats a successful earnings read (including AV fallback) as avail
   const scan = readFileSync(join(ROOT, "src/lib/zerodte/scan.ts"), "utf8");
   assert.match(scan, /readGridEarnings/);
   assert.match(scan, /unavailable: false/);
+});
+
+test("pickEarningsSnapshot: an EMPTY UW answer is a successful read (holiday week), not a failure", () => {
+  const empty = { as_of: "2026-12-23T15:00:00.000Z", items: [] };
+  assert.equal(pickEarningsSnapshot(empty, null), empty);
+});
+
+test("pickEarningsSnapshot: falls back to Alpha Vantage only when UW failed; null when both failed", () => {
+  const av = { as_of: "x", items: [] };
+  assert.equal(pickEarningsSnapshot(null, av), av);
+  assert.equal(pickEarningsSnapshot(null, null), null);
 });
