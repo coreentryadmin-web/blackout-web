@@ -1319,7 +1319,7 @@ export function LandingRedesignFx() {
           ctx!.fillStyle = "rgba(191,95,255,.5)";
           ctx!.fillText("STATUS: " + st, 16, H - 10);
           ctx!.fillStyle = "rgba(255,255,255,.2)";
-          ctx!.fillText("SPX SLAYER  |  0DTE DESK", W - 190, H - 10);
+          ctx!.fillText("NIGHT HAWK  |  0DTE DESK", W - 190, H - 10);
 
           exRaf = requestAnimationFrame(drawPipeExecute);
         }
@@ -1845,7 +1845,7 @@ export function LandingRedesignFx() {
         const sW = 600,
           sH = 240;
         const modules = [
-          { name: "SPX SLAYER", color: "#a3e635", x: 10, y: 10, w: 185, h: 105 },
+          { name: "MERIDIAN", color: "#a3e635", x: 10, y: 10, w: 185, h: 105 },
           { name: "HELIX FLOW", color: "#22d3ee", x: 205, y: 10, w: 185, h: 105 },
           { name: "THERMAL", color: "#f97316", x: 400, y: 10, w: 190, h: 105 },
           { name: "LARGO AI", color: "#bf5fff", x: 10, y: 125, w: 185, h: 105 },

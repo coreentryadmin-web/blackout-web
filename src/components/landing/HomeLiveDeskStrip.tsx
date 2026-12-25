@@ -81,7 +81,8 @@ export function HomeLiveDeskStrip({ gamma: initial }: { gamma: PublicGexSnapshot
         ? `GEX · live · ${ageSec}s`
         : `GEX · ${ageSec}s ago`;
 
-  const modules = LIVE_MARKETING_PRODUCTS;
+  // SPX Slayer is hidden from the site for now.
+  const modules = LIVE_MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 
   return (
     <div className="home-live-strip" aria-label="Live desk snapshot">

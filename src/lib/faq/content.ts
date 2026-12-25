@@ -1,3 +1,4 @@
+import { DISCORD_FREE_CAP } from "@/lib/discord-invite";
 import { MEMBERSHIP_PRICING, usd } from "@/lib/pricing";
 import {
   MARKETING_DATA_FRESHNESS,
@@ -158,19 +159,19 @@ const RAW: Record<FaqCatKey, { q: string; a: string }[]> = {
   member: [
     {
       q: "How do I get access?",
-      a: `Create your free BlackOut account, then pick a plan: SPX Slayer ({{communityPrice}}) for SPX desk access — live regime, GEX, 0DTE graded plays — or Premium ({{premiumMonthly}} or {{premiumYearly}}) to unlock the full platform with all ${manifestProductCount()} products. Same email, same login — upgrade anytime from your account.`,
+      a: `Create your free BlackOut account, then pick how you want in: join the BlackOut Discord free (free for the first ${DISCORD_FREE_CAP} members, no card needed), or get the Full Desk ({{premiumMonthly}} or {{premiumYearly}}) to unlock the full platform with all ${manifestProductCount()} products. Same email, same login — upgrade anytime from your account.`,
     },
     {
-      q: "What's the difference between SPX Slayer and Premium?",
-      a: `SPX Slayer ({{communityPrice}}) unlocks the live SPX/SPXW desk — regime, GEX, graded 0DTE plays, and strike heatmaps — plus Discord. Premium ({{premiumMonthly}} or {{premiumYearly}}) adds every product: HELIX live flow, Largo AI, ${PRODUCT_MANIFEST.hawk.planInclude}, Thermal multi-ticker heatmaps, Vector universe scanner, Meridian, and the full graded play log.`,
+      q: "What's the difference between the free Discord and the Full Desk?",
+      a: `The free Discord gets you trade talk, announcements and platform updates — free for the first ${DISCORD_FREE_CAP} members, no card needed. The Full Desk ({{premiumMonthly}} or {{premiumYearly}}) adds every product: HELIX live flow, Largo AI, ${PRODUCT_MANIFEST.hawk.planInclude}, Thermal multi-ticker heatmaps, Vector universe scanner, Meridian, and the full graded play log.`,
     },
     {
-      q: "Can I upgrade from SPX Slayer to Premium later?",
-      a: "Yes — upgrade from your account at any time. Your SPX Slayer subscription is replaced by Premium, which includes everything in SPX Slayer plus the full platform.",
+      q: "Can I upgrade from the free Discord to the Full Desk later?",
+      a: "Yes — upgrade from your account at any time. You keep your Discord access and unlock every product on the platform.",
     },
     {
       q: "What's included in Premium?",
-      a: "The entire arsenal, one membership: the SPX Slayer desk, the HELIX live flow feed, Largo, GEX / dealer positioning, dark-pool activity, Night Hawk, the market heatmap, the graded play log — and full Discord access. One tier, full clearance — nothing held back.",
+      a: "The entire arsenal, one membership: the HELIX live flow feed, Largo, GEX / dealer positioning, dark-pool activity, Night Hawk, the market heatmap, the graded play log — and full Discord access. One tier, full clearance — nothing held back.",
     },
     {
       q: "Can I cancel anytime?",
@@ -184,7 +185,7 @@ const RAW: Record<FaqCatKey, { q: string; a: string }[]> = {
   start: [
     {
       q: "How do I get started in 5 minutes?",
-      a: "Create your account, then open the desk that matches how you trade — not everyone's first stop should be the same product. Focused on SPX/SPXW 0DTE? Start with the SPX Slayer desk. On Premium: flow-driven? Start with HELIX. Trade earnings? Start with Meridian. Scan the whole market for setups? Start with Vector. Then ask Largo your first question ('what's the setup right now?') and, if you're newer to options, work through the in-app Learn layer. Inside your first session you'll have that desk's full read in front of you.",
+      a: "Create your account, then open the desk that matches how you trade — not everyone's first stop should be the same product. Focused on 0DTE? Start with Night Hawk. Flow-driven? Start with HELIX. Trade earnings? Start with Meridian. Scan the whole market for setups? Start with Vector. Then ask Largo your first question ('what's the setup right now?') and, if you're newer to options, work through the in-app Learn layer. Inside your first session you'll have that desk's full read in front of you.",
     },
     {
       q: "How do I reach the team?",

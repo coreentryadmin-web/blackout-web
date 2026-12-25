@@ -41,7 +41,8 @@ const HOME_CARD_ACCENT: Record<string, string> = {
 /** Redesigned homepage body — server-rendered content + one client FX layer (canvas, reveal, ticker). */
 export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCORD_FALLBACK_MEMBERS }: { initialGamma: PublicGexSnapshot; videos?: YoutubeVideo[]; discordMembers?: number }) {
   const productCount = marketingProductCount();
-  const pricingPerks = premiumPricingPerks();
+  // SPX Slayer is hidden from the site for now, so it's not sold on the price cards either.
+  const pricingPerks = premiumPricingPerks().filter((p) => p !== "SPX Slayer");
   const modulesHeadline = marketingModulesHeadline();
 
   return (
@@ -265,7 +266,7 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
                 <div className="pipe-stage-text">
                   <h3>Results</h3>
                   <p className="pipe-hl">Receipts. Not promises.</p>
-                  <p className="pipe-desc">Every SPX Slayer, Night Hawk, and 0DTE Command play logged, graded, and timestamped. Win or lose, the record is public. No cherry-picking, no deleted calls — the full ledger, always.</p>
+                  <p className="pipe-desc">Night Hawk and 0DTE Command plays are logged, graded, and timestamped. Win or lose, the record is public. No cherry-picking, no deleted calls.</p>
                   <div className="pipe-chips">
                     <span className="pipe-chip live">LOGGED</span>
                     <span className="pipe-chip">GRADED A&ndash;F</span>
@@ -368,7 +369,7 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
                 <div className="vs-label">BlackOut</div>
                 <ul className="vs-list">
                   <li>{MARKETING_DATA_FRESHNESS.comparison}</li>
-                  <li>SPX Slayer, Night Hawk, and 0DTE Command plays graded A–F with a logged track record</li>
+                  <li>Night Hawk and 0DTE Command plays graded A–F with a logged track record</li>
                   <li>{productCount} products, one unified Full Desk</li>
                   <li>AI verification engine gates every play</li>
                   <li>Institutional flow, GEX, dark pool — streamed live</li>
