@@ -18,6 +18,7 @@ import { useAdminFlag } from "@/hooks/use-admin-flag";
 import { isSignedInOnDeskPage } from "@/lib/nav-desk-gate";
 import { DESK_NAV_LINKS } from "@/lib/desk-nav-links";
 import { NetworkIcon } from "@/components/search/NetworkIcon";
+import { NavDiscordCard } from "@/components/nav/NavDiscordCard";
 
 const FEATURE_LINKS = DESK_NAV_LINKS;
 
@@ -121,6 +122,8 @@ function FeatureCards({
           </span>
         </Link>
       )}
+      {/* Free community — last card in the Features menu, for everyone. */}
+      <NavDiscordCard onNavigate={onNavigate} />
     </>
   );
 }
