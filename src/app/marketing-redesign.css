@@ -1480,3 +1480,44 @@ a.pipe-chip-link:hover{background:rgba(163,230,53,.12);border-color:rgba(163,230
 .free-spots-bar{margin-top:9px;height:7px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
 .free-spots-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#5865f2,#8ea1ff);box-shadow:0 0 10px rgba(88,101,242,.7)}
 .free-spots-count{margin-top:7px;font-size:11.5px;color:rgba(255,255,255,.55)}
+
+/* ── Homepage Discord strip (replaces the lone "Join free" pill) ── */
+.rl .dc-strip{
+  position:relative;display:grid;grid-template-columns:auto 1fr minmax(200px,260px) auto;align-items:center;gap:clamp(16px,2.4vw,32px);
+  padding:clamp(18px,2.4vw,26px) clamp(18px,2.6vw,32px);border-radius:20px;overflow:hidden;
+  border:1px solid rgba(88,101,242,.38);
+  background:radial-gradient(120% 160% at 0% 0%,rgba(88,101,242,.22),transparent 55%),linear-gradient(180deg,rgba(14,18,32,.92),rgba(8,10,18,.92));
+  box-shadow:0 0 0 1px rgba(88,101,242,.08) inset,0 24px 60px -30px rgba(88,101,242,.55);
+}
+.rl .dc-brand{
+  display:grid;place-items:center;width:58px;height:58px;border-radius:16px;color:#fff;
+  background:linear-gradient(145deg,#5865f2,#4752c4);box-shadow:0 10px 30px -10px rgba(88,101,242,.9);
+}
+.rl .dc-copy{min-width:0}
+.rl .dc-kicker{display:inline-flex;align-items:center;gap:8px;font-family:var(--rl-mono);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#a5adff}
+.rl .dc-live{width:7px;height:7px;border-radius:50%;background:#3ba55d;box-shadow:0 0 10px #3ba55d;animation:rl-pulse 2.4s ease-in-out infinite}
+.rl .dc-title{margin-top:6px;font-size:clamp(22px,2.6vw,30px);line-height:1;color:#fff}
+.rl .dc-sub{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--rl-dim)}
+.rl .dc-meter-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.rl .dc-left{font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
+.rl .dc-count{font-family:var(--rl-mono);font-size:12px;color:rgba(255,255,255,.55);white-space:nowrap}
+.rl .dc-bar{margin-top:9px;height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.rl .dc-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#5865f2,#8ea1ff);box-shadow:0 0 12px rgba(88,101,242,.75)}
+.rl .dc-join{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;white-space:nowrap;
+  font-family:var(--rl-mono);font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:#fff;
+  background:linear-gradient(180deg,#6b77ff,#5865f2);box-shadow:0 12px 30px -12px rgba(88,101,242,.9);
+  transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+}
+.rl .dc-join:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 16px 36px -12px rgba(88,101,242,1)}
+.rl .dc-join:focus-visible{outline:2px solid #a5adff;outline-offset:3px}
+@media (max-width:900px){
+  .rl .dc-strip{grid-template-columns:auto 1fr;}
+  .rl .dc-meter,.rl .dc-join{grid-column:1 / -1}
+}
+@media (max-width:520px){
+  .rl .dc-brand{width:48px;height:48px;border-radius:14px}
+  .rl .dc-brand svg{width:24px;height:24px}
+  .rl .dc-join{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.rl .dc-live{animation:none}.rl .dc-join{transition:none}}

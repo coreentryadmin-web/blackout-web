@@ -340,7 +340,7 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
 
       <div className="node" aria-hidden="true" />
 
-      <HomeCommunityRail />
+      <HomeCommunityRail members={discordMembers} />
 
       <div className="node" aria-hidden="true" />
 
