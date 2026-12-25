@@ -1770,6 +1770,30 @@ html.product-shell .nav-mega {
   .nav-accent-red { --accent: #ff2d55; }
   .nav-accent-teal { --accent: #2dd4bf; }
   .nav-accent-discord { --accent: #5865f2; }
+  /* Every menu card glows in its product's own color — the same colors as the homepage product
+     cards and their video thumbnails. --glow falls back to the card's --accent. */
+  .nav-p-flows { --glow: #a855f7; }
+  .nav-p-heatmap { --glow: #ff7a1a; }
+  .nav-p-terminal { --glow: #38bdf8; }
+  .nav-p-nighthawk { --glow: #ef2b2b; }
+  .nav-p-vector { --glow: #3d6bff; }
+  .nav-p-meridian { --glow: #d4d9e2; }
+  .nav-p-search { --glow: #2fd58c; }
+  .nav-card:not(.nav-card-discord) {
+    --g: var(--glow, var(--accent));
+    border-color: color-mix(in srgb, var(--g) 38%, transparent);
+    background:
+      radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--g) 13%, transparent), transparent 62%),
+      linear-gradient(180deg, rgba(12,14,20,.92), rgba(6,8,12,.92));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 10%, transparent) inset, 0 16px 38px -24px var(--g);
+  }
+  .nav-card:not(.nav-card-discord)::before { background: linear-gradient(90deg, transparent, var(--g), transparent); opacity: .85; }
+  .nav-card:not(.nav-card-discord) .nav-card-open { color: var(--g); }
+  .nav-card:not(.nav-card-discord):hover, .nav-card:not(.nav-card-discord):focus-visible {
+    border-color: color-mix(in srgb, var(--g) 70%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 22%, transparent) inset, 0 20px 46px -20px var(--g);
+  }
+  .nav-card:not(.nav-card-discord)::after { background: radial-gradient(160px 100px at 50% 0%, var(--g), transparent 70%); }
   .nav-card-discord { gap: 10px; border-color: rgba(88,101,242,.42) !important; background: radial-gradient(120% 120% at 0% 0%, rgba(88,101,242,.22), transparent 60%), linear-gradient(180deg, rgba(14,18,32,.95), rgba(8,10,18,.95)) !important; box-shadow: 0 18px 40px -26px rgba(88,101,242,.8); }
   .nav-card-discord .ndc-top { display: flex; align-items: center; gap: 12px; }
   .nav-card-discord .ndc-chip { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: #fff; background: linear-gradient(145deg, #5865f2, #4752c4); box-shadow: 0 8px 22px -8px rgba(88,101,242,.95); }

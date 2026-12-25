@@ -22,6 +22,17 @@ import { NavDiscordCard } from "@/components/nav/NavDiscordCard";
 
 const FEATURE_LINKS = DESK_NAV_LINKS;
 
+/** Per-product glow class for each Features-menu card. Written out literally (not built from the
+ *  href) so Tailwind's class scanner keeps the CSS in the production build. */
+const NAV_GLOW_CLASS: Record<string, string> = {
+  "/flows": "nav-p-flows",
+  "/heatmap": "nav-p-heatmap",
+  "/terminal": "nav-p-terminal",
+  "/nighthawk": "nav-p-nighthawk",
+  "/vector": "nav-p-vector",
+  "/meridian": "nav-p-meridian",
+};
+
 /** Tool routes: `null` = App Router partial prefetch to each route's loading.tsx (not a full RSC burst). */
 const TOOL_LINK_PREFETCH = null;
 
@@ -76,6 +87,7 @@ function FeatureCards({
             className={clsx(
               "nav-card",
               `nav-accent-${it.accent}`,
+              NAV_GLOW_CLASS[it.href],
               path.startsWith(it.href) && "nav-card-active",
               locked && "nav-card-locked"
             )}
@@ -107,7 +119,7 @@ function FeatureCards({
           href="/search"
           prefetch={TOOL_LINK_PREFETCH}
           onClick={onNavigate}
-          className={clsx("nav-card", "nav-accent-green", path.startsWith("/search") && "nav-card-active")}
+          className={clsx("nav-card", "nav-accent-green", "nav-p-search", path.startsWith("/search") && "nav-card-active")}
         >
           <span className="nav-card-chip" aria-hidden>
             <NetworkIcon size={46} />
