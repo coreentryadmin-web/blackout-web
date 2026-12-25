@@ -60,6 +60,8 @@ const PUBLIC_ROUTE_ALLOWLIST = new Set([
   // limit (5 req/60s) + a hard body-field-length cap, matching the same
   // reasoning as the telemetry public routes above.
   "src/app/api/public/email-capture/route.ts",
+  // Public Discord member count for the Features-menu Discord card — one public number, rate-limited.
+  "src/app/api/public/discord-members/route.ts",
   // Deliberately public — a recipient clicking "unsubscribe" in their inbox
   // isn't signed in and shouldn't need to be. Secured by an HMAC-signed
   // per-email token (lib/email/unsubscribe-token.ts), not a guard helper —
