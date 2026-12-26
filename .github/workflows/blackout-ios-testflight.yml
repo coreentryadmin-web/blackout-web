@@ -33,7 +33,7 @@ jobs:
 
   build-ios:
     needs: validate-config
-    runs-on: macos-14
+    runs-on: macos-15-intel
     if: github.event_name == 'workflow_dispatch'
     defaults:
       run:
