@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type React from "react";
 import { SITE } from "@/lib/site";
 import { DISCORD_FALLBACK_MEMBERS, DISCORD_FREE_CAP, freeSpotsLeft } from "@/lib/discord-invite";
 import { DISCORD_ICON_PATH } from "@/components/landing/HomeCommunityRail";
@@ -10,7 +11,7 @@ import { DISCORD_ICON_PATH } from "@/components/landing/HomeCommunityRail";
  * live member count, the first-500-free spots meter, and a Join button. The count is fetched when
  * the menu opens (falls back to the last known number), so it never blocks the menu.
  */
-export function NavDiscordCard({ onNavigate }: { onNavigate?: () => void }) {
+export function NavDiscordCard({ onNavigate, span = 1 }: { onNavigate?: () => void; span?: number }) {
   const [members, setMembers] = useState(DISCORD_FALLBACK_MEMBERS);
   useEffect(() => {
     let alive = true;
@@ -37,6 +38,8 @@ export function NavDiscordCard({ onNavigate }: { onNavigate?: () => void }) {
       rel="noopener noreferrer"
       onClick={onNavigate}
       className="nav-card nav-accent-discord nav-card-discord"
+      // How many of the menu's 5 columns to fill on wide screens (the rest of the last row).
+      style={{ ["--dc-span" as string]: span } as React.CSSProperties}
       aria-label={`Join the BlackOut Discord free — ${left > 0 ? `${left} free spots left` : "free spots full"} (opens in a new tab)`}
     >
       <span className="ndc-top">
