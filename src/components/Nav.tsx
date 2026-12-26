@@ -135,7 +135,8 @@ function FeatureCards({
         </Link>
       )}
       {/* Free community — last card in the Features menu, for everyone. */}
-      <NavDiscordCard onNavigate={onNavigate} />
+      {/* Fill the rest of the last row (menu is 5 columns wide on desktop). */}
+      <NavDiscordCard onNavigate={onNavigate} span={5 - ((links.length + (showAdmin ? 1 : 0)) % 5)} />
     </>
   );
 }

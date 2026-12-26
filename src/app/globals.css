@@ -1729,9 +1729,11 @@ html.product-shell .nav-mega {
     @apply grid place-items-center rounded-xl;
     width: 3.5rem;
     height: 3.5rem;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-    box-shadow: 0 0 26px -8px var(--accent);
+    /* No box behind the icon — every product icon floats the same way (Network's used to be the
+       only one drawn inside a glowing box). */
+    background: transparent;
+    border: 0;
+    box-shadow: none;
   }
   .nav-card-label {
     font-family: var(--font-syne, sans-serif);
@@ -1777,7 +1779,7 @@ html.product-shell .nav-mega {
   .nav-p-terminal { --glow: #38bdf8; }
   .nav-p-nighthawk { --glow: #ef2b2b; }
   .nav-p-vector { --glow: #3d6bff; }
-  .nav-p-meridian { --glow: #d4d9e2; }
+  .nav-p-meridian { --glow: #8f98a8; } /* softer silver so it reads as a color, not a selected card */
   .nav-p-search { --glow: #2fd58c; }
   .nav-card:not(.nav-card-discord) {
     --g: var(--glow, var(--accent));
@@ -1794,6 +1796,26 @@ html.product-shell .nav-mega {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 22%, transparent) inset, 0 20px 46px -20px var(--g);
   }
   .nav-card:not(.nav-card-discord)::after { background: radial-gradient(160px 100px at 50% 0%, var(--g), transparent 70%); }
+  /* Discord card stretches to fill the rest of the last row on wide screens, laid out in two
+     columns (pitch on the left, meter + Join on the right). */
+  @media (min-width: 1280px) {
+    .nav-mega-grid > .nav-card-discord {
+      grid-column: span var(--dc-span, 1);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      align-content: center;
+      column-gap: 36px;
+      row-gap: 18px;
+      align-items: start;
+    }
+    .nav-card-discord .ndc-top { grid-column: 1; grid-row: 1; }
+    .nav-card-discord .ndc-sub { grid-column: 1; grid-row: 2; }
+    .nav-card-discord .ndc-meter { grid-column: 2; grid-row: 1; align-self: end; }
+    .nav-card-discord .ndc-join { grid-column: 2; grid-row: 2; align-self: start; margin-top: 0; min-height: 46px; font-size: 13px; }
+    .nav-card-discord .ndc-title { font-size: 22px; }
+    .nav-card-discord .ndc-sub { font-size: 13.5px; max-width: 42ch; }
+  }
   .nav-card-discord { gap: 10px; border-color: rgba(88,101,242,.42) !important; background: radial-gradient(120% 120% at 0% 0%, rgba(88,101,242,.22), transparent 60%), linear-gradient(180deg, rgba(14,18,32,.95), rgba(8,10,18,.95)) !important; box-shadow: 0 18px 40px -26px rgba(88,101,242,.8); }
   .nav-card-discord .ndc-top { display: flex; align-items: center; gap: 12px; }
   .nav-card-discord .ndc-chip { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: #fff; background: linear-gradient(145deg, #5865f2, #4752c4); box-shadow: 0 8px 22px -8px rgba(88,101,242,.95); }
