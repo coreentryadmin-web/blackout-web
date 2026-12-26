@@ -77,15 +77,44 @@
   text-decoration: none;
   transition: background-color 0.18s ease, color 0.18s ease;
 }
+/* Every rail icon carries its product's color (--rail-glow, set inline per item): a faint tinted
+   ring at rest, a soft glow on hover, and a lit tile + left marker when it's the page you're on. */
+.desk-sidebar-item {
+  --rail-glow: #00d9a3;
+  border: 1px solid color-mix(in srgb, var(--rail-glow) 18%, transparent);
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
 .desk-sidebar-item:hover,
 .desk-sidebar-item:focus-visible {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--rail-glow) 12%, transparent);
+  border-color: color-mix(in srgb, var(--rail-glow) 55%, transparent);
+  box-shadow: 0 0 16px -4px color-mix(in srgb, var(--rail-glow) 70%, transparent);
+  color: rgba(255, 255, 255, 0.95);
 }
 .desk-sidebar-item.is-active {
-  background: rgba(0, 217, 163, 0.12);
-  color: #00d9a3;
+  background: color-mix(in srgb, var(--rail-glow) 18%, transparent);
+  border-color: color-mix(in srgb, var(--rail-glow) 70%, transparent);
+  box-shadow: 0 0 20px -4px color-mix(in srgb, var(--rail-glow) 85%, transparent), inset 0 0 12px -6px var(--rail-glow);
+  color: #fff;
 }
+.desk-sidebar-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--rail-glow);
+  box-shadow: 0 0 10px var(--rail-glow);
+}
+.desk-sidebar-sep {
+  width: 24px;
+  height: 1px;
+  margin: 6px 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+.desk-sidebar-discord { color: #a5adff; }
 .desk-sidebar-item.is-locked {
   opacity: 0.45;
 }

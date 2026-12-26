@@ -15,10 +15,25 @@ import { ProductMark, NAV_TO_MARK, type MarkProduct } from "@/components/marks/P
 import { toolKeyForHref, type ToolKey } from "@/lib/tool-access";
 import { DESK_NAV_LINKS } from "@/lib/desk-nav-links";
 import { NetworkIcon } from "@/components/search/NetworkIcon";
+import type React from "react";
+import { SITE } from "@/lib/site";
+import { DISCORD_ICON_PATH } from "@/components/landing/HomeCommunityRail";
 
 // desk-nav-links.ts's DeskNavLink carries `sub`/`adminOnly` (Nav.tsx's mega-menu needs them);
 // the rail only ever shows href/label/accent. It has no admin context, so adminOnly (hidden)
 // desks are left off the rail entirely; admins still reach them from the Features menu.
+/** Each product's own color — the same colors as the Features menu cards and homepage cards. */
+const RAIL_GLOW: Record<string, string> = {
+  "/flows": "#a855f7",
+  "/heatmap": "#ff7a1a",
+  "/terminal": "#38bdf8",
+  "/nighthawk": "#ef2b2b",
+  "/vector": "#3d6bff",
+  "/meridian": "#aeb6c4",
+  "/search": "#2fd58c",
+};
+const glowStyle = (href: string) => ({ ["--rail-glow" as string]: RAIL_GLOW[href] ?? "#00d9a3" }) as React.CSSProperties;
+
 const RAIL_LINKS = DESK_NAV_LINKS.filter((l) => !l.adminOnly && !l.hidden).map(({ href, label, accent }) => ({ href, label, accent }));
 
 export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedTools?: ToolKey[]; showNetwork?: boolean }) {
@@ -37,6 +52,7 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
               <Link
                 href={link.href}
                 className={clsx("desk-sidebar-item", active && "is-active", locked && "is-locked")}
+                style={glowStyle(link.href)}
                 aria-current={active ? "page" : undefined}
                 title={link.label}
               >
@@ -57,6 +73,7 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
             <Link
               href="/search"
               className={clsx("desk-sidebar-item", path.startsWith("/search") && "is-active")}
+              style={glowStyle("/search")}
               aria-current={path.startsWith("/search") ? "page" : undefined}
               title="NETWORK"
             >
@@ -67,6 +84,25 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
             </Link>
           </li>
         )}
+        <li className="desk-sidebar-sep" aria-hidden />
+        <li key="discord">
+          <a
+            href={SITE.social.discord.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="desk-sidebar-item desk-sidebar-discord"
+            style={{ ["--rail-glow" as string]: "#5865f2" } as React.CSSProperties}
+            title="Discord (free)"
+            aria-label="Join the BlackOut Discord (free, opens in a new tab)"
+          >
+            <span className="desk-sidebar-icon" aria-hidden>
+              <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor">
+                <path d={DISCORD_ICON_PATH} />
+              </svg>
+            </span>
+            <span className="desk-sidebar-tooltip">Discord · free</span>
+          </a>
+        </li>
       </ul>
     </nav>
   );
