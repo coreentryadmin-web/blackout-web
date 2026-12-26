@@ -3633,6 +3633,18 @@ html.product-shell .nav-mega {
     color-scheme: dark;
   }
 
+  /* `outline-none` above resets the browser default with nothing standing in for it — this is
+     a real native `<input type="date">` (the custom-day picker inside
+     VectorBoardDatePresetDropdown.tsx), not decorative, so a keyboard user tabbing to it needs a
+     visible focus indicator. Reuses the same emerald/teal (0,217,163) ring color the sibling
+     `.vector-board-search:focus-within`/`.nh-history-search:focus-within` rules a few lines above
+     already use for this exact panel's focus state, rather than inventing a new color. A
+     box-shadow ring (not a border) because the element is `border-0` by design. */
+  .vector-board-date-input:focus-visible {
+    box-shadow: 0 0 0 2px rgba(0, 217, 163, 0.45);
+    border-radius: 3px;
+  }
+
   .vector-board-search {
     @apply flex items-center gap-1.5 rounded-full border px-2.5 py-1;
     border-color: rgba(255, 255, 255, 0.08);
