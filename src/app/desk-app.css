@@ -39,8 +39,10 @@
     top: 64px;
     left: 0;
     bottom: 0;
-    width: 72px;
+    width: 84px;
     z-index: 40;
+    overflow-y: auto;
+    scrollbar-width: none;
     background: linear-gradient(180deg, rgba(9, 10, 14, 0.92), rgba(6, 7, 10, 0.96));
     border-right: 1px solid rgba(255, 255, 255, 0.06);
     padding: 14px 0;
@@ -53,7 +55,7 @@
    only in browsers new enough to support it. */
 @media (min-width: 1024px) {
   .desk-sidebar-gutter {
-    padding-left: 72px;
+    padding-left: 84px;
   }
 }
 .desk-sidebar-list {
@@ -70,9 +72,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  flex-direction: column;
+  gap: 5px;
   color: rgba(255, 255, 255, 0.55);
   text-decoration: none;
   transition: background-color 0.18s ease, color 0.18s ease;
@@ -81,7 +85,10 @@
    ring at rest, a soft glow on hover, and a lit tile + left marker when it's the page you're on. */
 .desk-sidebar-item {
   --rail-glow: #00d9a3;
-  border: 1px solid color-mix(in srgb, var(--rail-glow) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rail-glow) 26%, transparent);
+  background:
+    radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--rail-glow) 16%, transparent), transparent 70%),
+    rgba(255, 255, 255, 0.015);
   transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .desk-sidebar-item:hover,
@@ -92,7 +99,9 @@
   color: rgba(255, 255, 255, 0.95);
 }
 .desk-sidebar-item.is-active {
-  background: color-mix(in srgb, var(--rail-glow) 18%, transparent);
+  background:
+    radial-gradient(100% 90% at 50% 0%, color-mix(in srgb, var(--rail-glow) 38%, transparent), transparent 75%),
+    color-mix(in srgb, var(--rail-glow) 14%, transparent);
   border-color: color-mix(in srgb, var(--rail-glow) 70%, transparent);
   box-shadow: 0 0 20px -4px color-mix(in srgb, var(--rail-glow) 85%, transparent), inset 0 0 12px -6px var(--rail-glow);
   color: #fff;
@@ -101,8 +110,8 @@
   content: "";
   position: absolute;
   left: -11px;
-  top: 10px;
-  bottom: 10px;
+  top: 14px;
+  bottom: 14px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--rail-glow);
@@ -115,6 +124,16 @@
   background: rgba(255, 255, 255, 0.08);
 }
 .desk-sidebar-discord { color: #a5adff; }
+.desk-sidebar-label {
+  font-family: var(--font-jetbrains, ui-monospace, monospace);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: color-mix(in srgb, var(--rail-glow) 55%, rgba(255, 255, 255, 0.7));
+}
+.desk-sidebar-item:hover .desk-sidebar-label,
+.desk-sidebar-item.is-active .desk-sidebar-label { color: #fff; }
 .desk-sidebar-item.is-locked {
   opacity: 0.45;
 }
@@ -122,8 +141,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 34px;
+  height: 34px;
   line-height: 0;
 }
+.desk-sidebar-icon .meridian-mark { line-height: 1; }
 .desk-sidebar-tooltip {
   position: absolute;
   left: calc(100% + 10px);

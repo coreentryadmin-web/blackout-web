@@ -32,6 +32,16 @@ const RAIL_GLOW: Record<string, string> = {
   "/meridian": "#aeb6c4",
   "/search": "#2fd58c",
 };
+/** Short label printed under each rail icon. */
+const RAIL_SHORT: Record<string, string> = {
+  "/flows": "HELIX",
+  "/heatmap": "THERMAL",
+  "/terminal": "LARGO",
+  "/nighthawk": "HAWK",
+  "/vector": "VECTOR",
+  "/meridian": "MERIDIAN",
+  "/search": "NETWORK",
+};
 const glowStyle = (href: string) => ({ ["--rail-glow" as string]: RAIL_GLOW[href] ?? "#00d9a3" }) as React.CSSProperties;
 
 const RAIL_LINKS = DESK_NAV_LINKS.filter((l) => !l.adminOnly && !l.hidden).map(({ href, label, accent }) => ({ href, label, accent }));
@@ -58,11 +68,12 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
               >
                 <span className="desk-sidebar-icon" aria-hidden>
                   {link.href === "/meridian" ? (
-                    <span className="meridian-mark text-[1.35rem]">✦</span>
+                    <span className="meridian-mark text-[1.5rem]">✦</span>
                   ) : mark ? (
-                    <ProductMark product={mark} size={30} animated={false} />
+                    <ProductMark product={mark} size={34} animated={false} />
                   ) : null}
                 </span>
+                <span className="desk-sidebar-label">{RAIL_SHORT[link.href] ?? link.label}</span>
                 <span className="desk-sidebar-tooltip">{link.label}</span>
               </Link>
             </li>
@@ -78,8 +89,9 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
               title="NETWORK"
             >
               <span className="desk-sidebar-icon" aria-hidden>
-                <NetworkIcon size={30} />
+                <NetworkIcon size={32} />
               </span>
+              <span className="desk-sidebar-label">NETWORK</span>
               <span className="desk-sidebar-tooltip">NETWORK</span>
             </Link>
           </li>
@@ -96,10 +108,11 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
             aria-label="Join the BlackOut Discord (free, opens in a new tab)"
           >
             <span className="desk-sidebar-icon" aria-hidden>
-              <svg viewBox="0 0 24 24" width={26} height={26} fill="currentColor">
+              <svg viewBox="0 0 24 24" width={28} height={28} fill="currentColor">
                 <path d={DISCORD_ICON_PATH} />
               </svg>
             </span>
+            <span className="desk-sidebar-label">DISCORD</span>
             <span className="desk-sidebar-tooltip">Discord · free</span>
           </a>
         </li>
