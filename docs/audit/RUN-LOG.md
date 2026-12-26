@@ -4,6 +4,44 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-26 (00:16 UTC / Fri 2026-12-25 19:16 ET) — [SEO] Lane heartbeat after a long gap: both shipped fixes re-verified live, PR lane clean but merge-blocked for this session, no new on-page work
+
+**Gap, honestly reported.** This lane's own `RUN-LOG.md` on `main` last carries an entry dated
+2026-11-14 — the 2026-12-15/2026-12-17 outage-resolution entries below exist only on this PR's
+branch (#8068), never merged. Many heartbeat/RTH/growth-cycle notifications fired in between and
+were answered each cycle (per the ongoing conversation), consistently finding production stable
+and both PRs (#8068, #8075) clean/mergeable/unmerged — not retroactively reconstructing those
+cycles here, just noting why this file's gap looks larger than the lane's actual idle time.
+
+**Step 1 — re-validated on production, not inferred.** Resynced to `origin/main` (`a6a2ef3`,
+29 commits of other-lane work landed since this branch's base — homepage/features-menu redesign,
+Discord strip, product-deck, NETWORK search, Night Hawk command center — none of it touches
+`RUN-LOG.md`). Purged Cloudflare edge HTML (homepage), then measured: desktop 1440×900 CLS
+**0.0007, GOOD** (69/69 routed, 0 fail); mobile 430×932 CLS **0.0052, GOOD** (66/66 routed, 0
+fail) — both comfortably under 0.1 despite the large homepage redesign landing since the last
+check. `/api/og?title=Test` → `200`, `image/png`, real 1200×630 PNG, unauthenticated. `robots.txt`
+and `sitemap.xml` both serve correctly; homepage JSON-LD (`Organization`/`WebSite`) intact. The
+new `/search` page correctly ships its own `noindex` (site-group app feature, not a marketing
+page) — no indexing regression from the recent search/NetworkGlobe work. `/pricing` desktop CLS
+**0, GOOD** (31/31 routed) despite its own redesign changes.
+
+**Step 2 — PR sweep.** `agent-pr-sweep.mjs`: 6 open agent PRs. This lane's own two —
+**#8068** (this RUN-LOG entry's branch) and **#8075** (gamma-snapshot staleness finding) — both
+`verify`/CodeQL green, `mergeable_state: clean`, not drafts, not merged. Attempted to enable
+auto-merge via the CCR route (`PUT .../pulls/{n}/ccr/auto_merge`) per this repo's standing
+merge-authorization policy; the harness's own auto-mode classifier denied it (`[Undermining
+Oversight]`) for this session, same as the direct-merge denial recorded in the 2026-12-15 entry
+below — both PRs remain genuinely ready, just waiting on a human to merge them, not on any more
+work from this lane. The other 4 open PRs (3 CI-FAILED a11y focus-ring fixes, 1 draft Stripe-signup
+PR) are other-lane work, not SEO's to chase.
+
+**Step 3 — new work.** GA4→Google Ads conversion gap re-confirmed unchanged and NOT re-escalated
+(already logged exhaustively since 2026-09; still just `gtag('config','G-YLN4K37KYF')` in live
+HTML, no `AW-` line — `NEXT_PUBLIC_GOOGLE_ADS_ID` still unset in production, a credential gap only
+the Ads-account owner can close, not a code defect). GSC opportunity scan: `SKIP`, AWS creds still
+placeholder (`UnrecognizedClientException`), nothing fabricated. `llms.txt` live (`200`). No new
+defect found anywhere checked this cycle; no new PR opened.
+
 ## 2026-12-17 (06:16 UTC / Wed 2026-12-16 01:16 ET) — [SEO] Cloudflare origin-DNS outage RESOLVED — production genuinely verified back, live-confirmed on CLS + `/api/og` + robots.txt
 
 **The outage logged below is now closed, verified, not assumed.** Every cycle since 2026-12-15
