@@ -58,9 +58,9 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
               >
                 <span className="desk-sidebar-icon" aria-hidden>
                   {link.href === "/meridian" ? (
-                    <span className="meridian-mark text-[1rem]">✦</span>
+                    <span className="meridian-mark text-[1.35rem]">✦</span>
                   ) : mark ? (
-                    <ProductMark product={mark} size={22} animated={false} />
+                    <ProductMark product={mark} size={30} animated={false} />
                   ) : null}
                 </span>
                 <span className="desk-sidebar-tooltip">{link.label}</span>
@@ -78,7 +78,7 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
               title="NETWORK"
             >
               <span className="desk-sidebar-icon" aria-hidden>
-                <NetworkIcon size={22} />
+                <NetworkIcon size={30} />
               </span>
               <span className="desk-sidebar-tooltip">NETWORK</span>
             </Link>
@@ -96,7 +96,7 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
             aria-label="Join the BlackOut Discord (free, opens in a new tab)"
           >
             <span className="desk-sidebar-icon" aria-hidden>
-              <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor">
+              <svg viewBox="0 0 24 24" width={26} height={26} fill="currentColor">
                 <path d={DISCORD_ICON_PATH} />
               </svg>
             </span>

@@ -39,7 +39,7 @@
     top: 64px;
     left: 0;
     bottom: 0;
-    width: 56px;
+    width: 72px;
     z-index: 40;
     background: linear-gradient(180deg, rgba(9, 10, 14, 0.92), rgba(6, 7, 10, 0.96));
     border-right: 1px solid rgba(255, 255, 255, 0.06);
@@ -53,7 +53,7 @@
    only in browsers new enough to support it. */
 @media (min-width: 1024px) {
   .desk-sidebar-gutter {
-    padding-left: 56px;
+    padding-left: 72px;
   }
 }
 .desk-sidebar-list {
@@ -63,16 +63,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
 }
 .desk-sidebar-item {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   color: rgba(255, 255, 255, 0.55);
   text-decoration: none;
   transition: background-color 0.18s ease, color 0.18s ease;
@@ -100,9 +100,9 @@
 .desk-sidebar-item.is-active::before {
   content: "";
   position: absolute;
-  left: -9px;
-  top: 8px;
-  bottom: 8px;
+  left: -11px;
+  top: 10px;
+  bottom: 10px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--rail-glow);
