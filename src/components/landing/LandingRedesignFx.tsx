@@ -30,8 +30,17 @@ export function LandingRedesignFx() {
     const cleanups: Array<() => void> = [];
     let destroyed = false;
 
+    // Phones (and data-saver): skip the purely decorative canvas animations — the hero energy
+    // reactor, filaments, logo breath/edge glow, background atmosphere and the edge-card canvases.
+    // On a mid-range phone they froze the main thread for ~3s of the first 6s and held the page at
+    // single-digit FPS. The static logo, copy and every interactive element still render.
+    const lite =
+      window.innerWidth < 768 ||
+      Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    const heavyEl = (id: string) => (lite ? null : document.getElementById(id));
+
     // ── Global atmosphere canvas ──
-    const atC = document.getElementById("atmos") as HTMLCanvasElement | null;
+    const atC = heavyEl("atmos") as HTMLCanvasElement | null;
     if (atC) {
       const atx = atC.getContext("2d");
       if (atx) {
@@ -120,10 +129,10 @@ export function LandingRedesignFx() {
     }
 
     // ── Energy Reactor canvas ──
-    const rCanvas = document.getElementById(
+    const rCanvas = heavyEl(
       "energy-reactor-canvas",
     ) as HTMLCanvasElement | null;
-    const filC = document.getElementById(
+    const filC = heavyEl(
       "filaments",
     ) as HTMLCanvasElement | null;
 
@@ -617,7 +626,7 @@ export function LandingRedesignFx() {
       }
 
       // ── Logo breathing ──
-      const breathC = document.getElementById(
+      const breathC = heavyEl(
         "logo-breath",
       ) as HTMLCanvasElement | null;
       if (breathC) {
@@ -738,7 +747,7 @@ export function LandingRedesignFx() {
       }
 
       // ── Logo edge energy ──
-      const edgeC = document.getElementById(
+      const edgeC = heavyEl(
         "logo-edge-energy",
       ) as HTMLCanvasElement | null;
       if (edgeC) {
@@ -1506,7 +1515,7 @@ export function LandingRedesignFx() {
     // ── Edge card canvases ──
 
     // FEEDS
-    const cvFeeds = document.getElementById(
+    const cvFeeds = heavyEl(
       "cv-feeds",
     ) as HTMLCanvasElement | null;
     if (cvFeeds) {
@@ -1626,7 +1635,7 @@ export function LandingRedesignFx() {
     }
 
     // LATENCY
-    const cvLat = document.getElementById(
+    const cvLat = heavyEl(
       "cv-latency",
     ) as HTMLCanvasElement | null;
     if (cvLat) {
@@ -1731,7 +1740,7 @@ export function LandingRedesignFx() {
     }
 
     // INTEL
-    const cvIntel = document.getElementById(
+    const cvIntel = heavyEl(
       "cv-intel",
     ) as HTMLCanvasElement | null;
     if (cvIntel) {
@@ -1839,7 +1848,7 @@ export function LandingRedesignFx() {
     }
 
     // SURFACE
-    const cvSurf = document.getElementById(
+    const cvSurf = heavyEl(
       "cv-surface",
     ) as HTMLCanvasElement | null;
     if (cvSurf) {

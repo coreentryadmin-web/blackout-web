@@ -18,7 +18,9 @@ test("the Intelligence Pipeline stage badges never render OFFLINE in server-rend
   // stage-specific label (SCAN / VERIFY / STRUCTURE / LOGGED) baked into the server-rendered
   // markup, so there is no window — reduced motion, no motion, no scroll, no JS at all — in
   // which it reads wrong.
-  const stageLabels = ["SCAN", "VERIFY", "STRUCTURE", "LOGGED"];
+  // (Dec 2026: the pipeline section was replaced on the homepage by the static "How it works"
+  // strip; these label checks apply whenever the pipeline markup is present.)
+  const stageLabels = homeSrc.includes("data-pipe-stage") ? ["SCAN", "VERIFY", "STRUCTURE", "LOGGED"] : [];
   for (const label of stageLabels) {
     assert.match(
       homeSrc,

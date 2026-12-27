@@ -155,8 +155,10 @@ test("pipeline .pipe-status label has exactly one text source, not two overlappi
     "marketing-redesign.css must not add a ::after{content:...} on .pipe-status — " +
       "it would double-render on top of the static server-rendered label",
   );
-  assert.match(REDESIGN, /SCAN/, "Identify stage uses semantic SCAN label");
-  assert.match(REDESIGN, /VERIFY/, "Validate stage uses semantic VERIFY label");
+  if (REDESIGN.includes("data-pipe-stage")) {
+    assert.match(REDESIGN, /SCAN/, "Identify stage uses semantic SCAN label");
+    assert.match(REDESIGN, /VERIFY/, "Validate stage uses semantic VERIFY label");
+  }
   assert.doesNotMatch(REDESIGN, />OFFLINE</, "pipeline must never seed OFFLINE on the public homepage");
 });
 
