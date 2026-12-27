@@ -29,8 +29,13 @@ test("HomeLiveDeskStrip is a client component that self-heals a stale gamma seed
   assert.match(src, /useEffect/, "must run its refresh in an effect, not only from the initial prop");
   assert.match(
     src,
-    /window\.setInterval\(tick,\s*5_000\)/,
+    /PUBLIC_GEX_POLL_MS = 5_000/,
     "must poll on the same 5s cadence as the underlying snapshot cache/matrix"
+  );
+  assert.match(
+    src,
+    /if \(f\.listeners\.size === 1\)/,
+    "one shared poller per ticker — two components polling separately exceeded the route's per-IP limit"
   );
 });
 
