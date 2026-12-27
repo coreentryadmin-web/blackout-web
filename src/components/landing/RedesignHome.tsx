@@ -15,6 +15,7 @@ import { MarketingAuthAnchor, MarketingAuthCta, MarketingAuthLabel } from "./Mar
 import { HomeGammaHeroLink, HomeGammaPromo } from "./HomeGammaPromo";
 import { HomeLiveDeskStrip } from "./HomeLiveDeskStrip";
 import { HeroGammaLadder } from "./HeroGammaLadder";
+import { HomeHowItWorks } from "./HomeHowItWorks";
 import { HomeCommunityRail } from "./HomeCommunityRail";
 import { HomeVideoCarousel } from "./HomeVideoCarousel";
 import { FreeSpotsMeter } from "./FreeSpotsMeter";
@@ -124,6 +125,8 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
 
       <HomeLiveDeskStrip gamma={initialGamma} />
 
+      <HomeHowItWorks members={discordMembers} />
+
       <div className="node" aria-hidden="true" />
 
       <HomeGammaPromo initial={initialGamma} />
@@ -147,149 +150,6 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
           }))}
           videos={PRODUCT_VIDEOS}
         />
-      </section>
-
-      <div className="node" aria-hidden="true" />
-
-      {/* ═══ §3 INTELLIGENCE PIPELINE ═══ */}
-      <section className="sec-pipeline" id="protocol">
-        <div className="w">
-          <div className="pipe-head">
-            <span className="kk"><span className="dot" />The intelligence engine</span>
-            <h2>How BlackOut<br /><span className="gt">thinks.</span></h2>
-            <p>Every opportunity passes through four stages. What survives is what reaches your screen.</p>
-          </div>
-
-          <div className="pipe-track">
-            {/* Ingress — RAW DATA */}
-            <div className="pipe-ingress" data-pipe-stage="ingress">
-              <div className="pipe-ingress-inner">
-                <canvas id="cv-ingest" width={400} height={60} />
-                <span className="pipe-ingress-label">5,500+ stocks screened daily</span>
-              </div>
-            </div>
-
-            <div className="pipe-conduit" data-pipe-conduit="0" aria-hidden="true"><div className="conduit-fill" /></div>
-
-            {/* Stage 1 — IDENTIFY */}
-            <div className="pipe-stage pipe-s1" data-pipe-stage="identify">
-              <div className="pipe-stage-chrome">
-                <div className="pipe-num">01</div>
-                <div className="pipe-status" data-status-id="identify"><span className="status-dot" />SCAN</div>
-              </div>
-              <div className="pipe-stage-body">
-                <div className="pipe-stage-text">
-                  <h3>Identify</h3>
-                  <p className="pipe-hl">Map dealer positioning from live options flow.</p>
-                  <p className="pipe-desc">Dealer gamma, dark-pool blocks, institutional sweeps, and GEX walls — every signal that moves SPX, surfaced as positioning shifts on the tape.</p>
-                  <div className="pipe-chips">
-                    <span className="pipe-chip live">SCANNING</span>
-                    <span className="pipe-chip">GEX WALLS</span>
-                    <span className="pipe-chip">DARK POOL</span>
-                    <span className="pipe-chip">SWEEPS</span>
-                    <span className="pipe-chip">DEALER FLOW</span>
-                  </div>
-                </div>
-                <div className="pipe-stage-visual">
-                  <canvas id="cv-pipe-identify" width={480} height={220} />
-                </div>
-              </div>
-            </div>
-
-            <div className="pipe-conduit" data-pipe-conduit="1" aria-hidden="true"><div className="conduit-fill" /></div>
-
-            {/* Stage 2 — VALIDATE */}
-            <div className="pipe-stage pipe-s2" data-pipe-stage="validate">
-              <div className="pipe-stage-chrome">
-                <div className="pipe-num">02</div>
-                <div className="pipe-status" data-status-id="validate"><span className="status-dot" />VERIFY</div>
-              </div>
-              <div className="pipe-stage-body">
-                <div className="pipe-stage-visual">
-                  <canvas id="cv-pipe-validate" width={480} height={220} />
-                </div>
-                <div className="pipe-stage-text">
-                  <h3>Validate</h3>
-                  <p className="pipe-hl">Every setup gated. Every grade earned.</p>
-                  <p className="pipe-desc">The BIE verification stack scores confluence, runs Cortex analysis, checks invalidation triggers, and assigns an A&ndash;F grade. No grade, no play.</p>
-                  <div className="pipe-chips">
-                    <span className="pipe-chip live">BIE ENGINE</span>
-                    <span className="pipe-chip">A&ndash;F GRADE</span>
-                    <span className="pipe-chip">CONFLUENCE</span>
-                    <span className="pipe-chip">CORTEX</span>
-                    <span className="pipe-chip">INVALIDATION</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="pipe-conduit" data-pipe-conduit="2" aria-hidden="true"><div className="conduit-fill" /></div>
-
-            {/* Stage 3 — EXECUTE */}
-            <div className="pipe-stage pipe-s3" data-pipe-stage="execute">
-              <div className="pipe-stage-chrome">
-                <div className="pipe-num">03</div>
-                <div className="pipe-status" data-status-id="execute"><span className="status-dot" />STRUCTURE</div>
-              </div>
-              <div className="pipe-stage-body">
-                <div className="pipe-stage-text">
-                  <h3>Execute</h3>
-                  <p className="pipe-hl">Structure, strike, timing. You pull the trigger.</p>
-                  <p className="pipe-desc">Night Hawk surfaces the play with entry, stop, and target. No order routing, no broker lock-in — pure intelligence delivered to your screen.</p>
-                  <div className="pipe-chips">
-                    <span className="pipe-chip live">READY</span>
-                    <span className="pipe-chip">ENTRY</span>
-                    <span className="pipe-chip">STOP</span>
-                    <span className="pipe-chip">TARGET</span>
-                    <span className="pipe-chip">R:R</span>
-                  </div>
-                </div>
-                <div className="pipe-stage-visual">
-                  <canvas id="cv-pipe-execute" width={480} height={220} />
-                </div>
-              </div>
-            </div>
-
-            <div className="pipe-conduit" data-pipe-conduit="3" aria-hidden="true"><div className="conduit-fill" /></div>
-
-            {/* Stage 4 — RESULTS */}
-            <div className="pipe-stage pipe-s4" data-pipe-stage="results">
-              <div className="pipe-stage-chrome">
-                <div className="pipe-num">04</div>
-                <div className="pipe-status" data-status-id="results"><span className="status-dot" />LOGGED</div>
-              </div>
-              <div className="pipe-stage-body">
-                <div className="pipe-stage-visual pipe-results-visual">
-                  <canvas id="cv-pipe-results" width={480} height={200} />
-                </div>
-                <div className="pipe-stage-text">
-                  <h3>Results</h3>
-                  <p className="pipe-hl">Receipts. Not promises.</p>
-                  <p className="pipe-desc">Every Night Hawk and 0DTE Command play is graded on what the market actually did: target, stop, or still open. Win or lose, nothing gets deleted.</p>
-                  <div className="pipe-chips">
-                    <span className="pipe-chip live">LOGGED</span>
-                    <span className="pipe-chip">GRADED A&ndash;F</span>
-                    <span className="pipe-chip">TIMESTAMPED</span>
-                    <Link href="/methodology" prefetch={false} className="pipe-chip pipe-chip-link">
-                      PUBLIC RECORD
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Pipeline summary — the thesis */}
-            <div className="pipe-summary" data-pipe-stage="summary">
-              <div className="pipe-summary-inner">
-                <canvas id="cv-pipe-summary" width={120} height={120} />
-                <div className="pipe-summary-text">
-                  <span className="pipe-summary-stat">High selectivity</span>
-                  <span className="pipe-summary-label">of scanned setups survive to your screen</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <div className="node" aria-hidden="true" />
