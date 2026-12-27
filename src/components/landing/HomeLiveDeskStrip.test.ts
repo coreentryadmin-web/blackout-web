@@ -34,6 +34,41 @@ test("HomeLiveDeskStrip is a client component that self-heals a stale gamma seed
   );
 });
 
+// 2026-12-27, P1 (live-measured): the self-heal above fixed a 3-hour-stale seed but introduced
+// its own CLS regression — the "warming up" state rendered a single short chip ("GEX snapshot
+// initializing") while the loaded state renders up to six, so the strip's shape (and on mobile,
+// its wrapped line count) changed the instant the mount-fetch resolved a few seconds after first
+// paint. Measured live on production: desktop homepage CLS jumped from ~0.001 (prior cycles) to
+// 0.065-0.08 (still under the 0.1 "GOOD" boundary) and mobile to 0.17-0.28 (NEEDS-IMPROVEMENT/
+// POOR). Fix: the fixed chip set (ticker+spot, posture, flip, call wall, put wall, freshness) is
+// now always rendered — each already null-safe via fmtLevel/postureLabel ("—" for unavailable,
+// not an invented number) — so no chip is added or removed once the fetch resolves.
+test("home live desk strip renders the SAME fixed chip set regardless of gamma availability (no CLS-causing structural swap)", () => {
+  const strip = readFileSync(join(root, "src/components/landing/HomeLiveDeskStrip.tsx"), "utf8");
+  assert.doesNotMatch(
+    strip,
+    /hasGamma/,
+    "must not gate the chip set on a derived has-data flag — that is exactly the branch that caused the live CLS regression"
+  );
+  assert.doesNotMatch(
+    strip,
+    /<span[^>]*>GEX snapshot initializing<\/span>/,
+    "the short single-chip warming-up placeholder must be gone from the render — it is what made the strip narrower before the fetch resolved (the phrase may still appear in a comment describing the old behavior)"
+  );
+  for (const chip of [
+    /FLIP \{fmtLevel\(gamma\.flip\)\}/,
+    /CALL \{fmtLevel\(gamma\.call_wall\)\}/,
+    /PUT \{fmtLevel\(gamma\.put_wall\)\}/,
+  ]) {
+    assert.match(strip, chip, `expected an unconditional, null-safe chip matching ${chip}`);
+  }
+  // Each of these chip lines must NOT be preceded by its own `!= null ?` guard — unconditional
+  // rendering (with fmtLevel's own "—" fallback) is what keeps the chip count constant.
+  assert.doesNotMatch(strip, /gamma\.flip\s*!=\s*null\s*\?/);
+  assert.doesNotMatch(strip, /gamma\.call_wall\s*!=\s*null\s*\?/);
+  assert.doesNotMatch(strip, /gamma\.put_wall\s*!=\s*null\s*\?/);
+});
+
 test("home live desk strip keeps the page's shared 1.5rem side margin", () => {
   // HomeLiveDeskStrip renders its row as <div className="w home-live-strip-inner">, combining
   // the shared `.w` class (max-width + centering + `padding:0 1.5rem`, used by every other
