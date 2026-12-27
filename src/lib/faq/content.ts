@@ -153,7 +153,7 @@ const RAW: Record<FaqCatKey, { q: string; a: string }[]> = {
     },
     {
       q: "Do you track your performance?",
-      a: "Yes — transparently. BlackOut keeps an append-only log of every closed SPX setup, scored by its original grade, with best- and worst-case excursion recorded — not a cherry-picked highlight reel. You judge the grader on its own logged results, not our word. Past performance is no guarantee of future results.",
+      a: "Yes. Night Hawk and 0DTE Command plays are graded automatically against what the market actually did, and losses stay on the record. Past performance is no guarantee of future results.",
     },
   ],
   member: [
