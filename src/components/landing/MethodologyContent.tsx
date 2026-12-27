@@ -10,7 +10,7 @@ import { ZERODTE_RECORD_METHODOLOGY } from "@/lib/zerodte/record";
 import { PLAN_RULES, PLAN_RULES_TIME_STOP_ET_LABEL } from "@/lib/zerodte/plan";
 import { MethodologyLaneNav } from "@/components/landing/MethodologyLaneNav";
 
-const INTRO = `Most trading services show you the wins and quietly forget the rest. BlackOut does the opposite: **every setup is logged, graded, and timestamped** — winners and losers alike. This page is the receipts desk: how we grade outcomes, what each product measures, and the live aggregate numbers you can verify before you subscribe.
+const INTRO = `Most trading services show you the wins and quietly forget the rest. BlackOut grades plays on what the market actually did — winners and losers alike. This page explains how we grade outcomes and what each product measures.
 
 The headline rule: **three products, three grading systems, never blended.** SPX Slayer, Night Hawk, and 0DTE Command each publish their own win/loss ledger with an explicit methodology. Mixing them into one "overall win rate" would be dishonest — we don't do it anywhere on the site.`;
 
