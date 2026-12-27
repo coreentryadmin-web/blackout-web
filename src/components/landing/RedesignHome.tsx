@@ -14,10 +14,11 @@ import { LandingRedesignFxLazy } from "./LandingRedesignFxLazy";
 import { MarketingAuthAnchor, MarketingAuthCta, MarketingAuthLabel } from "./MarketingAuthCta";
 import { HomeGammaHeroLink, HomeGammaPromo } from "./HomeGammaPromo";
 import { HomeLiveDeskStrip } from "./HomeLiveDeskStrip";
+import { HeroGammaLadder } from "./HeroGammaLadder";
 import { HomeCommunityRail } from "./HomeCommunityRail";
 import { HomeVideoCarousel } from "./HomeVideoCarousel";
 import { FreeSpotsMeter } from "./FreeSpotsMeter";
-import { DISCORD_FALLBACK_MEMBERS } from "@/lib/discord-invite";
+import { DISCORD_FALLBACK_MEMBERS, DISCORD_FREE_CAP } from "@/lib/discord-invite";
 import type { YoutubeVideo } from "@/lib/youtube-feed";
 import { MarketingHashLink } from "./MarketingHashLink";
 
@@ -86,38 +87,36 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
           <canvas id="filaments" className="filament-canvas" width={600} height={600} />
         </div>
 
-        <div className="hero-h">
-          <h1><span className="l1">Trade like</span><span className="l2">the lights</span><span className="on">are on.</span></h1>
-        </div>
+        <div className="hero-split">
+          <div className="hero-copy">
+            <div className="hero-h">
+              <h1><span className="l1">Trade like</span><span className="l2">the lights</span><span className="on">are on.</span></h1>
+            </div>
 
-        <div className="hero-sub">
-          <p><b>See what the dealers see.</b> Live positioning, flow, and graded setups — with quote age on every read.</p>
-          <div className="cta-row">
-            <MarketingAuthCta
-              serverSignedIn={false}
-              hrefSignedIn="/dashboard"
-              hrefSignedOut="/sign-up"
-              labelSignedIn="Open desk"
-              labelSignedOut="Get access"
-              className="btn-p"
-            />
-            <HomeGammaHeroLink />
+            <div className="hero-sub">
+              <p><b>See what the dealers see.</b> Live positioning, flow, and graded setups — with quote age on every read.</p>
+              <div className="cta-row">
+                <MarketingAuthCta
+                  serverSignedIn={false}
+                  hrefSignedIn="/dashboard"
+                  hrefSignedOut="/sign-up"
+                  labelSignedIn="Open desk"
+                  labelSignedOut="Get access"
+                  className="btn-p"
+                />
+                <HomeGammaHeroLink />
+              </div>
+              <ul className="hero-creds">
+                <li>{productCount} desk products</li>
+                <li>5,500+ stocks screened daily</li>
+                <li>Every setup graded A–F</li>
+              </ul>
+              <a href={SITE.social.discord.url} target="_blank" rel="noopener noreferrer" className="hero-discord">
+                <b>{discordMembers.toLocaleString("en-US")} traders</b> in the Discord · free for the first {DISCORD_FREE_CAP} <span aria-hidden>→</span>
+              </a>
+            </div>
           </div>
-          <ul className="hero-creds">
-            <li>{productCount} desk products</li>
-            <li>5,500+ stocks screened daily</li>
-            <li>Trade Grade A–F on every setup</li>
-            <li>
-              <Link href="/methodology" prefetch={false} className="hero-cred-link">
-                Public track record
-              </Link>
-            </li>
-            <li>
-              <Link href="/tools/gamma-snapshot" prefetch={false} className="hero-cred-link">
-                Free gamma snapshot
-              </Link>
-            </li>
-          </ul>
+          <HeroGammaLadder gamma={initialGamma} />
         </div>
       </section>
 

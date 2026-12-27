@@ -849,7 +849,7 @@ export function LandingRedesignFx() {
         function reactorParallax() {
           if (destroyed) return;
           heroReactor!.style.transform =
-            "translate(" + rmx * 5 + "px," + rmy * 4 + "px)";
+            "translate(calc(-50% + " + rmx * 5 + "px)," + rmy * 4 + "px)";
           reactorParallaxRaf = requestAnimationFrame(reactorParallax);
         }
         reactorParallaxRaf = requestAnimationFrame(reactorParallax);
