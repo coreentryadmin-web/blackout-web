@@ -1838,6 +1838,7 @@ html.product-shell .nav-mega {
   .nav-auth { @apply flex items-center gap-3 justify-self-end min-w-0; }
   .nav-signin { font-weight: 500; font-size: 14px; color: rgba(255, 255, 255, 0.8); @apply no-underline; transition: color 0.15s ease; }
   .nav-signin:hover { color: #fff; }
+  .nav-signout { background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
   @keyframes nav-breathe {
     0%, 100% { box-shadow: 0 0 24px -6px rgba(163, 230, 53, 0.5); }
     50% { box-shadow: 0 0 30px -4px rgba(163, 230, 53, 0.62); }
