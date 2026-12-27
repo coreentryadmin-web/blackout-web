@@ -265,7 +265,7 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
                 <div className="pipe-stage-text">
                   <h3>Results</h3>
                   <p className="pipe-hl">Receipts. Not promises.</p>
-                  <p className="pipe-desc">Night Hawk and 0DTE Command plays are logged, graded, and timestamped. Win or lose, the record is public. No cherry-picking, no deleted calls.</p>
+                  <p className="pipe-desc">Every Night Hawk and 0DTE Command play is graded on what the market actually did: target, stop, or still open. Win or lose, nothing gets deleted.</p>
                   <div className="pipe-chips">
                     <span className="pipe-chip live">LOGGED</span>
                     <span className="pipe-chip">GRADED A&ndash;F</span>
@@ -368,7 +368,7 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
                 <div className="vs-label">BlackOut</div>
                 <ul className="vs-list">
                   <li>{MARKETING_DATA_FRESHNESS.comparison}</li>
-                  <li>Night Hawk and 0DTE Command plays graded A–F with a logged track record</li>
+                  <li>Night Hawk and 0DTE Command plays graded A–F</li>
                   <li>{productCount} products, one unified Full Desk</li>
                   <li>AI verification engine gates every play</li>
                   <li>Institutional flow, GEX, dark pool — streamed live</li>
