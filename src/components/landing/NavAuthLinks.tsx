@@ -7,24 +7,8 @@ import { useMarketingSignedIn } from "@/lib/use-marketing-signed-in";
 // Server passes its best guess; __client_uat wins on the FIRST client render, then /api/auth/me
 // verifies the session so expired cookies don't keep showing "Open desk".
 //
-// Signed in: "Account" + "Sign out" + "Open desk →". Sign out goes through Clerk's browser client
-// when it's loaded (marketing pages may render before/without the provider), else the hosted
-// sign-out route — so it always works, even from a statically cached page.
-
-type ClerkWindow = Window & { Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<unknown> } };
-
-async function signOutEverywhere() {
-  const clerk = (window as ClerkWindow).Clerk;
-  try {
-    if (clerk?.signOut) {
-      await clerk.signOut({ redirectUrl: "/" });
-      return;
-    }
-  } catch {
-    /* fall through to a hard reload below */
-  }
-  window.location.href = "/sign-in";
-}
+// Signed in: "Account" + "Sign out" + "Open desk →". Sign out goes to /sign-out, which mounts the
+// auth provider itself — marketing pages render without it.
 
 export function NavAuthLinks({ signedIn: initial }: { signedIn: boolean }) {
   const signedIn = useMarketingSignedIn(initial);
@@ -35,9 +19,9 @@ export function NavAuthLinks({ signedIn: initial }: { signedIn: boolean }) {
         <Link href="/account" prefetch={false} className="nav-signin">
           Account
         </Link>
-        <button type="button" onClick={() => void signOutEverywhere()} className="nav-signin nav-signout">
+        <Link href="/sign-out" prefetch={false} className="nav-signin">
           Sign out
-        </button>
+        </Link>
         <Link href="/dashboard" prefetch={false} className="nav-join">
           Open desk <span className="cta-arrow">→</span>
         </Link>
