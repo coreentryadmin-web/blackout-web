@@ -17,6 +17,8 @@ export type AppAuthState = {
   userId: string | null;
   email: string | null;
   tier: string | null;
+  /** True when the member bills through Stripe (manage via /api/billing/portal, not Whop). */
+  hasStripeBilling?: boolean;
   signOut: () => void;
 };
 
@@ -35,7 +37,10 @@ const ClerkAuthContext = createContext<AppAuthState | null>(null);
 function ClerkAuthBridge({ children }: { children: ReactNode }) {
   const clerk = useClerkAuth();
   const { user } = useClerkUser();
-  const meta = user?.publicMetadata as { tier?: string; role?: string } | undefined;
+  const meta = user?.publicMetadata as
+    | { tier?: string; role?: string; stripe_customer_id?: string | null }
+    | undefined;
+  const hasStripeBilling = Boolean(meta?.stripe_customer_id);
   // role:admin must bypass client-side Premium gates (matches requireTierApi server-side).
   const tier =
     meta?.role === "admin" ? "admin" : meta?.tier === "premium" ? "premium" : meta?.tier ?? null;
@@ -47,11 +52,12 @@ function ClerkAuthBridge({ children }: { children: ReactNode }) {
       userId: clerk.userId ?? null,
       email: user?.primaryEmailAddress?.emailAddress ?? null,
       tier,
+      hasStripeBilling,
       signOut: () => {
         void clerk.signOut?.();
       },
     }),
-    [clerk.isLoaded, clerk.isSignedIn, clerk.userId, clerk.signOut, user, tier]
+    [clerk.isLoaded, clerk.isSignedIn, clerk.userId, clerk.signOut, user, tier, hasStripeBilling]
   );
 
   return <ClerkAuthContext.Provider value={value}>{children}</ClerkAuthContext.Provider>;

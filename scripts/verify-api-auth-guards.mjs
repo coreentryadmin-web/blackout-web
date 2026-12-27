@@ -21,6 +21,9 @@ const PUBLIC_ROUTE_ALLOWLIST = new Set([
   "src/app/api/worker/health/route.ts",
   "src/app/api/worker/ready/route.ts",
   "src/app/api/webhook/whop/route.ts",
+  // Stripe subscription webhook — authenticated by the Stripe-Signature HMAC
+  // (constructEvent with STRIPE_WEBHOOK_SECRET), rejected 400 when unsigned/forged.
+  "src/app/api/webhook/stripe/route.ts",
   "src/app/api/webhooks/clerk/route.ts",
   "src/app/api/webhook/clerk/route.ts",
   // Resend's own delivery/engagement webhook (email.sent/delivered/opened/...) —

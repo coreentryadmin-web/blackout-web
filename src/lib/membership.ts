@@ -1,3 +1,4 @@
+import { isStripeEntitled, type StripeMembershipMeta } from "@/lib/stripe-billing";
 import { clerkClient } from "@clerk/nextjs/server";
 import type { MembershipListResponse } from "@whop/sdk/resources/memberships.js";
 import { parseTier, type Tier } from "@/lib/tiers";
@@ -17,7 +18,7 @@ import { upsertAdminUserRow } from "@/lib/admin-users";
 
 export { sortMemberships } from "@/lib/membership-sort";
 
-type MembershipMetadata = {
+type MembershipMetadata = StripeMembershipMeta & {
   tier?: Tier;
   whop_user_id?: string;
   whop_membership_id?: string;
@@ -342,7 +343,13 @@ export async function syncWhopMembershipForEmail(
       foldState = foldEmailTierResolution(foldState, r);
       if (foldState.tier === "premium") break;
     }
-    const { tier: userTier, billingKind: userBillingKind, activeMembership } = foldState;
+    // Stripe runs NEXT TO Whop: a live Stripe subscription (written to publicMetadata by the
+    // Stripe webhook) keeps the user premium even when Whop has no membership for them, so a Whop
+    // webhook or the nightly reconcile can never downgrade a Stripe payer to free.
+    const stripeEntitled = isStripeEntitled(existingMeta);
+    const userTier: Tier = stripeEntitled ? "premium" : foldState.tier;
+    const userBillingKind: BillingKind = stripeEntitled ? "premium" : foldState.billingKind;
+    const { activeMembership } = foldState;
 
     await updateClerkMembershipMetadata(user.id, {
       tier: userTier,

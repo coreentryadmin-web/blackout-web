@@ -1,3 +1,4 @@
+import { stripeCheckoutPath } from "@/lib/stripe-billing";
 const legacyCheckout = process.env.NEXT_PUBLIC_WHOP_CHECKOUT_PRO ?? "";
 
 // Only `monthly` and `store` actually fall back to the legacy NEXT_PUBLIC_WHOP_CHECKOUT_PRO
@@ -40,10 +41,20 @@ if (missingVars.length > 0) {
   );
 }
 
+/**
+ * NEW signups move to Stripe once NEXT_PUBLIC_STRIPE_CHECKOUT=1: the monthly/yearly buttons then
+ * point at /api/billing/checkout instead of Whop. `store` stays the Whop store on purpose — it's
+ * where EXISTING Whop members manage their membership, and they keep billing on Whop untouched.
+ * Inlined at build time (NEXT_PUBLIC_*), so flipping it needs a redeploy — that's the switch.
+ */
+export const STRIPE_CHECKOUT_ON = process.env.NEXT_PUBLIC_STRIPE_CHECKOUT === "1";
+
 export const WHOP_CHECKOUT = {
   community: process.env.NEXT_PUBLIC_WHOP_CHECKOUT_COMMUNITY ?? "",
-  monthly: process.env.NEXT_PUBLIC_WHOP_CHECKOUT_MONTHLY ?? legacyCheckout,
-  yearly: process.env.NEXT_PUBLIC_WHOP_CHECKOUT_YEARLY ?? "",
+  monthly: STRIPE_CHECKOUT_ON
+    ? stripeCheckoutPath("monthly")
+    : process.env.NEXT_PUBLIC_WHOP_CHECKOUT_MONTHLY ?? legacyCheckout,
+  yearly: STRIPE_CHECKOUT_ON ? stripeCheckoutPath("yearly") : process.env.NEXT_PUBLIC_WHOP_CHECKOUT_YEARLY ?? "",
   store: process.env.NEXT_PUBLIC_WHOP_STORE_URL ?? legacyCheckout,
 };
 
