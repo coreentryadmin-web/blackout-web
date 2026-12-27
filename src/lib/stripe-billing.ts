@@ -45,11 +45,38 @@ export function isStripeEntitled(
   return end + PERIOD_END_GRACE_MS > nowMs;
 }
 
+/** Extra variable names the Stripe keys may have been saved under in Railway. */
+const STRIPE_KEY_ALIASES = ["sk", "secret", "secret1", "STRIPE_SECRET", "STRIPE_KEY"];
+
+function findByPrefix(
+  env: Record<string, string | undefined>,
+  primary: string,
+  prefixes: string[]
+): string | null {
+  const own = env[primary]?.trim();
+  if (own) return own;
+  for (const name of STRIPE_KEY_ALIASES) {
+    const v = env[name]?.trim();
+    if (v && prefixes.some((p) => v.startsWith(p))) return v;
+  }
+  return null;
+}
+
+/** Stripe secret key: STRIPE_SECRET_KEY, else an alias holding an sk_/rk_ key. */
+export function stripeSecretKey(env: Record<string, string | undefined> = process.env): string | null {
+  return findByPrefix(env, "STRIPE_SECRET_KEY", ["sk_test_", "sk_live_", "rk_test_", "rk_live_"]);
+}
+
+/** Webhook signing secret: STRIPE_WEBHOOK_SECRET, else an alias holding a whsec_ value. */
+export function stripeWebhookSecret(env: Record<string, string | undefined> = process.env): string | null {
+  return findByPrefix(env, "STRIPE_WEBHOOK_SECRET", ["whsec_"]);
+}
+
 /** Server-side switch: Stripe checkout only turns on once the public flag AND keys are set. */
 export function stripeCheckoutEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return (
     env.NEXT_PUBLIC_STRIPE_CHECKOUT === "1" &&
-    !!env.STRIPE_SECRET_KEY?.trim() &&
+    !!stripeSecretKey(env) &&
     !!env.STRIPE_PRICE_MONTHLY?.trim() &&
     !!env.STRIPE_PRICE_YEARLY?.trim()
   );

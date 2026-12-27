@@ -83,3 +83,16 @@ test("stripeMetaFromSubscription reads period end from the item (new API) or the
   assert.equal(fromSub.stripe_plan, null);
   assert.equal(isStripeEntitled(fromSub as Record<string, unknown>, NOW), false);
 });
+
+test("stripe keys resolve from aliases by prefix", async () => {
+  const { stripeSecretKey, stripeWebhookSecret, stripeCheckoutEnabled } = await import("./stripe-billing");
+  const env = { sk: "sk_test_abc", secret: "pk_test_x", secret1: "whsec_def" };
+  assert.equal(stripeSecretKey(env), "sk_test_abc");
+  assert.equal(stripeWebhookSecret(env), "whsec_def");
+  assert.equal(stripeSecretKey({ secret: "whsec_def" }), null);
+  assert.equal(stripeSecretKey({ STRIPE_SECRET_KEY: "sk_live_1", sk: "sk_test_2" }), "sk_live_1");
+  assert.equal(
+    stripeCheckoutEnabled({ NEXT_PUBLIC_STRIPE_CHECKOUT: "1", secret: "sk_test_a", STRIPE_PRICE_MONTHLY: "p1", STRIPE_PRICE_YEARLY: "p2" }),
+    true
+  );
+});

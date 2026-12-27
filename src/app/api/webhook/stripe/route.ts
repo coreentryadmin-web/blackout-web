@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { clerkClient } from "@clerk/nextjs/server";
 import { getStripe } from "@/lib/stripe-server";
-import { stripeMetaFromSubscription, type StripeSubscriptionLike } from "@/lib/stripe-billing";
+import { stripeMetaFromSubscription, stripeSecretKey, stripeWebhookSecret, type StripeSubscriptionLike } from "@/lib/stripe-billing";
 import { syncWhopMembershipForEmail } from "@/lib/membership";
 import { publishTierChanged } from "@/lib/tier-cache";
 import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
@@ -52,8 +52,8 @@ async function applySubscription(sub: Stripe.Subscription, fallbackUserId?: stri
 }
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
-  if (!secret || !process.env.STRIPE_SECRET_KEY?.trim()) {
+  const secret = stripeWebhookSecret();
+  if (!secret || !stripeSecretKey()) {
     return NextResponse.json({ error: "Stripe not configured" }, { status: 503, headers: NO_STORE_HEADERS });
   }
   const signature = req.headers.get("stripe-signature");
