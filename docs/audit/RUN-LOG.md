@@ -4,6 +4,16 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-27 (12:16 UTC / Sun 2026-12-27 07:16 ET) — [SEO] Lane heartbeat: homepage copy change deployed, re-verified no CLS regression
+
+Resynced to `origin/main` (`9750b570`, other-lane homepage + FAQ copy change — "honest record
+copy"). Purged Cloudflare edge HTML, re-measured live homepage CLS on both viewports: desktop
+1440×900 **0.004, GOOD** (70/70 routed, 0 fail); mobile 430×932 **0.0006, GOOD** (69/69 routed, 0
+fail) — no regression. `/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR sweep:**
+7 open agent PRs; #8068/#8075 confirmed directly via API (`mergeable_state: clean`, `merged:
+false`) after the sweep tool again reported a transient MERGE-STATE-UNKNOWN. **Step 3:** GSC scan
+still `SKIP` (no AWS creds, unchanged). No new defect, no new PR opened.
+
 ## 2026-12-27 (06:16 UTC / Sun 2026-12-27 01:16 ET) — [SEO] Lane heartbeat: homepage results-animation change deployed, re-verified no CLS regression
 
 Resynced to `origin/main` (`a1d21bf9`, other-lane homepage change — results animation now shows
