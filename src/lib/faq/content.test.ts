@@ -45,16 +45,16 @@ test("the 'How do I get access?' prices agree with the live MEMBERSHIP_PRICING, 
   const item = FAQ_ITEMS.find((i) => i.id === "member-1");
   assert.ok(item, "member-1 (How do I get access?) must exist");
   assert.ok(!/\{\{/.test(item!.a), "answer must not contain an unresolved {{token}}");
-  assert.match(item!.a, new RegExp(`${escapeRegExp(usd(MEMBERSHIP_PRICING.community))}/mo`));
+  assert.match(item!.a, /BlackOut Discord free/);
   assert.match(item!.a, new RegExp(`${escapeRegExp(usd(MEMBERSHIP_PRICING.monthly))}/mo`));
   assert.match(item!.a, new RegExp(`${escapeRegExp(usd(MEMBERSHIP_PRICING.yearly))}/yr`));
 });
 
-test("the SPX Slayer vs Premium price tokens resolve to real prices, never leak a raw {{token}}", () => {
+test("the free Discord vs Full Desk answer resolves real prices and never mentions the retired SPX Slayer tier", () => {
   const item = FAQ_ITEMS.find((i) => i.id === "member-2");
-  assert.ok(item, "member-2 (SPX Slayer vs Premium) must exist");
+  assert.ok(item, "member-2 (free Discord vs Full Desk) must exist");
+  assert.doesNotMatch(item!.q + item!.a, /SPX Slayer|\$49\/mo/);
   assert.ok(!/\{\{/.test(item!.a), "answer must not contain an unresolved {{token}}");
-  assert.match(item!.a, /\$49\/mo/);
   assert.match(item!.a, /\$199\/mo/);
   assert.match(item!.a, /\$1,999\/yr/);
 });
@@ -67,7 +67,7 @@ test("home accordion and its JSON-LD share one id list — the exact drift this 
   assert.deepEqual(items.map((i) => i.q), [
     "Can I cancel anytime?",
     "Do I need to connect a broker?",
-    "What's the difference between SPX Slayer and Premium?",
+    "What's the difference between the free Discord and the Full Desk?",
     "Is any of this financial advice?",
     "How do I get started in 5 minutes?",
   ]);

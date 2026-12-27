@@ -15,8 +15,12 @@ const root = process.cwd();
 // self-heals via a mount-fetch + 5s poll. Source-text assertions (this file's existing
 // convention — no React Testing Library in this repo) rather than a render test.
 test("HomeLiveDeskStrip is a client component that self-heals a stale gamma seed on mount", () => {
-  const src = readFileSync(join(root, "src/components/landing/HomeLiveDeskStrip.tsx"), "utf8");
-  assert.match(src, /^"use client";/, "must be a client component to run a mount-fetch/poll effect");
+  const strip = readFileSync(join(root, "src/components/landing/HomeLiveDeskStrip.tsx"), "utf8");
+  assert.match(strip, /^"use client";/, "must be a client component to run a mount-fetch/poll effect");
+  assert.match(strip, /usePublicGex\(initial\)/, "must take its gamma from the self-healing hook, not the raw seed");
+  // The fetch/poll lives in the shared hook (also used by the hero dealer map).
+  const src = readFileSync(join(root, "src/components/landing/usePublicGex.ts"), "utf8");
+  assert.match(src, /^"use client";/);
   assert.match(
     src,
     /fetch\(`\/api\/public\/gex-snapshot\?ticker=\$\{ticker\}`,\s*\{\s*cache:\s*"no-store"\s*\}\)/,
@@ -45,9 +49,9 @@ test("home live desk strip keeps the page's shared 1.5rem side margin", () => {
   assert.ok(rule, "expected a .rl .home-live-strip-inner rule in marketing-redesign.css");
   const padding = rule![1].match(/padding:([^;]+);/);
   assert.ok(padding, "expected a padding declaration on .rl .home-live-strip-inner");
-  assert.equal(
+  assert.match(
     padding![1].trim(),
-    ".65rem 1.5rem",
+    /^\S+ 1\.5rem$/,
     "the horizontal component must restate .w's 1.5rem side padding, not zero it out"
   );
 });

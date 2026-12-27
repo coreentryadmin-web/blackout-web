@@ -849,7 +849,7 @@ export function LandingRedesignFx() {
         function reactorParallax() {
           if (destroyed) return;
           heroReactor!.style.transform =
-            "translate(" + rmx * 5 + "px," + rmy * 4 + "px)";
+            "translate(calc(-50% + " + rmx * 5 + "px)," + rmy * 4 + "px)";
           reactorParallaxRaf = requestAnimationFrame(reactorParallax);
         }
         reactorParallaxRaf = requestAnimationFrame(reactorParallax);
@@ -1319,7 +1319,7 @@ export function LandingRedesignFx() {
           ctx!.fillStyle = "rgba(191,95,255,.5)";
           ctx!.fillText("STATUS: " + st, 16, H - 10);
           ctx!.fillStyle = "rgba(255,255,255,.2)";
-          ctx!.fillText("SPX SLAYER  |  0DTE DESK", W - 190, H - 10);
+          ctx!.fillText("NIGHT HAWK  |  0DTE DESK", W - 190, H - 10);
 
           exRaf = requestAnimationFrame(drawPipeExecute);
         }
@@ -1335,11 +1335,13 @@ export function LandingRedesignFx() {
       if (ctx) {
         const W = 560, H = 280;
         const plays = [
-          { ticker: "SPX 5640C", grade: "A", pnl: "+82%", win: true },
-          { ticker: "NVDA 140C", grade: "A-", pnl: "+45%", win: true },
-          { ticker: "TSLA 270P", grade: "B+", pnl: "-50%", win: false },
-          { ticker: "META 620C", grade: "A+", pnl: "+120%", win: true },
-          { ticker: "SPX 5660C", grade: "B", pnl: "+30%", win: true },
+          // Illustrative only — status words, never invented P&L numbers (the real, graded
+          // record lives on /methodology).
+          { ticker: "SPX 5640C", grade: "A", pnl: "TARGET", win: true },
+          { ticker: "NVDA 140C", grade: "A-", pnl: "SCALED", win: true },
+          { ticker: "TSLA 270P", grade: "B+", pnl: "STOPPED", win: false },
+          { ticker: "META 620C", grade: "A+", pnl: "RUNNER", win: true },
+          { ticker: "SPX 5660C", grade: "B", pnl: "TARGET", win: true },
         ];
         let resRaf = 0;
         function drawPipeResults(t: number) {
@@ -1377,7 +1379,7 @@ export function LandingRedesignFx() {
             ctx!.fillStyle = "rgba(255,255,255,.6)";
             ctx!.fillText(p.ticker, cx + 6, cy + 14);
             // PnL
-            ctx!.font = "bold 14px monospace";
+            ctx!.font = "bold 12px monospace";
             ctx!.fillStyle = p.win ? "rgba(163,230,53,.7)" : "rgba(239,68,68,.6)";
             ctx!.fillText(p.pnl, cx + 6, cy + 34);
             // Grade badge
@@ -1403,7 +1405,8 @@ export function LandingRedesignFx() {
 
           // Win rate arc
           const arcCx = mX + 55, arcCy = mY + 55, arcR = 32;
-          const winRate = 0.72 + Math.sin(s * 0.2) * 0.05;
+          // A sweeping "logging" ring — no invented win rate.
+          const winRate = (s * 0.12) % 1;
           ctx!.strokeStyle = "rgba(255,255,255,.04)"; ctx!.lineWidth = 6;
           ctx!.beginPath(); ctx!.arc(arcCx, arcCy, arcR, -Math.PI * 0.75, Math.PI * 0.75); ctx!.stroke();
           ctx!.strokeStyle = "rgba(163,230,53,.45)"; ctx!.lineWidth = 6;
@@ -1418,23 +1421,23 @@ export function LandingRedesignFx() {
           ctx!.fillStyle = tipG; ctx!.fillRect(tipX - 10, tipY - 10, 20, 20);
           ctx!.globalCompositeOperation = "source-over";
           // Percentage
-          ctx!.font = "bold 18px monospace";
+          ctx!.font = "bold 11px monospace";
           ctx!.fillStyle = "rgba(163,230,53,.7)";
           ctx!.textAlign = "center";
-          ctx!.fillText(Math.round(winRate * 100) + "%", arcCx, arcCy + 6);
+          ctx!.fillText("LOGGED", arcCx, arcCy + 4);
           ctx!.font = "6px monospace"; ctx!.fillStyle = "rgba(163,230,53,.35)";
-          ctx!.fillText("WIN RATE", arcCx, arcCy + 18);
+          ctx!.fillText("EVERY PLAY", arcCx, arcCy + 16);
           ctx!.textAlign = "left";
 
           // Stats
           ctx!.font = "bold 9px monospace"; ctx!.fillStyle = "rgba(255,255,255,.5)";
-          ctx!.fillText("142", mX + 120, mY + 40);
+          ctx!.fillText("A–F", mX + 120, mY + 40);
           ctx!.font = "6px monospace"; ctx!.fillStyle = "rgba(255,255,255,.25)";
-          ctx!.fillText("PLAYS", mX + 120, mY + 50);
+          ctx!.fillText("GRADED", mX + 120, mY + 50);
           ctx!.font = "bold 9px monospace"; ctx!.fillStyle = "rgba(163,230,53,.6)";
-          ctx!.fillText("102", mX + 120, mY + 70);
+          ctx!.fillText("ET", mX + 120, mY + 70);
           ctx!.font = "6px monospace"; ctx!.fillStyle = "rgba(163,230,53,.3)";
-          ctx!.fillText("WINS", mX + 120, mY + 80);
+          ctx!.fillText("TIMESTAMPED", mX + 120, mY + 80);
 
           // Bottom: "PUBLIC LEDGER" label
           ctx!.fillStyle = "rgba(0,0,0,.25)";
@@ -1845,7 +1848,7 @@ export function LandingRedesignFx() {
         const sW = 600,
           sH = 240;
         const modules = [
-          { name: "SPX SLAYER", color: "#a3e635", x: 10, y: 10, w: 185, h: 105 },
+          { name: "MERIDIAN", color: "#a3e635", x: 10, y: 10, w: 185, h: 105 },
           { name: "HELIX FLOW", color: "#22d3ee", x: 205, y: 10, w: 185, h: 105 },
           { name: "THERMAL", color: "#f97316", x: 400, y: 10, w: 190, h: 105 },
           { name: "LARGO AI", color: "#bf5fff", x: 10, y: 125, w: 185, h: 105 },

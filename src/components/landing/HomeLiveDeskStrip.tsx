@@ -1,9 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import type { PublicGexSnapshot, PublicGexTicker } from "@/lib/public-gex-snapshot-types";
+import type { PublicGexSnapshot } from "@/lib/public-gex-snapshot-types";
+import { usePublicGex } from "./usePublicGex";
 import { LIVE_MARKETING_PRODUCTS } from "@/lib/marketing/products";
+
+/** Literal class map (Tailwind/CSS purge-safe) — matches each product's menu-card color. */
+const LIVE_CHIP_COLOR: Record<string, string> = {
+  "/flows": "home-live-chip--flows",
+  "/heatmap": "home-live-chip--heatmap",
+  "/terminal": "home-live-chip--terminal",
+  "/nighthawk": "home-live-chip--nighthawk",
+  "/vector": "home-live-chip--vector",
+  "/meridian": "home-live-chip--meridian",
+};
 
 function fmtLevel(n: number | null): string {
   if (n == null || !Number.isFinite(n)) return "—";
@@ -32,45 +42,7 @@ function postureLabel(posture: PublicGexSnapshot["posture"]): string {
  * mount, then poll every 5s while the tab is visible — this component now matches it.
  */
 export function HomeLiveDeskStrip({ gamma: initial }: { gamma: PublicGexSnapshot }) {
-  const ticker = (initial.ticker as PublicGexTicker) ?? "SPX";
-  const [gamma, setGamma] = useState<PublicGexSnapshot>(initial);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/public/gex-snapshot?ticker=${ticker}`, { cache: "no-store" });
-      if (!res.ok) return;
-      setGamma(await res.json());
-    } catch {
-      /* keep showing the last good snapshot */
-    }
-  }, [ticker]);
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    let timer: number | undefined;
-    const tick = () => {
-      if (document.visibilityState === "visible") void load();
-    };
-    const start = () => {
-      window.clearInterval(timer);
-      timer = window.setInterval(tick, 5_000);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        tick();
-        start();
-      } else {
-        window.clearInterval(timer);
-      }
-    };
-    tick(); // correct a stale ISR/edge-cached seed immediately, not after a full interval
-    start();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [load]);
+  const gamma = usePublicGex(initial);
 
   const hasGamma = gamma.spot != null && (gamma.available || gamma.degraded);
   const ageSec = gamma.snapshot_data_age_seconds;
@@ -81,7 +53,8 @@ export function HomeLiveDeskStrip({ gamma: initial }: { gamma: PublicGexSnapshot
         ? `GEX · live · ${ageSec}s`
         : `GEX · ${ageSec}s ago`;
 
-  const modules = LIVE_MARKETING_PRODUCTS;
+  // SPX Slayer is hidden from the site for now.
+  const modules = LIVE_MARKETING_PRODUCTS.filter((m) => m.id !== "spx");
 
   return (
     <div className="home-live-strip" aria-label="Live desk snapshot">
@@ -112,7 +85,7 @@ export function HomeLiveDeskStrip({ gamma: initial }: { gamma: PublicGexSnapshot
         )}
         <span className="home-live-divider" aria-hidden />
         {modules.map((m) => (
-          <Link key={m.id} href={m.href} prefetch={false} className="home-live-chip home-live-chip--link">
+          <Link key={m.id} href={m.href} prefetch={false} className={`home-live-chip home-live-chip--link ${LIVE_CHIP_COLOR[m.href] ?? ""}`}>
             {m.label}
           </Link>
         ))}

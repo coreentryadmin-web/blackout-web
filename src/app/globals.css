@@ -1729,9 +1729,11 @@ html.product-shell .nav-mega {
     @apply grid place-items-center rounded-xl;
     width: 3.5rem;
     height: 3.5rem;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-    box-shadow: 0 0 26px -8px var(--accent);
+    /* No box behind the icon — every product icon floats the same way (Network's used to be the
+       only one drawn inside a glowing box). */
+    background: transparent;
+    border: 0;
+    box-shadow: none;
   }
   .nav-card-label {
     font-family: var(--font-syne, sans-serif);
@@ -1769,6 +1771,67 @@ html.product-shell .nav-mega {
   .nav-accent-blue { --accent: #22d3ee; }
   .nav-accent-red { --accent: #ff2d55; }
   .nav-accent-teal { --accent: #2dd4bf; }
+  .nav-accent-discord { --accent: #5865f2; }
+  /* Every menu card glows in its product's own color — the same colors as the homepage product
+     cards and their video thumbnails. --glow falls back to the card's --accent. */
+  .nav-p-flows { --glow: #a855f7; }
+  .nav-p-heatmap { --glow: #ff7a1a; }
+  .nav-p-terminal { --glow: #38bdf8; }
+  .nav-p-nighthawk { --glow: #ef2b2b; }
+  .nav-p-vector { --glow: #3d6bff; }
+  .nav-p-meridian { --glow: #8f98a8; } /* softer silver so it reads as a color, not a selected card */
+  .nav-p-search { --glow: #2fd58c; }
+  .nav-card:not(.nav-card-discord) {
+    --g: var(--glow, var(--accent));
+    border-color: color-mix(in srgb, var(--g) 38%, transparent);
+    background:
+      radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--g) 13%, transparent), transparent 62%),
+      linear-gradient(180deg, rgba(12,14,20,.92), rgba(6,8,12,.92));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 10%, transparent) inset, 0 16px 38px -24px var(--g);
+  }
+  .nav-card:not(.nav-card-discord)::before { background: linear-gradient(90deg, transparent, var(--g), transparent); opacity: .85; }
+  .nav-card:not(.nav-card-discord) .nav-card-open { color: var(--g); }
+  .nav-card:not(.nav-card-discord):hover, .nav-card:not(.nav-card-discord):focus-visible {
+    border-color: color-mix(in srgb, var(--g) 70%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 22%, transparent) inset, 0 20px 46px -20px var(--g);
+  }
+  .nav-card:not(.nav-card-discord)::after { background: radial-gradient(160px 100px at 50% 0%, var(--g), transparent 70%); }
+  /* Discord card stretches to fill the rest of the last row on wide screens, laid out in two
+     columns (pitch on the left, meter + Join on the right). */
+  @media (min-width: 1280px) {
+    .nav-mega-grid > .nav-card-discord {
+      grid-column: span var(--dc-span, 1);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      align-content: center;
+      column-gap: 36px;
+      row-gap: 18px;
+      align-items: start;
+    }
+    .nav-card-discord .ndc-top { grid-column: 1; grid-row: 1; }
+    .nav-card-discord .ndc-sub { grid-column: 1; grid-row: 2; }
+    .nav-card-discord .ndc-meter { grid-column: 2; grid-row: 1; align-self: end; }
+    .nav-card-discord .ndc-join { grid-column: 2; grid-row: 2; align-self: start; margin-top: 0; min-height: 46px; font-size: 13px; }
+    .nav-card-discord .ndc-title { font-size: 22px; }
+    .nav-card-discord .ndc-sub { font-size: 13.5px; max-width: 42ch; }
+  }
+  .nav-card-discord { gap: 10px; border-color: rgba(88,101,242,.42) !important; background: radial-gradient(120% 120% at 0% 0%, rgba(88,101,242,.22), transparent 60%), linear-gradient(180deg, rgba(14,18,32,.95), rgba(8,10,18,.95)) !important; box-shadow: 0 18px 40px -26px rgba(88,101,242,.8); }
+  .nav-card-discord .ndc-top { display: flex; align-items: center; gap: 12px; }
+  .nav-card-discord .ndc-chip { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: #fff; background: linear-gradient(145deg, #5865f2, #4752c4); box-shadow: 0 8px 22px -8px rgba(88,101,242,.95); }
+  .nav-card-discord .ndc-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .nav-card-discord .ndc-kicker { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #a5adff; }
+  .nav-card-discord .ndc-live { width: 6px; height: 6px; border-radius: 50%; background: #3ba55d; box-shadow: 0 0 8px #3ba55d; }
+  .nav-card-discord .ndc-title { font-size: 15px; font-weight: 800; letter-spacing: .02em; color: #fff; line-height: 1.05; }
+  .nav-card-discord .ndc-sub { font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.62); }
+  .nav-card-discord .ndc-meter { display: block; }
+  .nav-card-discord .ndc-meter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .nav-card-discord .ndc-left { font-size: 12.5px; font-weight: 700; color: #fff; }
+  .nav-card-discord .ndc-count { font-size: 11px; color: rgba(255,255,255,.5); }
+  .nav-card-discord .ndc-bar { display: block; margin-top: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .nav-card-discord .ndc-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5865f2, #8ea1ff); box-shadow: 0 0 10px rgba(88,101,242,.75); }
+  .nav-card-discord .ndc-join { display: flex; align-items: center; justify-content: center; margin-top: auto; min-height: 38px; border-radius: 10px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: linear-gradient(180deg, #6b77ff, #5865f2); box-shadow: 0 10px 24px -12px rgba(88,101,242,.95); transition: filter .2s ease; }
+  .nav-card-discord:hover .ndc-join { filter: brightness(1.1); }
   .nav-mega-foot { @apply mt-4 pt-3 text-center; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; color: #7dd3fc; }
 
   /* RIGHT — auth */
