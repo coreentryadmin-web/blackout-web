@@ -4,6 +4,26 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-27 (12:20 UTC / Sun 2026-12-27 07:20 ET) — [SEO] `verify` failed on this PR after rebase — root-caused to a real drift on `main`, fixed in #8127
+
+GitHub reported `verify` → `Marketing sitemap dates drift guard` failing on this PR's latest push.
+Root-caused before assuming it was this PR's own diff: ran `node scripts/check-marketing-dates-drift.mjs`
+directly against `origin/main` (no changes from this branch applied) and got the SAME failure —
+confirming the drift pre-exists on `main` itself, not introduced here. Traced it to **#8126**
+("Honest record copy: homepage + FAQ", merged 2026-12-27), which edited
+`src/app/(marketing)/vs/others/page.tsx` without regenerating `src/lib/seo/marketing-dates.ts`
+afterward — `git log -1 --format=%ad -- ".../vs/others/page.tsx"` → `2026-12-27`, but the
+committed file still said `2026-12-26`. This is a required `verify` step, so every PR rebasing
+onto `main` (not just this one) inherits the red check.
+
+Opened **#8127** (`fix/marketing-dates-drift-2026-12-27`): mechanical regeneration
+(`node scripts/seo/generate-marketing-dates.mjs > src/lib/seo/marketing-dates.ts`, single-line
+diff), verified with the drift check (now `OK`), `tsc --noEmit` clean, and the existing
+`marketing-dates.test.ts` (3/3 pass, no new test needed — purely a regenerated-file drift, not new
+logic). Staged finding: `docs/audit/findings-staging/2026-12-27-marketing-dates-drift-vs-others.md`.
+This PR (#8068) itself did not need any change — the fix lands separately in #8127 and this branch
+will re-pick-up `main`'s green state once that merges.
+
 ## 2026-12-27 (12:16 UTC / Sun 2026-12-27 07:16 ET) — [SEO] Lane heartbeat: homepage copy change deployed, re-verified no CLS regression
 
 Resynced to `origin/main` (`9750b570`, other-lane homepage + FAQ copy change — "honest record
