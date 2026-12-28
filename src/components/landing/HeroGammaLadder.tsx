@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { PublicGexSnapshot } from "@/lib/public-gex-snapshot-types";
 import { usePublicGex } from "./usePublicGex";
 
@@ -83,6 +84,9 @@ export function HeroGammaLadder({ gamma: initial }: { gamma: PublicGexSnapshot }
         <p className="hgl-read">The live snapshot is warming up. Levels appear here as soon as the feed reports.</p>
       )}
 
+      <Link href="/tools/gamma-snapshot" prefetch={false} className="hgl-cta">
+        Open the full free snapshot <span aria-hidden>→</span>
+      </Link>
     </aside>
   );
 }

@@ -1022,7 +1022,7 @@ a.pipe-chip-link:hover{background:rgba(163,230,53,.12);border-color:rgba(163,230
 .feat .amt{font-size:5rem;color:#fff}
 .pc .amt small{font-size:.9rem;color:var(--faint);font-family:var(--m);font-weight:500}
 .pc .sub{font-size:.9rem;color:var(--dim);margin:.6rem 0 1.5rem;line-height:1.6}
-.pc .perks{margin-bottom:auto;padding-bottom:1.5rem;display:flex;flex-direction:column;gap:.35rem}
+.pc .perks{list-style:none;margin:0 0 auto;padding-left:0;padding-bottom:1.5rem;display:flex;flex-direction:column;gap:.35rem}
 .pc .perks li{font-size:.9rem;color:var(--dim);padding:.35rem 0 .35rem 1.4rem;position:relative;line-height:1.5}
 .pc .perks li::before{content:"\2713";position:absolute;left:0;top:.35rem;font-size:.75rem;color:var(--g);opacity:.5;font-weight:700}
 .feat .perks li{color:var(--ink)}
@@ -1630,3 +1630,11 @@ a.pipe-chip-link:hover{background:rgba(163,230,53,.12);border-color:rgba(163,230
   .how-step::after{content:"";position:absolute;top:2.35rem;right:-1rem;width:.75rem;height:1px;background:rgba(163,230,53,.4)}
   .how-step:last-child::after{display:none}
 }
+
+/* Hero dealer map: link to the full free snapshot (replaces the separate "Dealer gamma, on the glass" section) */
+.hgl-cta{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:.9rem;padding:.6rem .8rem;border-radius:10px;
+  border:1px solid rgba(163,230,53,.25);color:var(--g);font-size:.86rem;font-weight:600;text-decoration:none;transition:background .2s,border-color .2s}
+.hgl-cta:hover{background:rgba(163,230,53,.08);border-color:rgba(163,230,53,.5)}
+/* Pricing: buttons never wrap; on phones the Full Desk card leads */
+.pc .btn-p,.pc .btn-g{white-space:nowrap}
+@media(max-width:768px){.price-grid .pc.feat{order:-1}}

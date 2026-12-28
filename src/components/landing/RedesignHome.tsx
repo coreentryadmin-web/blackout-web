@@ -129,9 +129,6 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
 
       <div className="node" aria-hidden="true" />
 
-      <HomeGammaPromo initial={initialGamma} />
-
-      <div className="node" aria-hidden="true" />
 
       {/* ═══ §2 PRODUCTS — animated mini-desk cards ═══ */}
       <section className="sec-pd" id="modules">
@@ -302,10 +299,9 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
               <div className="amt">{usd(MEMBERSHIP_PRICING.yearly)}<small> / yr</small></div>
               <div className="sub">{usd(MEMBERSHIP_PRICING.yearlyEffectiveMonthly)}/mo &middot; save {usd(MEMBERSHIP_PRICING.yearlySavingsVsMonthly)} vs monthly</div>
               <ul className="perks">
-                {pricingPerks.map((perk) => (
-                  <li key={perk}>{perk}</li>
-                ))}
-                <li>Trade Grade A–F play log</li>
+                <li>Everything in Premium monthly</li>
+                <li>Every product + the graded play log</li>
+                <li>One payment, locked price for 12 months</li>
               </ul>
               {WHOP_CHECKOUT.yearly ? (
                 <a href={WHOP_CHECKOUT.yearly} className="btn-p">Lock in yearly <span className="cta-arrow">&rarr;</span></a>
