@@ -4,6 +4,29 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-28 (06:16 UTC / Mon 2026-12-28 01:16 ET) — [SEO] Lane heartbeat: #8068 merged (via a DIFFERENT PR's fix, #8127 closed superseded); #8129's mobile CLS regression reconfirmed live, worse than before (POOR)
+
+**Correction/update to the prior cycle.** `#8068` (the RUN-LOG/outage-resolution PR) **merged**
+overnight — but its blocker cleared because **#8115** ("Stripe signup next to Whop") independently
+shipped the exact same `marketing-dates.ts` regeneration this lane's own `#8127` was built to fix,
+landing first. Diffed `#8127`'s branch against `main` after noticing: byte-identical, nothing left
+to land. Closed `#8127` with an explanation rather than force a duplicate merge (same precedent as
+the earlier #8069 incident), and cancelled its now-moot safety-net check-in.
+
+Resynced to `origin/main` (`7e3ec72f4`, other-lane methodology-page cleanup — no homepage touch).
+Purged Cloudflare edge HTML, re-measured live homepage CLS: desktop 1440×900 **0.0194, GOOD**.
+Mobile 430×932: **0.3458 (POOR)**, then an immediate re-run **0.1651 (NEEDS-IMPROVEMENT)** — the
+`#8129` live-desk-strip regression reconfirmed live, genuinely worse than the 0.17-0.28 range
+originally documented, after reading clean for a few intervening cycles (expected — it's
+intermittent by construction, not evidence it resolved itself). Posted the fresh, worse reading as
+a PR comment on `#8129` so it doesn't read as stale whenever it's picked up for merge. `/api/og` →
+`200`, `image/png`, valid PNG.
+
+**Step 2 — PR sweep:** 6 open agent PRs; this lane's **#8129** and **#8075** both clean/mergeable,
+unmerged. 4 other-lane CI-FAILED PRs (a11y focus-ring fixes + iOS TestFlight workflow), not this
+lane's. **Step 3:** GSC scan still `SKIP` (no AWS creds, unchanged). No new defect beyond the
+reconfirmed #8129 regression; no new PR opened.
+
 ## 2026-12-28 (00:16 UTC / Sun 2026-12-27 19:16 ET) — [SEO] Lane heartbeat: live CLS clean right now (intermittent regression from #8129 not currently reproducing), three fix PRs pending human merge
 
 Resynced to `origin/main` (`6074925`, other-lane homepage change — replaced the animated
