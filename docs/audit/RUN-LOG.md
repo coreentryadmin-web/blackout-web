@@ -4,6 +4,35 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-28 (00:16 UTC / Sun 2026-12-27 19:16 ET) — [SEO] Lane heartbeat: live CLS clean right now (intermittent regression from #8129 not currently reproducing), three fix PRs pending human merge
+
+Resynced to `origin/main` (`6074925`, other-lane homepage change — replaced the animated
+pipeline section with a static 3-step "How it works", removing decorative canvas animations on
+phones for a real main-thread/FPS win). Purged Cloudflare edge HTML, re-measured live homepage
+CLS: desktop 1440×900 **0.0003, GOOD**; mobile 430×932 **GOOD across 3 consecutive runs, zero
+shifts** — notably clean given yesterday's live-desk-strip finding (#8129, still open/unmerged)
+measured mobile CLS at 0.17-0.28 just hours ago. **Not treating this as the bug being gone** —
+the root cause (SSR-seeded gamma snapshot vs the client's live re-fetch producing a different
+chip count) is intermittent by construction: it only shows when the two disagree, which depends
+on the backing `/api/public/gex-snapshot` feed's current health (the same already-tracked
+intermittent staleness pattern in #8075). A clean reading right now just means the seed and the
+live fetch happen to agree at this moment; the fix in #8129 removes the dependency on that
+agreement entirely and still stands. `/api/og` → `200`, `image/png`, valid PNG.
+
+**Step 2 — PR sweep:** 9 open agent PRs. This lane's **#8129** and **#8127** are green/clean,
+unmerged. **#8068** still shows the known inherited `verify` failure (same head sha, same root
+cause already traced to #8126's missed `marketing-dates.ts` regeneration, already commented on
+the PR) — will clear once #8127 merges and this branch rebases. **#8075** clean, unmerged. New
+other-lane PR **#8132** ("Homepage polish 2: de-duplicate gamma, cleaner pricing") touches
+`HeroGammaLadder.tsx` + `marketing-redesign.css` — checked for overlap with #8129's diff
+(`HomeLiveDeskStrip.tsx` + its test only): **no file-level conflict**. Worth noting:
+`HeroGammaLadder.tsx` is the sibling component with the same root self-heal-chip-count pattern
+(smaller, still-GOOD desktop shift, explicitly deferred as a follow-up in #8129's staged
+finding) — #8132 doesn't fix that pattern, just removes a duplicate section, so the follow-up is
+still open regardless of how #8132 lands. **Step 3:** GSC scan still `SKIP` (no AWS creds,
+unchanged). No new defect, no new PR opened this cycle — three fix PRs (#8068, #8127, #8129) and
+one finding PR (#8075) remain genuinely done, outside the merge pipeline, awaiting a human.
+
 ## 2026-12-27 (12:20 UTC / Sun 2026-12-27 07:20 ET) — [SEO] `verify` failed on this PR after rebase — root-caused to a real drift on `main`, fixed in #8127
 
 GitHub reported `verify` → `Marketing sitemap dates drift guard` failing on this PR's latest push.
