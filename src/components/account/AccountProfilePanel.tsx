@@ -14,7 +14,10 @@ const CLERK_APPEARANCE = {
   elements: {
     card: "!bg-[rgba(8,9,14,0.6)] border border-white/10 shadow-[0_8px_40px_-8px_rgba(0,0,0,0.9)] !text-white",
     rootBox: "!text-white",
-    navbar: "!bg-transparent border-r border-white/8 !text-white",
+    // Opaque: on phones the provider turns this sidebar into a drop-down drawer over the content —
+    // a transparent drawer let the page show through it ("Profile details" printed over the menu).
+    navbar: "!bg-[#07080c] border-r border-white/8 !text-white",
+    navbarMobileMenuRow: "!bg-[#07080c]",
     navbarButton: "!text-sky-300 hover:!text-white hover:!bg-white/5",
     navbarButtonActive: "!text-white !bg-white/8",
     pageScrollBox: "!bg-transparent !text-white",
@@ -51,5 +54,6 @@ const CLERK_APPEARANCE = {
 };
 
 export function AccountProfilePanel() {
-  return <UserProfile appearance={CLERK_APPEARANCE} />;
+  // Members have no use for developer API keys; hide that page even if the provider enables it.
+  return <UserProfile appearance={CLERK_APPEARANCE} apiKeysProps={{ hide: true }} />;
 }
