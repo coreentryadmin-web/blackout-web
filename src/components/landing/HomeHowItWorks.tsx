@@ -27,8 +27,8 @@ export function HomeHowItWorks({ members }: { members: number }) {
     },
     {
       n: "03",
-      title: "Get graded plays",
-      body: "Night Hawk posts tonight's plays after the close and grades every one against what the market did.",
+      title: "Trade with an edge",
+      body: "Put the desk's data and the Discord together to make sharper, better-informed trades — with every play graded in the open.",
       cta: "How grading works",
       href: "/methodology",
       external: false,
