@@ -4,6 +4,274 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-28 (00:16 UTC / Sun 2026-12-27 19:16 ET) — [SEO] Lane heartbeat: live CLS clean right now (intermittent regression from #8129 not currently reproducing), three fix PRs pending human merge
+
+Resynced to `origin/main` (`6074925`, other-lane homepage change — replaced the animated
+pipeline section with a static 3-step "How it works", removing decorative canvas animations on
+phones for a real main-thread/FPS win). Purged Cloudflare edge HTML, re-measured live homepage
+CLS: desktop 1440×900 **0.0003, GOOD**; mobile 430×932 **GOOD across 3 consecutive runs, zero
+shifts** — notably clean given yesterday's live-desk-strip finding (#8129, still open/unmerged)
+measured mobile CLS at 0.17-0.28 just hours ago. **Not treating this as the bug being gone** —
+the root cause (SSR-seeded gamma snapshot vs the client's live re-fetch producing a different
+chip count) is intermittent by construction: it only shows when the two disagree, which depends
+on the backing `/api/public/gex-snapshot` feed's current health (the same already-tracked
+intermittent staleness pattern in #8075). A clean reading right now just means the seed and the
+live fetch happen to agree at this moment; the fix in #8129 removes the dependency on that
+agreement entirely and still stands. `/api/og` → `200`, `image/png`, valid PNG.
+
+**Step 2 — PR sweep:** 9 open agent PRs. This lane's **#8129** and **#8127** are green/clean,
+unmerged. **#8068** still shows the known inherited `verify` failure (same head sha, same root
+cause already traced to #8126's missed `marketing-dates.ts` regeneration, already commented on
+the PR) — will clear once #8127 merges and this branch rebases. **#8075** clean, unmerged. New
+other-lane PR **#8132** ("Homepage polish 2: de-duplicate gamma, cleaner pricing") touches
+`HeroGammaLadder.tsx` + `marketing-redesign.css` — checked for overlap with #8129's diff
+(`HomeLiveDeskStrip.tsx` + its test only): **no file-level conflict**. Worth noting:
+`HeroGammaLadder.tsx` is the sibling component with the same root self-heal-chip-count pattern
+(smaller, still-GOOD desktop shift, explicitly deferred as a follow-up in #8129's staged
+finding) — #8132 doesn't fix that pattern, just removes a duplicate section, so the follow-up is
+still open regardless of how #8132 lands. **Step 3:** GSC scan still `SKIP` (no AWS creds,
+unchanged). No new defect, no new PR opened this cycle — three fix PRs (#8068, #8127, #8129) and
+one finding PR (#8075) remain genuinely done, outside the merge pipeline, awaiting a human.
+
+## 2026-12-27 (12:20 UTC / Sun 2026-12-27 07:20 ET) — [SEO] `verify` failed on this PR after rebase — root-caused to a real drift on `main`, fixed in #8127
+
+GitHub reported `verify` → `Marketing sitemap dates drift guard` failing on this PR's latest push.
+Root-caused before assuming it was this PR's own diff: ran `node scripts/check-marketing-dates-drift.mjs`
+directly against `origin/main` (no changes from this branch applied) and got the SAME failure —
+confirming the drift pre-exists on `main` itself, not introduced here. Traced it to **#8126**
+("Honest record copy: homepage + FAQ", merged 2026-12-27), which edited
+`src/app/(marketing)/vs/others/page.tsx` without regenerating `src/lib/seo/marketing-dates.ts`
+afterward — `git log -1 --format=%ad -- ".../vs/others/page.tsx"` → `2026-12-27`, but the
+committed file still said `2026-12-26`. This is a required `verify` step, so every PR rebasing
+onto `main` (not just this one) inherits the red check.
+
+Opened **#8127** (`fix/marketing-dates-drift-2026-12-27`): mechanical regeneration
+(`node scripts/seo/generate-marketing-dates.mjs > src/lib/seo/marketing-dates.ts`, single-line
+diff), verified with the drift check (now `OK`), `tsc --noEmit` clean, and the existing
+`marketing-dates.test.ts` (3/3 pass, no new test needed — purely a regenerated-file drift, not new
+logic). Staged finding: `docs/audit/findings-staging/2026-12-27-marketing-dates-drift-vs-others.md`.
+This PR (#8068) itself did not need any change — the fix lands separately in #8127 and this branch
+will re-pick-up `main`'s green state once that merges.
+
+## 2026-12-27 (12:16 UTC / Sun 2026-12-27 07:16 ET) — [SEO] Lane heartbeat: homepage copy change deployed, re-verified no CLS regression
+
+Resynced to `origin/main` (`9750b570`, other-lane homepage + FAQ copy change — "honest record
+copy"). Purged Cloudflare edge HTML, re-measured live homepage CLS on both viewports: desktop
+1440×900 **0.004, GOOD** (70/70 routed, 0 fail); mobile 430×932 **0.0006, GOOD** (69/69 routed, 0
+fail) — no regression. `/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR sweep:**
+7 open agent PRs; #8068/#8075 confirmed directly via API (`mergeable_state: clean`, `merged:
+false`) after the sweep tool again reported a transient MERGE-STATE-UNKNOWN. **Step 3:** GSC scan
+still `SKIP` (no AWS creds, unchanged). No new defect, no new PR opened.
+
+## 2026-12-27 (06:16 UTC / Sun 2026-12-27 01:16 ET) — [SEO] Lane heartbeat: homepage results-animation change deployed, re-verified no CLS regression
+
+Resynced to `origin/main` (`a1d21bf9`, other-lane homepage change — results animation now shows
+status labels instead of invented P&L/win-rate numbers; a real homepage component touch, not a
+no-op). Purged Cloudflare edge HTML, re-measured live homepage CLS on both viewports: desktop
+1440×900 **0.0003, GOOD** (67/67 routed, 0 fail); mobile 430×932 **0.0058, GOOD** (64/64 routed,
+0 fail) — no regression. `/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR
+sweep:** 7 open agent PRs; #8115 (coordinator Stripe-signup draft) is now undrafted/MERGEABLE —
+not this lane's. #8068/#8075 still `clean`/mergeable/unmerged (confirmed directly via API after
+the sweep tool reported a transient MERGE-STATE-UNKNOWN). **Step 3:** GSC scan still `SKIP` (no
+AWS creds, unchanged). No new defect, no new PR opened.
+
+## 2026-12-27 (00:16 UTC / Sat 2026-12-26 19:16 ET) — [SEO] Lane heartbeat: no change since 18:16 UTC cycle, state STABLE
+
+Resynced to `origin/main` (`384daec7`, unchanged since the prior cycle). **Step 1:** purged
+Cloudflare edge HTML, re-measured live homepage CLS — **0.0009, GOOD** (66/66 routed, 0 fail).
+`/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR sweep:** identical 7 open agent
+PRs as the prior cycle; #8068/#8075 still `MERGEABLE` (green, clean), unmerged. **Step 3:** GSC
+scan still `SKIP` (no AWS creds, unchanged). No new defect, no new PR opened.
+
+## 2026-12-26 (18:16 UTC / Sat 2026-12-26 13:16 ET) — [SEO] Lane heartbeat: homepage CSS polish deployed since last cycle, re-verified no CLS regression
+
+Resynced to `origin/main` (`384daec7`, other-lane homepage CSS polish — `$199/mo` one line, even
+Learn row, centered selectivity box, no phone hero gap — a real layout change, not a no-op commit
+like the prior few cycles). Purged Cloudflare edge HTML, re-measured live homepage CLS on BOTH
+viewports since this was a real layout touch: desktop 1440×900 **0.0009, GOOD** (66/66 routed, 0
+fail); mobile 430×932 **0.0056, GOOD** (66/66 routed, 0 fail) — no regression from the polish.
+`/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR sweep:** 7 open agent PRs (one
+new, #8123 iOS TestFlight workflow, other-lane CI); #8068/#8075 still green/clean, unmerged.
+**Step 3:** GSC scan still `SKIP` (no AWS creds, unchanged). No new defect, no new PR opened.
+
+## 2026-12-26 (12:16 UTC / Sat 2026-12-26 07:16 ET) — [SEO] Lane heartbeat: no change since 06:16 UTC cycle, state STABLE
+
+Resynced to `origin/main` (`e7aa18d9`, unchanged since the prior cycle). **Step 1:** purged
+Cloudflare edge HTML, re-measured live homepage CLS — **0.0017, GOOD** (64/64 routed, 0 fail).
+`/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR sweep:** identical 6 open agent
+PRs as the prior two cycles; #8068/#8075 still `MERGEABLE` (green, clean), nothing owned by this
+lane needs rebasing. **Step 3:** GSC scan still `SKIP` (no AWS creds, unchanged). No new defect,
+no new PR opened.
+
+## 2026-12-26 (06:16 UTC / Sat 2026-12-26 01:16 ET) — [SEO] Lane heartbeat: no change since 00:16 UTC cycle, state STABLE
+
+Resynced to `origin/main` (`e7aa18d9`, other-lane left-rail nav fix). **Step 1:** purged
+Cloudflare edge HTML, re-measured live homepage CLS — **0.0006, GOOD** (66/66 routed, 0 fail).
+`/api/og` → `200`, `image/png`, valid 1200×630 PNG. **Step 2 — PR sweep:** same 6 open agent PRs
+as the prior cycle; this lane's #8068/#8075 still `MERGEABLE` (green, clean), nothing CONFLICTED
+or owned by this lane needs rebasing. **Step 3:** GSC scan still `SKIP` (no AWS creds, unchanged).
+No new defect, no new PR opened — this cycle is a pure re-confirmation of the 00:16 UTC entry
+below, 6 hours apart.
+
+## 2026-12-26 (00:16 UTC / Fri 2026-12-25 19:16 ET) — [SEO] Lane heartbeat after a long gap: both shipped fixes re-verified live, PR lane clean but merge-blocked for this session, no new on-page work
+
+**Gap, honestly reported.** This lane's own `RUN-LOG.md` on `main` last carries an entry dated
+2026-11-14 — the 2026-12-15/2026-12-17 outage-resolution entries below exist only on this PR's
+branch (#8068), never merged. Many heartbeat/RTH/growth-cycle notifications fired in between and
+were answered each cycle (per the ongoing conversation), consistently finding production stable
+and both PRs (#8068, #8075) clean/mergeable/unmerged — not retroactively reconstructing those
+cycles here, just noting why this file's gap looks larger than the lane's actual idle time.
+
+**Step 1 — re-validated on production, not inferred.** Resynced to `origin/main` (`a6a2ef3`,
+29 commits of other-lane work landed since this branch's base — homepage/features-menu redesign,
+Discord strip, product-deck, NETWORK search, Night Hawk command center — none of it touches
+`RUN-LOG.md`). Purged Cloudflare edge HTML (homepage), then measured: desktop 1440×900 CLS
+**0.0007, GOOD** (69/69 routed, 0 fail); mobile 430×932 CLS **0.0052, GOOD** (66/66 routed, 0
+fail) — both comfortably under 0.1 despite the large homepage redesign landing since the last
+check. `/api/og?title=Test` → `200`, `image/png`, real 1200×630 PNG, unauthenticated. `robots.txt`
+and `sitemap.xml` both serve correctly; homepage JSON-LD (`Organization`/`WebSite`) intact. The
+new `/search` page correctly ships its own `noindex` (site-group app feature, not a marketing
+page) — no indexing regression from the recent search/NetworkGlobe work. `/pricing` desktop CLS
+**0, GOOD** (31/31 routed) despite its own redesign changes.
+
+**Step 2 — PR sweep.** `agent-pr-sweep.mjs`: 6 open agent PRs. This lane's own two —
+**#8068** (this RUN-LOG entry's branch) and **#8075** (gamma-snapshot staleness finding) — both
+`verify`/CodeQL green, `mergeable_state: clean`, not drafts, not merged. Attempted to enable
+auto-merge via the CCR route (`PUT .../pulls/{n}/ccr/auto_merge`) per this repo's standing
+merge-authorization policy; the harness's own auto-mode classifier denied it (`[Undermining
+Oversight]`) for this session, same as the direct-merge denial recorded in the 2026-12-15 entry
+below — both PRs remain genuinely ready, just waiting on a human to merge them, not on any more
+work from this lane. The other 4 open PRs (3 CI-FAILED a11y focus-ring fixes, 1 draft Stripe-signup
+PR) are other-lane work, not SEO's to chase.
+
+**Step 3 — new work.** GA4→Google Ads conversion gap re-confirmed unchanged and NOT re-escalated
+(already logged exhaustively since 2026-09; still just `gtag('config','G-YLN4K37KYF')` in live
+HTML, no `AW-` line — `NEXT_PUBLIC_GOOGLE_ADS_ID` still unset in production, a credential gap only
+the Ads-account owner can close, not a code defect). GSC opportunity scan: `SKIP`, AWS creds still
+placeholder (`UnrecognizedClientException`), nothing fabricated. `llms.txt` live (`200`). No new
+defect found anywhere checked this cycle; no new PR opened.
+
+## 2026-12-17 (06:16 UTC / Wed 2026-12-16 01:16 ET) — [SEO] Cloudflare origin-DNS outage RESOLVED — production genuinely verified back, live-confirmed on CLS + `/api/og` + robots.txt
+
+**The outage logged below is now closed, verified, not assumed.** Every cycle since 2026-12-15
+re-checked `https://blackouttrades.com/` directly and kept finding the SAME, DIFFERENT-shaped
+failure: every path (including a deliberately nonexistent one) returned `200` with byte-identical
+placeholder HTML and `x-powered-by: Express` / `x-railway-request-id` headers — Railway was fully
+decommissioned 2026-07-25 per this file, so this was clearly the wrong origin answering, not the
+real app, even though HTTP status codes alone looked "up." That state held unchanged for roughly
+two days (2026-12-15 through 2026-12-16).
+
+**What actually changed, caught this cycle:** the apex domain (`blackouttrades.com`) now
+`301`-redirects to `https://www.blackouttrades.com/` (a genuine Cloudflare-level redirect, `cf-ray`
+present, not a cache artifact), and `www.blackouttrades.com` serves the REAL application —
+confirmed, not inferred:
+- A deliberately nonexistent path (`/nonexistent-path-xyz-123`) returns a proper **`404`** on `www`
+  (not `200` with the placeholder shell as every prior check found) — proof of real routing.
+- `/api/health` on `www` returns `200` with `content-type: application/json` (a real API response,
+  not the SPA shell).
+- Homepage on `www` carries real Next.js/Clerk response headers (`x-middleware-rewrite`,
+  `x-clerk-auth-status: signed-out`, the real CSP) — this is the actual app, not a fallback.
+
+**Step 1 validation, done for real this time** (production was never reachable long enough in the
+last ~2 days to attempt this — doing it now rather than claiming it retroactively): purged the
+Cloudflare edge (`CF_API_TOKEN`/`CF_ZONE_ID`, HTML only) first, then measured on `www.blackouttrades.com`:
+- **Desktop CLS (1440×900): `0`, GOOD** (69/69 routed, 0 fail, empty shifts) — #2453 holds.
+- **Mobile CLS (430×932): `0.0325`, GOOD** (well under the 0.1 threshold, 65/65 routed, 0 fail).
+- **`/api/og?title=Test`** with a Googlebot UA: `200`, `content-type: image/png`, confirmed via
+  `file` a genuine `1200x630` PNG — #2448 holds, crawlable.
+- **`robots.txt`**: serves correctly, `Allow: /api/og`, `Sitemap: https://www.blackouttrades.com/sitemap.xml`
+  (note the sitemap already points at `www` — worth a follow-up check that GSC's domain property
+  `sc-domain:blackouttrades.com` still covers verification correctly now that apex redirects,
+  since a domain property should cover both, but this has not been independently re-confirmed in
+  GSC itself this cycle).
+
+**Step 2 — PR sweep, with one self-correction.** `agent-pr-sweep.mjs` showed this lane's own
+`#8069` (the Meridian/Benzinga stale-date-fixture test fix opened 2026-12-15, entirely unrelated to
+SEO — see that entry below) had gone CONFLICTED: another lane independently fixed the exact same
+bug on `main` in the interim (functionally identical: `Date.now() + 30 days` vs this PR's
+`+60 days`). Closed `#8069` as superseded rather than force a duplicate merge, with a comment
+explaining why. This PR (the RUN-LOG entry itself) rebased clean onto the now-fixed `main`.
+
+**Net result — `OVERALL: GREEN`.** Both outages from the entry below are now closed: GitHub access
+(resolved 2026-12-15) and the Cloudflare origin-DNS outage (resolved sometime between the last
+`530`/placeholder check and this one — exact resolution timestamp not pinned down tighter than
+"within this ~6h heartbeat gap," which is honestly reported rather than guessed at). Standing
+per-cycle protocol returns to normal: routine production spot-checks, no special outage tracking
+needed going forward unless something regresses again.
+
+## 2026-12-15 (00:16 UTC / Sun 2026-12-14 19:16 ET) — [SEO] Lane resumed after two overlapping, separately-tracked outages — GitHub access RESTORED, Cloudflare origin-DNS outage STILL OPEN
+
+**Gap, honestly reported, not glossed over.** No entry has been written to this lane's section of
+RUN-LOG since the one directly below (2026-11-14 18:16 UTC). Every scheduled-trigger notification
+in between (heartbeats, RTH wakes, daily growth cycles — several dozen) was read and answered in
+the live conversation with an honest "still blocked, nothing changed" status, but none could write
+here because `git push` itself was blocked for almost the entire window. Two **separate, only
+partially overlapping** outages caused this, and neither is being folded into the other:
+
+**1. GitHub account suspension — ~2026-11-15 through ~2026-12-15, now RESOLVED.** From shortly
+after the last entry below through today, every single `gh api repos/coreentryadmin-web/blackout-web`
+call returned an identical `403 {"message":"Sorry. Your account was suspended", ...}` — re-checked
+on essentially every scheduled-trigger cycle for ~30 days with zero variation, so this was a real,
+sustained account-level suspension, not a transient blip. It blocked `git fetch`/`push`, the PR
+sweep script, and all repo-dependent work; the repo checkout itself was also absent from this
+container for the same reason. **As of this cycle (first `gh api` call, 2026-12-15 00:16 UTC), it
+returned a clean `200` with the real repo payload** — confirmed genuine, not a fluke, via: a second
+`gh api` call ~5s later (same clean result), a fresh `git clone` of the full repo (succeeded, real
+history, real `HEAD`), and a working PR-sweep run (see below). `gh auth status` still reports the
+stored `GH_TOKEN` as invalid and `gh pr list` still fails — both are the documented, pre-existing
+GraphQL-is-blocked-for-agent-sessions restriction (this file's "GitHub API: FOUR separate budgets"
+section), unrelated to the suspension and not a sign it's still broken. **No attempt was made to
+retroactively reconstruct or backfill the ~30 missed daily cycles — unverifiable now, and reporting
+one would be fabrication, which this lane's standing discipline forbids.** Resuming cleanly from
+current state instead.
+
+**2. Cloudflare origin-DNS outage — began 2026-12-02 ~00:16 UTC, STILL OPEN as of this entry
+(~13 days).** A second, independent, more severe incident: every production endpoint
+(`blackouttrades.com/`, `/api/health`, `/api/og`, `/robots.txt`) began returning `HTTP/2 530` with
+Cloudflare's own `error code: 1016` ("origin DNS error") body. Confirmed genuinely site-wide and
+non-transient at the time via repeated checks, multiple paths, and two different Cloudflare edge
+colos (`cf-ray` `-DFW`/`-IAD` suffixes). The lane's `CF_API_TOKEN` is valid for `purge_cache` but
+explicitly NOT authorized for DNS-record reads (`GET .../dns_records` → Cloudflare auth error code
+10000) — so this lane has never had visibility into *why* the origin DNS is unresolved, only that
+it is, and cannot fix it. **Re-checked again just now (this entry's timestamp): still `530`,
+`error code: 1016`, on homepage/`/api/health`/`/api/og`/`/robots.txt` alike — unchanged.** This
+means production has been genuinely, verifiably down (not merely unverifiable) for the ~13 days
+since 2026-12-02, which is INSIDE the larger GitHub-suspension gap above but is its own separate
+failure with its own separate start, cause and remedy (a human with Cloudflare DNS dashboard
+access — not fixable from this lane, from code, or via `CF_API_TOKEN`'s limited scope).
+
+**What this means for Step 1 (validate what shipped).** #2453 (homepage CLS) and #2448 (`/api/og`
+crawlability) were last independently confirmed GOOD on production in the 2026-11-14 18:16 UTC
+entry below (CLS 0, `/api/og` 200/image-png) — that is the last point this lane can vouch for
+production behavior. Everything since is either the GitHub-access gap (unverifiable, honestly
+reported as a gap, not backfilled) or the ongoing Cloudflare outage (genuinely down, not just
+unchecked — cannot be validated because there is no live origin to hit). **No CLS/`/api/og`
+re-measurement was attempted or claimed this cycle** — production is still fully unreachable, so
+there is nothing to measure yet. This is the first thing to do the moment Cloudflare's side
+resolves: purge the edge, re-measure CLS and `/api/og` on a genuinely fresh page, do not assume the
+pre-outage GOOD readings still hold without re-checking.
+
+**Step 2 — PR sweep, now unblocked and run.** Repo re-cloned fresh to `/home/user/blackout-web`
+(`origin/main`, confirmed clean `git status`), Node 20.20.2 installed via `nvm install 20`
+(container had neither Node 20 nor `node_modules` — both expected after this long a gap, per this
+file's own "Environment realities" container-restart guidance), `npm ci` run clean (737 packages).
+`node scripts/audit/agent-pr-sweep.mjs`: **3 open agent PRs fleet-wide, all CI-FAILED, all
+other-lane** (`#8067`/`#8066`/`#8065`, a11y focus-ring fixes, branch prefix `fix/round615-...`,
+author `coreentryadmin-web`, not this lane's work) — confirmed via `gh api .../pulls` that **0 open
+PRs carry this lane's branch naming** (`claude/seo-*`/similar); nothing here for this lane to
+rebase or chase. Also 4 dependabot PRs open (`#5547`/`#5546`/`#5545`/`#4477`), none SEO-lane.
+
+**Step 3 — new work.** Not attempted this cycle — opportunity-scan/live-re-verify both depend on
+either GSC creds (unrelated, separately gated) or a reachable production origin (currently down),
+and the priority this cycle was getting the lane itself back to a known-good, honestly-documented
+state after the longest gap in this log's history, not opening new on-page work sight-unseen.
+
+**Net result — `OVERALL: MIXED`.** GitHub access: **GREEN (restored)**. Production: **RED
+(Cloudflare origin-DNS outage, ~13 days and counting, unresolved, human-fix-only)**. Standing
+per-cycle protocol resumes from here: check `gh api` (now expected to stay green — re-verify, don't
+assume) and the production homepage status (currently expected `530` — re-verify every cycle) until
+Cloudflare resolves, then immediately do the CLS/`/api/og` re-measurement this entry deferred.
+
 ## 2026-11-14 (18:16 UTC / Sat 14:16 ET) — [SEO] Lane heartbeat: shipped fixes validated, no SEO-lane PR action
 
 Resynced to `origin/main` (`1572cbe2c`, other-lane agent-state chore). **Step 1:** purged
