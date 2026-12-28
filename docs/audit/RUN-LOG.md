@@ -4,6 +4,33 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-28 (18:16 UTC / Mon 2026-12-28 13:16 ET) — [SEO] Lane heartbeat + RTH checks this cycle: HeroGammaLadder's deferred desktop CLS follow-up reconfirmed live (NEEDS-IMPROVEMENT), gamma-snapshot staleness reconfirmed mid-RTH
+
+Resynced to `origin/main` (`3497cc3e4`, unchanged homepage-copy commit from the daily growth
+cycle). Purged Cloudflare edge HTML, re-measured live homepage CLS: desktop 1440×900
+**0.1263 (NEEDS-IMPROVEMENT)**, mobile 430×932 **0, GOOD**. Diagnostic (the same extended
+`cls-measure.cjs` harness used for the #8129 root-cause) pinned this one to the SAME
+`<aside class="hgl">` (`HeroGammaLadder`) explicitly flagged as a deferred follow-up in #8129's
+description and staged finding — but this time it's a **reorder/height-adjust shift (height
+631px→610px, ~21px, rows re-settling)**, not the empty→full collapse #8129 fixed in the sibling
+component. Worse than the "still GOOD, 0.065-0.08" range originally measured for this component.
+Not opening a new PR this cycle — it's the already-documented, already-tracked follow-up, not a
+new defect; flagging the reconfirmation and severity bump here rather than re-describing it from
+scratch. `/api/og` → `200`, valid PNG. PR sweep: #8129/#8075 unchanged, clean, unmerged; 4
+other-lane CI-FAILED PRs untouched. GSC scan still `SKIP`.
+
+**Two RTH wakes this cycle (10:33 ET and 11:33 ET, both confirmed genuine trading-day RTH via the
+real clock, not the cron's nominal UTC schedule):** `/api/public/gex-snapshot?ticker=SPY` was
+healthy at 10:33 ET (`market_session: OPEN`, `degraded: false`, age 6-7s, `calculation_id`
+genuinely advancing across a 4s re-poll) — homepage CLS was clean both viewports at that check.
+By 11:33 ET the SAME endpoint had gone `degraded: true`, age 320-324s, **identical**
+`calculation_id` across a second poll — the known intermittent staleness pattern from #8075,
+reconfirmed, not a new finding. Notably, CLS stayed GOOD at 11:33 ET despite the degraded feed —
+sharpens (doesn't change) the #8129 root-cause: `degraded: true` still carries a real `spot`
+value, so `HomeLiveDeskStrip`'s fixed chip set renders the same either way; the shift specifically
+needs the SSR seed to have had NO data at all (not just stale data) while the live fetch resolves
+to something — a narrower, rarer window than "feed is currently degraded" alone.
+
 ## 2026-12-28 (06:16 UTC / Mon 2026-12-28 01:16 ET) — [SEO] Lane heartbeat: #8068 merged (via a DIFFERENT PR's fix, #8127 closed superseded); #8129's mobile CLS regression reconfirmed live, worse than before (POOR)
 
 **Correction/update to the prior cycle.** `#8068` (the RUN-LOG/outage-resolution PR) **merged**
