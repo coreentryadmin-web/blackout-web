@@ -46,17 +46,10 @@ test("Dataset emits one PropertyValue per variable, bound to the Organization en
   assert.equal("unitText" in vars[1], false);
 });
 
-test("Methodology page omits the Dataset claim entirely when the track record is unavailable", async () => {
-  // Mirrors TrackRecordEmbed's own discipline (src/components/embeds/TrackRecordEmbed.tsx:
-  // "embed must never render a fabricated 0W/0L when no data is available") — a Dataset claiming
-  // a 0% win rate over 0 plays is not an honest absence, it is a false quantitative claim, so the
-  // page must omit the component rather than render it with zeroed-out variables.
+test("Methodology page makes no SPX Slayer Dataset claim (product retired)", async () => {
+  // SPX Slayer was taken down; a structured-data claim about its record must not ship.
   const pageSource = await import("node:fs/promises").then((fs) =>
     fs.readFile(new URL("../../app/(marketing)/methodology/page.tsx", import.meta.url), "utf8"),
   );
-  assert.match(
-    pageSource,
-    /\{spxRecord\.available\s*&&\s*\(\s*<DatasetJsonLd/,
-    "DatasetJsonLd must be gated on spxRecord.available",
-  );
+  assert.doesNotMatch(pageSource, /SPX Slayer|spxRecord/);
 });

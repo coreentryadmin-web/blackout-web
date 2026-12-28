@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { MarkdownBody } from "@/components/learn/MarkdownBody";
-import { TrackRecordEmbed } from "@/components/embeds/TrackRecordEmbed";
 import { TRACK_RECORD_MIN_SAMPLE } from "@/components/track-record/format";
-import type { PublicTrackRecord } from "@/lib/track-record-public";
 import type { TrackRecordPagePayload } from "@/lib/track-record-page";
 import { TRACK_RECORD_METHODOLOGY } from "@/lib/track-record-page";
 import { ZERODTE_RECORD_METHODOLOGY } from "@/lib/zerodte/record";
@@ -12,13 +10,7 @@ import { MethodologyLaneNav } from "@/components/landing/MethodologyLaneNav";
 
 const INTRO = `Most trading services show you the wins and quietly forget the rest. BlackOut grades plays on what the market actually did — winners and losers alike. This page explains how we grade outcomes and what each product measures.
 
-The headline rule: **three products, three grading systems, never blended.** SPX Slayer, Night Hawk, and 0DTE Command each publish their own win/loss ledger with an explicit methodology. Mixing them into one "overall win rate" would be dishonest — we don't do it anywhere on the site.`;
-
-const SPX_DETAIL = `## SPX Slayer (0DTE desk)
-
-SPX Slayer grades **closed SPX plays from the play ledger** — every opened signal, no cherry-picking. Outcomes are measured in **index points** against the published entry, stop, and target structure. Cold-buy and watch→promote paths are tracked separately so you can see how each entry style performs.
-
-Scratch/breakeven rows count in the denominator but not as wins or losses. Adaptive gating may tighten or loosen the desk's selectivity based on recent ledger performance — when active, the summary line on the card below reflects it.`;
+The headline rule: **two products, two grading systems, never blended.** Night Hawk and 0DTE Command each publish their own win/loss ledger with an explicit methodology. Mixing them into one "overall win rate" would be dishonest — we don't do it anywhere on the site.`;
 
 const NH_DETAIL = `## Night Hawk (swing editions)
 
@@ -30,7 +22,7 @@ const ZD_DETAIL = `## 0DTE Command (scanner ledger)
 
 0DTE Command grades **every committed scanner setup** on the option's own premium. The headline number is the **as-managed** exit — the ratchet, thesis-break, flat-timeout, or plan stop/target the member was live-guided to take. A fixed mechanical plan grade (${PLAN_RULES.stop_pct}% / +${PLAN_RULES.target_pct}% / ${PLAN_RULES_TIME_STOP_ET_LABEL} ET) rides beside it as a labeled comparison, never blended in.
 
-These are option-premium returns — not SPX point results and not Night Hawk stock-move percentages.`;
+These are option-premium returns — not Night Hawk stock-move percentages.`;
 
 const DISCLAIM = `> *BlackOut provides educational tools and market analysis only and does not provide investment advice. Options and equities trading involve substantial risk and are not suitable for every investor. Past performance of any setup or grade does not guarantee future results.*`;
 
@@ -99,11 +91,9 @@ function ZeroDteStats({ zd }: { zd: NonNullable<TrackRecordPagePayload["zerodte"
 
 export function MethodologyContent({
   breadcrumbs,
-  spxRecord,
   payload,
 }: {
   breadcrumbs?: ReactNode;
-  spxRecord: PublicTrackRecord;
   payload: TrackRecordPagePayload;
 }) {
   const zd = payload.zerodte;
@@ -125,12 +115,6 @@ export function MethodologyContent({
 
       <div className="mt-12 space-y-10">
         <MarkdownBody content={INTRO} />
-
-        <div id="methodology-spx" className="methodology-lane-section scroll-mt-20">
-          <TrackRecordEmbed record={spxRecord} className="w-full" />
-        </div>
-
-        <MarkdownBody content={SPX_DETAIL} />
 
         <div
           id="methodology-nighthawk"

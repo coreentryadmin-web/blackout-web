@@ -11,7 +11,6 @@ test("methodology page exposes lane jump-nav and section anchors", () => {
   const css = readFileSync(join(root, "src/app/marketing-shell.css"), "utf8");
 
   for (const id of [
-    "methodology-spx",
     "methodology-nighthawk",
     "methodology-zerodte",
     "methodology-disclaimer",
@@ -20,6 +19,8 @@ test("methodology page exposes lane jump-nav and section anchors", () => {
     assert.match(nav, new RegExp(id), `missing nav lane id ${id}`);
   }
 
+  assert.doesNotMatch(content, /methodology-spx|SPX Slayer/, "SPX Slayer is retired from the methodology page");
+  assert.doesNotMatch(nav, /methodology-spx|SPX Slayer/);
   assert.match(content, /MethodologyLaneNav/);
   assert.match(css, /\.methodology-lane-nav/);
   assert.match(css, /scroll-margin-top/);
