@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "autopilot": "BLACKOUT",
-  "updated_at": "2026-11-14T22:31:31.857Z",
+  "updated_at": "2026-12-28T03:58:55.584Z",
   "tasks": {
     "BO-P1-0100": {
       "task_id": "BO-P1-0100",
@@ -30,19 +30,19 @@
       "task_id": "BO-TEST-0007",
       "owner": "claude",
       "phase": "RELEASED",
-      "released_at": "2026-11-14T22:31:11.386Z"
+      "released_at": "2026-12-28T03:58:26.146Z"
     },
     "BO-TEST-0009": {
       "task_id": "BO-TEST-0009",
       "owner": "claude",
       "phase": "RELEASED",
-      "claimed_at": "2026-11-14T22:31:16.725Z",
-      "lease_until": "2026-11-14T22:32:16.725Z",
+      "claimed_at": "2026-12-28T03:58:33.802Z",
+      "lease_until": "2026-12-28T03:59:33.802Z",
       "branch": null,
       "pr": null,
       "reviewer": null,
       "run_id": null,
-      "released_at": "2026-11-14T22:31:16.734Z"
+      "released_at": "2026-12-28T03:58:33.804Z"
     }
   },
   "reviews": {
@@ -83,49 +83,13 @@
     }
   },
   "deploy": {
-    "last_main_sha": "86de6a25bff31cc9e1ada6d048e1d2e14fbcaf1e",
-    "last_deploy_status": "",
-    "last_deploy_at": "2026-11-14T22:28:25Z",
-    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/43648265370",
-    "last_deploy_sha": "c183e3b25b7c77d15e629dd5ec1cd0d7dcc38531"
+    "last_main_sha": "8a9cb1e6aaf562f4adcd0c17204049c5784b223d",
+    "last_deploy_status": "failure",
+    "last_deploy_at": "2026-12-27T19:17:50Z",
+    "last_deploy_url": "https://github.com/coreentryadmin-web/blackout-web/actions/runs/52158371550",
+    "last_deploy_sha": "60749259463fbdc814740c0426f6a798da4e2c90"
   },
   "events": [
-    {
-      "at": "2026-11-01T10:19:14.746Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T10:19:19.969Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 7
-    },
-    {
-      "at": "2026-11-01T14:33:54.148Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T14:33:59.152Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T14:34:04.052Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 6
-    },
-    {
-      "at": "2026-11-01T15:18:01.845Z",
-      "type": "context_sync",
-      "expired_locks": [],
-      "open_pr_count": 5
-    },
     {
       "at": "2026-11-01T15:18:06.064Z",
       "type": "context_sync",
@@ -1289,28 +1253,114 @@
       "type": "context_sync",
       "expired_locks": [],
       "open_pr_count": 6
+    },
+    {
+      "at": "2026-12-28T03:58:26.146Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0007",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-12-28T03:58:33.804Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 11
+    },
+    {
+      "at": "2026-12-28T03:58:33.804Z",
+      "type": "task_released",
+      "task_id": "BO-TEST-0009",
+      "owner": "claude"
+    },
+    {
+      "at": "2026-12-28T03:58:40.942Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 11
+    },
+    {
+      "at": "2026-12-28T03:58:48.040Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 11
+    },
+    {
+      "at": "2026-12-28T03:58:55.584Z",
+      "type": "context_sync",
+      "expired_locks": [],
+      "open_pr_count": 11
     }
   ],
   "open_prs": [
     {
-      "number": 8062,
-      "title": "fix(a11y): GEX heatmap native ticker sheet gains a real focus trap",
-      "branch": "fix/round613-gex-ticker-sheet-focus-trap",
+      "number": 8132,
+      "title": "Homepage polish 2: de-duplicate gamma, cleaner pricing",
+      "branch": "feat/home-polish-2",
+      "author": "coreentryadmin-web",
+      "agent": "human",
+      "draft": false,
+      "verify": "COMPLETED/SUCCESS",
+      "updated_at": "2026-12-27T19:36:38Z"
+    },
+    {
+      "number": 8129,
+      "title": "fix(homepage): stop live desk strip self-heal from swapping chip count (mobile CLS 0.17-0.28)",
+      "branch": "fix/home-live-strip-cls-regression-2026-12-27",
       "author": "coreentryadmin-web",
       "agent": "agent",
       "draft": false,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T22:28:38Z"
+      "verify": "COMPLETED/SUCCESS",
+      "updated_at": "2026-12-27T18:34:34Z"
     },
     {
-      "number": 8061,
-      "title": "chore: agent-state heartbeat sync",
-      "branch": "chore/agent-state-sync-20261114-2222",
+      "number": 8123,
+      "title": "iOS TestFlight workflow: install deps before config check",
+      "branch": "fix/ios-testflight-validate-install",
       "author": "coreentryadmin-web",
-      "agent": "human",
-      "draft": true,
-      "verify": "IN_PROGRESS/pending",
-      "updated_at": "2026-11-14T22:23:57Z"
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/SUCCESS",
+      "updated_at": "2026-12-26T16:55:30Z"
+    },
+    {
+      "number": 8075,
+      "title": "docs(seo): stage finding — gamma-snapshot live refresh stalled ~60m during RTH",
+      "branch": "docs/seo-gamma-snapshot-live-refresh-stalled-finding",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/SUCCESS",
+      "updated_at": "2026-12-18T16:34:28Z"
+    },
+    {
+      "number": 8067,
+      "title": "fix(a11y): Helix native ticker search input gets a real focus ring",
+      "branch": "fix/round615-helix-ticker-input-focus",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/CANCELLED",
+      "updated_at": "2026-11-14T22:47:57Z"
+    },
+    {
+      "number": 8066,
+      "title": "fix(a11y): Vector board custom-day date input gets a real focus ring",
+      "branch": "fix/round615-vector-date-input-focus",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/CANCELLED",
+      "updated_at": "2026-11-14T22:45:12Z"
+    },
+    {
+      "number": 8065,
+      "title": "fix(a11y): Select combobox trigger gets a real focus-visible ring",
+      "branch": "fix/round615-select-focus-ring",
+      "author": "coreentryadmin-web",
+      "agent": "agent",
+      "draft": false,
+      "verify": "COMPLETED/CANCELLED",
+      "updated_at": "2026-11-14T22:42:58Z"
     },
     {
       "number": 5547,
