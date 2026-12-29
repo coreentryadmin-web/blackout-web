@@ -10,6 +10,8 @@ import { fetchIndexSnapshots, fetchOptionMinuteBars, fetchStockSnapshots } from 
 import { isEtCashRth } from "@/lib/et-market-hours";
 import { todayEt, isTradingDayEt } from "@/features/nighthawk/lib/session";
 import { etStamp } from "@/lib/largo/temporal/bar-session-date";
+import { postDiscordWebhook } from "@/lib/discord-post";
+import { formatRunnerDiscord, runnerMilestones, runnerWebhookUrl, type RunnerDiscordKind } from "./runner-hunt-discord";
 import {
   RUNNER_BASELINE_HIT10,
   RUNNER_RULES,
@@ -106,6 +108,59 @@ async function updatePrices(rows: AlertRow[], grade: boolean): Promise<number> {
   return n;
 }
 
+const CLAIM_COL: Record<RunnerDiscordKind, string> = { alert: "discord_alert_at", tripled: "discord_3x_at", hit10: "discord_10_at" };
+
+/** Post today's un-sent Runner Hunt messages to #nighthawk. Each (contract, kind) is claimed with an
+ *  atomic UPDATE … WHERE col IS NULL RETURNING before posting, so overlapping ticks/replicas can
+ *  never double-post. No webhook configured → no-op (nothing claimed, so it sends once it's set).
+ *  Alerts older than 30 min are not announced late; milestones post whenever first reached. */
+async function notifyDiscord(today: string): Promise<void> {
+  const url = runnerWebhookUrl();
+  if (!url) return;
+  const { rows } = await dbQuery<AlertRow & { discord_alert_at: string | null; discord_3x_at: string | null; discord_10_at: string | null }>(
+    `SELECT * FROM nighthawk_runner_alerts
+      WHERE session_date = $1 AND (discord_alert_at IS NULL OR discord_3x_at IS NULL OR discord_10_at IS NULL)
+      ORDER BY alerted_at`,
+    [today]
+  );
+  for (const r of rows) {
+    const input = {
+      underlying: r.underlying,
+      side: r.side,
+      strike: Number(r.strike),
+      entry_price: Number(r.entry_price),
+      peak_price: num(r.peak_price),
+      flow_premium: Number(r.flow_premium),
+      prints: r.prints,
+      otm_pct: num(r.otm_pct),
+      alerted_at: new Date(r.alerted_at as unknown as string).toISOString(),
+    };
+    const m = runnerMilestones(input);
+    const fresh = Date.now() - Date.parse(input.alerted_at) <= 30 * 60_000;
+    const kinds: RunnerDiscordKind[] = [];
+    if (!r.discord_alert_at && fresh) kinds.push("alert");
+    if (!r.discord_10_at && m.hit10) kinds.push("hit10");
+    else if (!r.discord_3x_at && m.tripled) kinds.push("tripled");
+    for (const kind of kinds) {
+      const col = CLAIM_COL[kind];
+      const claim = await dbQuery(
+        `UPDATE nighthawk_runner_alerts SET ${col} = NOW() WHERE id = $1 AND ${col} IS NULL RETURNING id`,
+        [r.id]
+      );
+      if (!claim.rowCount) continue;
+      // A $10 hit also settles the 3x milestone so it is never posted after the bigger news.
+      if (kind === "hit10") {
+        await dbQuery(`UPDATE nighthawk_runner_alerts SET discord_3x_at = COALESCE(discord_3x_at, NOW()) WHERE id = $1`, [r.id]);
+      }
+      const ok = await postDiscordWebhook(url, formatRunnerDiscord(kind, input), `runner-${kind}`);
+      if (!ok) {
+        // Release the claim so the next tick retries.
+        await dbQuery(`UPDATE nighthawk_runner_alerts SET ${col} = NULL WHERE id = $1`, [r.id]);
+      }
+    }
+  }
+}
+
 export type RunnerTickDiag = { fetched: Record<string, number>; zero_dte: number; in_band: number; candidates: number; candidate_occs: string[] };
 export type RunnerTickResult = { ok: true; skipped?: boolean; reason?: string; logged: number; repriced: number; graded: number; diag?: RunnerTickDiag; dry_run?: boolean };
 
@@ -161,6 +216,7 @@ export async function runRunnerHuntTick(now = new Date(), opts: { dryRun?: boole
   );
   const repriced = await updatePrices(open.rows, afterClose);
   const gradedStale = await updatePrices(stale.rows, true);
+  await notifyDiscord(today).catch((err) => console.error("[runner-hunt] discord notify failed:", err));
   return { ok: true, logged, repriced, graded: (afterClose ? open.rows.length : 0) + gradedStale, diag };
 }
 

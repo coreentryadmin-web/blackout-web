@@ -470,6 +470,13 @@ async function runMigrations(): Promise<void> {
   await p.query(`
     CREATE INDEX IF NOT EXISTS idx_runner_alerts_session ON nighthawk_runner_alerts (session_date DESC);
   `);
+  /* Runner Hunt → Discord once-only claims (alert / 3x / $10), set by runner-hunt.ts. */
+  await p.query(`
+    ALTER TABLE nighthawk_runner_alerts
+      ADD COLUMN IF NOT EXISTS discord_alert_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS discord_3x_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS discord_10_at TIMESTAMPTZ;
+  `);
   /* platform_meta: shared KV (key TEXT PK, value TEXT, updated_at). See platform-meta-keys.ts */
   await p.query(`
     CREATE TABLE IF NOT EXISTS spx_signal_log (
