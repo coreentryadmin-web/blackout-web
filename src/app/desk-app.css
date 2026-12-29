@@ -3243,3 +3243,28 @@ html.nav-locked body { overflow: hidden; }
 @keyframes rh-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (max-width:768px){.rh-toasts{right:12px;left:12px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}}
 @media (prefers-reduced-motion:reduce){.rh-toast{animation:none}}
+
+/* Night Hawk — Tonight's Plays (pinned evening edition) */
+.ntp{margin:4px 0 12px;border:1px solid rgba(0,217,163,.35);border-radius:14px;background:linear-gradient(180deg,rgba(0,217,163,.07),rgba(11,13,18,.9) 70%);padding:10px 12px}
+.ntp__bar{display:flex;align-items:center;gap:8px}
+.ntp__toggle{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:4px 0;color:inherit;text-align:left;cursor:pointer}
+.ntp__title{font-weight:800;font-size:15px;letter-spacing:.02em;color:#fff;white-space:nowrap}
+.ntp__sub{font-size:12px;color:#9aa1b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntp__chev{margin-left:auto;color:#9aa1b2}
+.ntp__full{background:none;border:0;color:#00d9a3;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ntp__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:8px}
+.ntp-card{border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#0b0d12;padding:10px 12px}
+.ntp-card--long{border-left:3px solid #2bd99f}
+.ntp-card--short{border-left:3px solid #ff5c7a}
+.ntp-card__head{display:flex;align-items:center;gap:6px}
+.ntp-card__ticker{font-weight:800;font-size:17px;color:#fff;margin-right:2px}
+.ntp-pill{font-size:10.5px;font-weight:700;letter-spacing:.06em;border-radius:999px;padding:2px 8px;border:1px solid transparent}
+.ntp-pill--long{color:#2bd99f;border-color:rgba(43,217,159,.4)}
+.ntp-pill--short{color:#ff5c7a;border-color:rgba(255,92,122,.4)}
+.ntp-pill--grade{color:#c7cbd6;border-color:rgba(255,255,255,.15)}
+.ntp-card__contract{margin:6px 0 8px;font-family:var(--font-mono,ui-monospace,monospace);font-size:12.5px;color:#e8eaef}
+.ntp-card__levels{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;margin:0}
+.ntp-card__levels dt{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#7d8394}
+.ntp-card__levels dd{margin:0;font-size:12.5px;color:#fff;font-variant-numeric:tabular-nums}
+.ntp-card__why{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:#aab0bf}
+.ntp__foot{margin:8px 0 0;font-size:11px;color:#6f7585}

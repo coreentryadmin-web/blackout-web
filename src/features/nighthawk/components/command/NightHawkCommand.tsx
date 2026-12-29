@@ -1,5 +1,6 @@
 "use client";
 
+import { TonightPlays } from "@/features/nighthawk/components/TonightPlays";
 import useSWR from "swr";
 import { useEffect, useMemo, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
@@ -302,6 +303,8 @@ export function NightHawkCommand() {
           </div>
         </div>
       </div>
+
+      <TonightPlays />
 
       <div className="nhc-stats">
         <div className="nhc-st">
