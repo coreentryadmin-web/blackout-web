@@ -1,6 +1,6 @@
 "use client";
-// Site-wide Runner Hunt pop-ups: while a member has any BLACKOUT page open, a new runner, a 3x and a
-// $10 hit each pop once (with a short chime) in the corner. Reads the same members-only endpoint as
+// Site-wide Runner Hunt pop-ups: while a member has any BLACKOUT page open, a runner that triples or
+// hits $10 pops once (winners only — new runners stay in the panel) (with a short chime) in the corner. Reads the same members-only endpoint as
 // the Runner Hunt panel; a 401/403 (free or signed-out) stops polling for the session.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -97,7 +97,6 @@ export function RunnerAlertToaster() {
               session.current = data.session_date;
               seen.current = new Set((readStore(storeKey) ?? "").split(",").filter(Boolean));
             }
-            // First read after the page opens: only pop what fired in the last 3 minutes.
             const { events, newlySeen } = diffRunnerToasts(data.today ?? [], seen.current, Date.now(), first.current ? 3 * 60_000 : 15 * 60_000);
             first.current = false;
             if (newlySeen.length) {

@@ -30,7 +30,9 @@ export function diffRunnerToasts(
   alerts: RunnerToastAlert[],
   seen: ReadonlySet<string>,
   nowMs: number,
-  maxAlertAgeMs = 15 * 60_000
+  maxAlertAgeMs = 15 * 60_000,
+  /** Owner's call (2026-12-28): pop only winners (3x / $10), not every new runner. */
+  popNewAlerts = false
 ): { events: RunnerToastEvent[]; newlySeen: string[] } {
   const events: RunnerToastEvent[] = [];
   const newlySeen: string[] = [];
@@ -41,7 +43,7 @@ export function diffRunnerToasts(
     for (const k of keys) {
       newlySeen.push(k.key);
       if (k.kind === "tripled" && has10) continue;
-      if (k.kind === "alert" && nowMs - Date.parse(a.alerted_at) > maxAlertAgeMs) continue;
+      if (k.kind === "alert" && (!popNewAlerts || nowMs - Date.parse(a.alerted_at) > maxAlertAgeMs)) continue;
       events.push({ key: k.key, kind: k.kind, alert: a });
     }
   }

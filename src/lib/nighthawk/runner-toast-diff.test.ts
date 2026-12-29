@@ -16,10 +16,16 @@ const a = {
   alerted_at: "2026-12-28T18:19:00Z",
 };
 
-test("fresh alert pops once", () => {
-  const r1 = diffRunnerToasts([a], new Set(), now);
+test("new runners do not pop by default (winners only)", () => {
+  const r = diffRunnerToasts([a], new Set(), now);
+  assert.equal(r.events.length, 0);
+  assert.ok(r.newlySeen.includes(`${a.occ}|alert`));
+});
+
+test("fresh alert pops once when new-alert pops are on", () => {
+  const r1 = diffRunnerToasts([a], new Set(), now, 15 * 60_000, true);
   assert.deepEqual(r1.events.map((e) => e.kind), ["alert"]);
-  const r2 = diffRunnerToasts([a], new Set(r1.newlySeen), now);
+  const r2 = diffRunnerToasts([a], new Set(r1.newlySeen), now, 15 * 60_000, true);
   assert.equal(r2.events.length, 0);
 });
 
@@ -35,7 +41,7 @@ test("3x then $10 each pop once; $10 swallows same-batch 3x", () => {
 });
 
 test("stale alerts are marked seen without popping", () => {
-  const r = diffRunnerToasts([a], new Set(), now + 60 * 60_000);
+  const r = diffRunnerToasts([a], new Set(), now + 60 * 60_000, 15 * 60_000, true);
   assert.equal(r.events.length, 0);
   assert.ok(r.newlySeen.includes(`${a.occ}|alert`));
 });
