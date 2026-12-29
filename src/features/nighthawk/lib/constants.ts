@@ -155,3 +155,30 @@ export const MIN_PREFERRED_CONTRACT_DELTA = 0.15;
  *  to exist — the ordinary (non-preferred) ladder's own liquidity floor is untouched by this. */
 export const PREFERRED_OPTION_RELAXED_MIN_OI = 50;
 
+
+/**
+ * Night Hawk FOCUS UNIVERSE (owner's call, 2026-12-28): the nightly edition only hunts these names —
+ * the Magnificent 7, SPY, QQQ and SPX. Override with NIGHTHAWK_FOCUS_TICKERS (comma list), or set it to
+ * "all" to go back to the full-market scan. Focus tickers are exempt from the index-product exclusion
+ * (SPY/QQQ/SPX are index products), and SPXW flow folds into SPX.
+ */
+export const NIGHTHAWK_FOCUS_DEFAULT = ["AAPL", "MSFT", "GOOGL", "GOOG", "AMZN", "NVDA", "META", "TSLA", "SPY", "QQQ", "SPX"] as const;
+
+export function nighthawkFocusTickers(env: Record<string, string | undefined> = process.env): Set<string> | null {
+  const raw = env.NIGHTHAWK_FOCUS_TICKERS?.trim();
+  if (raw && /^(all|off|none|full)$/i.test(raw)) return null;
+  const list = raw ? raw.split(/[\s,]+/) : [...NIGHTHAWK_FOCUS_DEFAULT];
+  const out = new Set<string>();
+  for (const t of list) {
+    const u = t.trim().toUpperCase();
+    if (!u) continue;
+    out.add(u === "SPXW" ? "SPX" : u);
+  }
+  return out.size ? out : null;
+}
+
+/** Fold a flow/print ticker onto its focus symbol (SPXW → SPX). */
+export function focusSymbol(ticker: string): string {
+  const u = ticker.toUpperCase();
+  return u === "SPXW" ? "SPX" : u;
+}

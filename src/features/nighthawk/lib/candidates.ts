@@ -6,6 +6,8 @@ import {
   CANDIDATE_UNUSUALNESS_LOOKBACK_DAYS,
   INDEX_SET,
   LEVERAGED_ETP_SET,
+  nighthawkFocusTickers,
+  focusSymbol,
 } from "./constants";
 import { dbConfigured, fetchTickersAvgDailyPremium, insertNighthawkCandidateSnapshots } from "@/lib/db";
 import { alertCandidateSnapshotWriteFailure } from "./candidate-snapshot-alert";
@@ -56,6 +58,7 @@ function unusualnessMultiplier(ratio: number): number {
  */
 export function isExcludedInstrument(ticker: string): boolean {
   const t = ticker.toUpperCase();
+  if (nighthawkFocusTickers()?.has(focusSymbol(t))) return false;
   if (INDEX_SET.has(t) || LEVERAGED_ETP_SET.has(t)) return true;
   if (/[.\-+](WS|WT|W|U|R|RT)$/.test(t)) return true;
   if (/^[A-Z]{4}[WUR]$/.test(t)) return true;
@@ -397,7 +400,7 @@ function laneCatalyst(ctx: MarketWideContext): Map<string, number> {
     const matches = c.title.match(tickerRe) ?? [];
     const binaryBoost = c.type === "binary" || c.type === "m&a" ? 1.5 : 1;
     for (const t of matches) {
-      if (t.length < 2 || isExcludedInstrument(t) || INDEX_SET.has(t)) continue;
+      if (t.length < 2 || isExcludedInstrument(t) || (INDEX_SET.has(t) && !nighthawkFocusTickers()?.has(t))) continue;
       if (["THE", "FOR", "AND", "CEO", "CFO", "FDA", "SEC", "IPO", "ETF", "NYSE", "EPS", "BUY", "NEW", "TOP", "LOW", "ALL", "BIG", "GET", "PUT", "SET", "NOT", "CAN", "MAY", "HAS", "ITS", "NOW", "SAY", "RUN", "CUT", "HIT", "KEY"].includes(t)) continue;
       entries.push({ ticker: t, rawScore: 6 * binaryBoost });
     }
@@ -805,6 +808,29 @@ export async function extractMultiSourceCandidates(
     if (entry.sources.length >= 4) entry.score *= 1.45;
     else if (entry.sources.length >= 3) entry.score *= 1.3;
     else if (entry.sources.length >= 2) entry.score *= 1.15;
+  }
+
+  // Focus universe: keep only the owner's names (Mag 7 + SPY/QQQ/SPX); SPXW folds into SPX.
+  const focus = nighthawkFocusTickers();
+  if (focus) {
+    for (const [ticker, entry] of Array.from(composite)) {
+      const sym = focusSymbol(ticker);
+      if (!focus.has(sym)) {
+        composite.delete(ticker);
+        continue;
+      }
+      if (sym !== ticker) {
+        composite.delete(ticker);
+        const cur = composite.get(sym);
+        if (!cur) composite.set(sym, entry);
+        else {
+          cur.score += entry.score;
+          for (const src of entry.sources) if (!cur.sources.includes(src)) cur.sources.push(src);
+          for (const [k, v] of Object.entries(entry.laneScores)) cur.laneScores[k] = (cur.laneScores[k] ?? 0) + v;
+        }
+      }
+    }
+    console.info(`[nighthawk/candidates] focus universe (${focus.size}): ${composite.size} in play — ${Array.from(composite.keys()).join(", ") || "none"}`);
   }
 
   const tickers = Array.from(composite.keys());
