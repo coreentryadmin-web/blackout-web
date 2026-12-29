@@ -3223,3 +3223,23 @@ html.nav-locked body { overflow: hidden; }
   .mv-fresh-dot { animation: mv-fresh-pulse 2.4s ease-in-out infinite; }
   @keyframes mv-fresh-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 }
+
+/* Runner Hunt site-wide pop-ups (RunnerAlertToaster) */
+.rh-toasts{position:fixed;right:20px;bottom:20px;z-index:80;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 24px));pointer-events:none}
+.rh-toast{pointer-events:auto;background:#0b0d12;border:1px solid rgba(182,242,74,.45);border-radius:14px;padding:12px 14px;color:#e8eaef;box-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset;animation:rh-in .28s ease-out}
+.rh-toast--tripled{border-color:rgba(245,165,36,.6)}
+.rh-toast--hit10{border-color:rgba(43,217,159,.75);background:linear-gradient(180deg,rgba(43,217,159,.12),#0b0d12 60%)}
+.rh-toast__head{display:flex;align-items:center;gap:8px;font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;letter-spacing:.06em}
+.rh-toast__head b{color:#b6f24a}
+.rh-toast--tripled .rh-toast__head b{color:#f5a524}
+.rh-toast--hit10 .rh-toast__head b{color:#2bd99f}
+.rh-toast__head span{color:#fff;font-weight:600}
+.rh-toast__x{margin-left:auto;background:none;border:0;color:#8a90a0;font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+.rh-toast__body{margin:6px 0 8px;font-size:13.5px;line-height:1.45;color:#c7cbd6}
+.rh-toast__body b{color:#fff}
+.rh-toast__foot{display:flex;align-items:center;justify-content:space-between;font-size:12.5px}
+.rh-toast__foot a{color:#b6f24a;font-weight:600;text-decoration:none}
+.rh-toast__mute{background:none;border:0;color:#8a90a0;font-size:12px;cursor:pointer}
+@keyframes rh-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:768px){.rh-toasts{right:12px;left:12px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}}
+@media (prefers-reduced-motion:reduce){.rh-toast{animation:none}}

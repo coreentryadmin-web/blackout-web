@@ -66,7 +66,7 @@ export default function RunnerHunt() {
   const list = today.length ? today : (data?.recent ?? []);
 
   return (
-    <div className="nhc-pan nhc-rh">
+    <div className="nhc-pan nhc-rh" id="runner-hunt">
       <div className="nhc-ph nhc-mono">
         <b>RUNNER HUNT</b>
         <span>· $1–$3 0DTE contracts heavy flow is hitting, tracked to their peak</span>

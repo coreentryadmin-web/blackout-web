@@ -13,6 +13,7 @@ import { IosNativeStylesLoader } from "@/components/ios/IosNativeStylesLoader";
 import { isAdminUser } from "@/lib/admin-access";
 import { lockedToolKeys, type ToolKey } from "@/lib/tool-access";
 import { AppShellProviders } from "@/components/providers/AppShellProviders";
+import { RunnerAlertToaster } from "@/components/platform/RunnerAlertToaster";
 import { jetbrainsMono } from "@/lib/fonts-mono";
 import { inter } from "@/lib/fonts-sans";
 import "../globals.css";
@@ -66,6 +67,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {initialSignedIn && <DeskSidebar lockedTools={lockedTools} showNetwork={isAdmin} />}
       <IosAppChrome lockedTools={lockedTools} />
       <IosAppTabBar lockedTools={lockedTools} />
+      {initialSignedIn && !lockedTools.includes("nighthawk") && <RunnerAlertToaster />}
       <div className={initialSignedIn ? "desk-sidebar-gutter" : undefined}>
         <IosNativePageTransition>{children}</IosNativePageTransition>
       </div>
