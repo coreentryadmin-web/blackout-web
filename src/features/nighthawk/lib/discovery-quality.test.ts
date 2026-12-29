@@ -1,3 +1,5 @@
+// These tests exercise the full-market scan; the owner's focus universe is tested in nighthawk-focus.test.ts.
+process.env.NIGHTHAWK_FOCUS_TICKERS = "all";
 // Hermetic: extractCandidateTickers consults Postgres (baseline premium + streaks)
 // when a DATABASE_URL is present. These are pure-logic tests — blank the env BEFORE
 // any import so dbConfigured() reads false at call time and no connection is attempted

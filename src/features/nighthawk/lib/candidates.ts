@@ -6,6 +6,8 @@ import {
   CANDIDATE_UNUSUALNESS_LOOKBACK_DAYS,
   INDEX_SET,
   LEVERAGED_ETP_SET,
+  nighthawkFocusTickers,
+  focusSymbol,
 } from "./constants";
 import { dbConfigured, fetchTickersAvgDailyPremium, insertNighthawkCandidateSnapshots } from "@/lib/db";
 import { alertCandidateSnapshotWriteFailure } from "./candidate-snapshot-alert";
@@ -62,6 +64,13 @@ export function isExcludedInstrument(ticker: string): boolean {
   return false;
 }
 
+/** Night Hawk lanes only: the owner's focus names (SPY/QQQ/SPX are index products) are let through.
+ *  Shared callers (Swing discovery) keep using isExcludedInstrument unchanged. */
+function isLaneExcluded(ticker: string): boolean {
+  if (nighthawkFocusTickers()?.has(focusSymbol(ticker))) return false;
+  return isExcludedInstrument(ticker);
+}
+
 type TickerAggregate = {
   ticker: string;
   rawPremium: number;
@@ -95,7 +104,7 @@ function aggregateTickerFlows(
 
   for (const r of stockFlows) {
     const ticker = String(r.ticker ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     if (watchSet && !watchSet.has(ticker)) continue;
 
     const prem = safeFloat(r.total_premium ?? r.premium);
@@ -114,7 +123,7 @@ function aggregateTickerFlows(
 
   for (const r of hotChains) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     if (watchSet && !watchSet.has(ticker)) continue;
 
     const prem = safeFloat(r.total_premium ?? r.premium);
@@ -131,7 +140,7 @@ function aggregateTickerFlows(
   // rows but above the hot-chains re-aggregation of the same tape.
   for (const r of topNetImpact ?? []) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     if (watchSet && !watchSet.has(ticker)) continue;
 
     const prem = Math.abs(safeFloat(r.net_premium ?? r.total_premium ?? r.premium));
@@ -144,7 +153,7 @@ function aggregateTickerFlows(
 
   if (watchSet && byTicker.size === 0) {
     for (const ticker of Array.from(watchSet)) {
-      if (!isExcludedInstrument(ticker)) {
+      if (!isLaneExcluded(ticker)) {
         byTicker.set(ticker, { ticker, rawPremium: 0, baseScore: 1, distinctPrints: new Set(), maxUnderlying: 0 });
       }
     }
@@ -324,7 +333,7 @@ export function laneFlowRawPremiums(ctx: MarketWideContext): Map<string, number>
 
   for (const r of ctx.stock_flows) {
     const ticker = String(r.ticker ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     const prem = safeFloat(r.total_premium ?? r.premium);
     if (prem <= 0) continue;
     const underlying = safeFloat(r.underlying_price ?? r.stock_price);
@@ -336,7 +345,7 @@ export function laneFlowRawPremiums(ctx: MarketWideContext): Map<string, number>
 
   for (const r of ctx.hot_chains) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     const prem = safeFloat(r.total_premium ?? r.premium);
     if (prem <= 0) continue;
     seen.set(ticker, (seen.get(ticker) ?? 0) + prem * 0.5);
@@ -344,7 +353,7 @@ export function laneFlowRawPremiums(ctx: MarketWideContext): Map<string, number>
 
   for (const r of ctx.top_net_impact) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     const prem = Math.abs(safeFloat(r.net_premium ?? r.total_premium ?? r.premium));
     if (prem <= 0) continue;
     seen.set(ticker, (seen.get(ticker) ?? 0) + prem * 0.75);
@@ -364,7 +373,7 @@ function laneOiChange(ctx: MarketWideContext): Map<string, number> {
   const entries: LaneEntry[] = [];
   for (const r of ctx.market_oi_change) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     const oiChange = Math.abs(safeFloat(r.oi_change ?? r.change ?? r.net_oi_change));
     const prem = Math.abs(safeFloat(r.total_premium ?? r.premium ?? 0));
     if (oiChange <= 0 && prem <= 0) continue;
@@ -378,7 +387,7 @@ function laneUnusualTrades(ctx: MarketWideContext): Map<string, number> {
   const byTicker = new Map<string, number>();
   for (const r of ctx.unusual_trades) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     const prem = safeFloat(r.premium ?? r.total_premium ?? r.ask ?? 0);
     const vol = safeFloat(r.volume ?? 0);
     byTicker.set(ticker, (byTicker.get(ticker) ?? 0) + Math.max(prem, vol * 0.1));
@@ -397,7 +406,7 @@ function laneCatalyst(ctx: MarketWideContext): Map<string, number> {
     const matches = c.title.match(tickerRe) ?? [];
     const binaryBoost = c.type === "binary" || c.type === "m&a" ? 1.5 : 1;
     for (const t of matches) {
-      if (t.length < 2 || isExcludedInstrument(t) || INDEX_SET.has(t)) continue;
+      if (t.length < 2 || isLaneExcluded(t) || (INDEX_SET.has(t) && !nighthawkFocusTickers()?.has(t))) continue;
       if (["THE", "FOR", "AND", "CEO", "CFO", "FDA", "SEC", "IPO", "ETF", "NYSE", "EPS", "BUY", "NEW", "TOP", "LOW", "ALL", "BIG", "GET", "PUT", "SET", "NOT", "CAN", "MAY", "HAS", "ITS", "NOW", "SAY", "RUN", "CUT", "HIT", "KEY"].includes(t)) continue;
       entries.push({ ticker: t, rawScore: 6 * binaryBoost });
     }
@@ -405,7 +414,7 @@ function laneCatalyst(ctx: MarketWideContext): Map<string, number> {
 
   for (const r of ctx.tomorrow_earnings) {
     const ticker = String(r.ticker ?? r.symbol ?? "").toUpperCase();
-    if (!ticker || isExcludedInstrument(ticker)) continue;
+    if (!ticker || isLaneExcluded(ticker)) continue;
     entries.push({ ticker, rawScore: 4 });
   }
 
@@ -416,7 +425,7 @@ function lanePredictions(predictions: PredictionConsensusSignal[]): Map<string, 
   const entries: LaneEntry[] = [];
   for (const p of predictions) {
     const ticker = p.ticker.toUpperCase();
-    if (isExcludedInstrument(ticker)) continue;
+    if (isLaneExcluded(ticker)) continue;
     if (p.direction === "neutral") continue;
     entries.push({ ticker, rawScore: p.confidence_pct * p.sources.length });
   }
@@ -427,7 +436,7 @@ function laneMovers(ctx: MarketWideContext): Map<string, number> {
   const entries: LaneEntry[] = [];
   for (const m of ctx.market_movers) {
     const ticker = m.ticker.toUpperCase();
-    if (isExcludedInstrument(ticker)) continue;
+    if (isLaneExcluded(ticker)) continue;
     if (m.price < CANDIDATE_MIN_UNDERLYING_PRICE) continue;
     if (m.change_pct == null) continue;
     entries.push({ ticker, rawScore: Math.abs(m.change_pct) });
@@ -484,7 +493,7 @@ export function screenBreakoutMovers(
   const out: BreakoutMover[] = [];
   for (const r of results) {
     const ticker = String(r.T ?? "").toUpperCase();
-    if (!ticker || ticker.includes(".") || isExcludedInstrument(ticker)) continue;
+    if (!ticker || ticker.includes(".") || isLaneExcluded(ticker)) continue;
     const c = Number(r.c);
     const o = Number(r.o);
     const h = Number(r.h);
@@ -513,7 +522,7 @@ export function screenBreakdownMovers(
   const out: BreakoutMover[] = [];
   for (const r of results) {
     const ticker = String(r.T ?? "").toUpperCase();
-    if (!ticker || ticker.includes(".") || isExcludedInstrument(ticker)) continue;
+    if (!ticker || ticker.includes(".") || isLaneExcluded(ticker)) continue;
     const c = Number(r.c);
     const o = Number(r.o);
     const h = Number(r.h);
@@ -805,6 +814,29 @@ export async function extractMultiSourceCandidates(
     if (entry.sources.length >= 4) entry.score *= 1.45;
     else if (entry.sources.length >= 3) entry.score *= 1.3;
     else if (entry.sources.length >= 2) entry.score *= 1.15;
+  }
+
+  // Focus universe: keep only the owner's names (Mag 7 + SPY/QQQ/SPX); SPXW folds into SPX.
+  const focus = nighthawkFocusTickers();
+  if (focus) {
+    for (const [ticker, entry] of Array.from(composite)) {
+      const sym = focusSymbol(ticker);
+      if (!focus.has(sym)) {
+        composite.delete(ticker);
+        continue;
+      }
+      if (sym !== ticker) {
+        composite.delete(ticker);
+        const cur = composite.get(sym);
+        if (!cur) composite.set(sym, entry);
+        else {
+          cur.score += entry.score;
+          for (const src of entry.sources) if (!cur.sources.includes(src)) cur.sources.push(src);
+          for (const [k, v] of Object.entries(entry.laneScores)) cur.laneScores[k] = (cur.laneScores[k] ?? 0) + v;
+        }
+      }
+    }
+    console.info(`[nighthawk/candidates] focus universe (${focus.size}): ${composite.size} in play — ${Array.from(composite.keys()).join(", ") || "none"}`);
   }
 
   const tickers = Array.from(composite.keys());

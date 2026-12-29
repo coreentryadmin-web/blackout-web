@@ -1,3 +1,5 @@
+// These tests exercise the full-market scan; the owner's focus universe is tested in nighthawk-focus.test.ts.
+process.env.NIGHTHAWK_FOCUS_TICKERS = "all";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {

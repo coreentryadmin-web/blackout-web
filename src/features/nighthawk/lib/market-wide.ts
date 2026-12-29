@@ -31,6 +31,8 @@ import {
   MIN_STOCK_FLOW_PREMIUM,
   MARKET_FLOW_ALERT_LIMIT,
   SECTOR_WATCH,
+  nighthawkFocusTickers,
+  focusSymbol,
 } from "./constants";
 import { computeSpxGapContext, type SpxGapContext } from "./spx-gap";
 import { nextTradingDayEt, todayEt } from "./session";
@@ -131,7 +133,7 @@ function aggregateHotChains(rows: Record<string, unknown>[]): Record<string, unk
   const byTicker = new Map<string, { ticker: string; total_premium: number; volume: number }>();
   for (const r of rows) {
     const ticker = String(r.ticker ?? "").toUpperCase();
-    if (!ticker || INDEX_SET.has(ticker)) continue;
+    if (!ticker || (INDEX_SET.has(ticker) && !nighthawkFocusTickers()?.has(focusSymbol(ticker)))) continue;
     const prem = Number(r.total_premium ?? r.premium ?? 0);
     const vol = Number(r.volume ?? r.total_volume ?? 0);
     const cur = byTicker.get(ticker) ?? { ticker, total_premium: 0, volume: 0 };
@@ -409,7 +411,7 @@ export async function fetchMarketWideContext(opts?: {
     .map(flowRowToDict)
     .filter((r) => {
       const ticker = String(r.ticker ?? "").toUpperCase();
-      return ticker && !INDEX_SET.has(ticker);
+      return ticker && (!INDEX_SET.has(ticker) || Boolean(nighthawkFocusTickers()?.has(focusSymbol(ticker))));
     });
 
   const hotChainRows = flowRows
