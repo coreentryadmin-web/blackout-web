@@ -795,6 +795,7 @@ export async function extractMultiSourceCandidates(
   ];
 
   const composite = new Map<string, { score: number; sources: string[]; laneScores: Record<string, number> }>();
+  const FOCUS_SEED_SCORE = 1;
   for (const [name, scores] of lanes) {
     for (const [ticker, pts] of scores) {
       const cur = composite.get(ticker) ?? { score: 0, sources: [], laneScores: {} };
@@ -835,6 +836,14 @@ export async function extractMultiSourceCandidates(
           for (const [k, v] of Object.entries(entry.laneScores)) cur.laneScores[k] = (cur.laneScores[k] ?? 0) + v;
         }
       }
+    }
+    // Always consider every focus name: the lanes rank the whole market and on a given night may
+    // surface none of these mega-caps/index products (2026-12-29: 0 of 11 → recap-only, no plays).
+    // Seed the missing ones with a nominal score so dossiers, Claude and the gates pick the best.
+    const seedSkip = focus.has("GOOGL") ? new Set(["GOOG"]) : new Set<string>();
+    for (const sym of focus) {
+      if (seedSkip.has(sym) || composite.has(sym)) continue;
+      composite.set(sym, { score: FOCUS_SEED_SCORE, sources: ["focus"], laneScores: { focus: FOCUS_SEED_SCORE } });
     }
     console.info(`[nighthawk/candidates] focus universe (${focus.size}): ${composite.size} in play — ${Array.from(composite.keys()).join(", ") || "none"}`);
   }
