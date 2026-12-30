@@ -1,3 +1,4 @@
+import type { Mark } from "@/lib/command-center/marks";
 import type { TradeEvent } from "@/lib/command-center/parse-alert";
 import type { Trade } from "@/lib/command-center/trades";
 
@@ -39,3 +40,17 @@ export const VERB: Record<TradeEvent["kind"], string> = { open: "Bought", add: "
 const TONES = ["#6b5a2a", "#3f5266", "#5f4034", "#445438", "#574463", "#2f5753"];
 export const tone = (name: string) => TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
 export const initial = (name: string) => (name.normalize("NFKD").match(/[A-Za-z0-9]/)?.[0] ?? "?").toUpperCase();
+export const sign = (v: number | null | undefined) => (v == null || Math.abs(v) < 0.05 ? undefined : v > 0 ? "up" : "down");
+
+/** How an open trade is doing: by its latest price, or else by what the trader last said. */
+export function change(t: Trade, mark: Mark | undefined): number | null {
+  if (mark && t.entry) return gain(mark.price, t.entry);
+  return t.steps.filter((x) => x.pct != null).at(-1)?.pct ?? null;
+}
+/** Wins and losses on trades that ended today. */
+export function today(trades: Trade[], now: number): { won: number; lost: number } {
+  const d = etDay(now);
+  const done = trades.filter((t) => t.status === "closed" && etDay(t.updatedAt) === d);
+  const won = done.filter((t) => (t.pct != null ? t.pct > 0 : t.outcome === "win")).length;
+  return { won, lost: done.filter((t) => (t.pct != null ? t.pct < 0 : t.outcome === "loss")).length };
+}

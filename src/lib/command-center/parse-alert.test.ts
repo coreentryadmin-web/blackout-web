@@ -66,6 +66,7 @@ test("Swift: buy with fields, averaging down, trims, final result", () => {
   const [buy] = buildTrades([post("2026-12-30T18:40:00Z", "<@&1>\n🟢 BUY — QQQ 672C · Dec 31 — Entered **QQQ Dec31 '26 672 Call**\n[Open Live Dashboard →](https://x.co)\nEntry: `$2.025`\nContracts: `10`\nCost: `$2,025`\nTrim Targets: ```25% $2.531```\nWhy: 4H up, 1H and D mixed; 10m left the cloud down · Trend", "Swift Alerts")], c, NOW);
   assert.deepEqual([buy.status, buy.entry, buy.qty, buy.expiry], ["open", 2.025, 10, "2026-12-31"]);
   assert.match(buy.note ?? "", /^4H up/);
+  assert.deepEqual(buy.targets, [2.531]);
   const p = (m: string, s: string) => post(`2026-12-29T${m}:00Z`, s, "Swift Alerts");
   const [t, ...rest] = buildTrades(
     [
@@ -79,10 +80,37 @@ test("Swift: buy with fields, averaging down, trims, final result", () => {
     NOW
   );
   assert.equal(rest.length, 0);
-  assert.deepEqual([t.status, t.entry, t.qty, t.pct], ["closed", 1.425, 24, 86.7]);
+  // +86.7% is the peak against the first entry. Nobody posted the final price.
+  assert.deepEqual([t.status, t.entry, t.pct, t.outcome, t.steps.at(-1)!.peak], ["closed", 1.425, null, "win", 3.5]);
   assert.deepEqual(t.steps.map((s) => s.kind), ["open", "update", "trim", "add", "expired"]);
-  const loss = buildTrades([p("21:15", "⏰ EXPIRED · LOSS — SPX 7450C · 0DTE — Peaked at $0.90 from $0.725 · -79.3%")], c, NOW)[0];
-  assert.deepEqual([loss.status, loss.pct], ["closed", -79.3]);
+  const lost = buildTrades([p("16:00", "🟢 BUY — SPY 737C · 0DTE — Entered SPY\nEntry: $0.515"), p("21:15", "⏰ EXPIRED · LOSS — SPY 737C · 0DTE — Peaked at $0.63 from $0.365 · +22.3%")], c, NOW)[0];
+  assert.deepEqual([lost.status, lost.pct, lost.outcome], ["closed", null, "loss"]);
+});
+
+test("Swift: a full sale uses what was realized, not the peak printed after it", () => {
+  const c = ch("swiftx");
+  const p = (m: string, s: string) => post(`2026-12-29T${m}:00Z`, s, "Swift Alerts");
+  const [t] = buildTrades(
+    [
+      p("15:00", "🟢 BUY — SPX 7450C · 0DTE — Entered SPX\nEntry: $1.025"),
+      p("16:00", "➕ AVERAGING DOWN — SPX 7450C · 0DTE — Averaging down on SPX\nAdded 12 @ $0.425\nAverage $1.025 → $0.725 · 12 → 24 contracts"),
+      p("18:23", "🛑 SOLD ALL -79% — SPX 7450C · 0DTE — Fully out of SPX Dec29 '26 7450 Call.\nEntry → avg exit: $0.725 → $0.15\nRealized: -79.31%\nPeak: +0.0% ($0.425)"),
+    ],
+    c,
+    NOW
+  );
+  assert.deepEqual([t.status, t.pct, t.steps.at(-1)!.price], ["closed", -79.31, 0.15]);
+  // Without the realized line, the two prices decide.
+  const [m] = buildTrades([p("15:00", "🟢 BUY — MSFT 460C · 0DTE — Entered\nEntry: $0.745"), p("18:00", "✅ SOLD ALL +43% — MSFT 460C · 0DTE — Fully out\nEntry → avg exit: $0.745 → $1.066\nPeak: +148.3% ($1.85)")], c, NOW);
+  assert.equal(m.pct, 43.1);
+  const [trim] = buildTrades([p("15:00", "🟢 BUY — SPX 7395C · 0DTE — Entered\nEntry: $1.875\nContracts: 20"), p("16:00", "✂️ TRIM +50% — SPX 7395C · 0DTE — Sold 8 of 20 · avg $2.578 · 12 still running\n4 × $2.344 +25%\n4 × $2.813 +50%")], c, Date.parse("2026-12-29T17:00:00Z"));
+  assert.deepEqual([trim.status, trim.steps[1].qty, trim.steps[1].price, trim.steps[1].pct], ["open", 8, 2.578, 37.5]);
+});
+
+test("an alert without any price is dropped from the open list after a day", () => {
+  const p = [post("2026-12-01T15:00:00Z", "🟢 BUY — SPY 1000C · Jan 19 — Entered", "Swift Alerts")];
+  assert.equal(buildTrades(p, ch("swiftx"), Date.parse("2026-12-01T16:00:00Z"))[0].status, "open");
+  assert.equal(buildTrades(p, ch("swiftx"), NOW)[0].status, "silent");
 });
 
 test("spy.exe: a bare entry counts in his channel only, and bare prices track it", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { CommandChannel } from "@/lib/command-center/channels";
 import type { CommandMessage } from "@/lib/command-center/messages";
 import { MAX_MESSAGE, MAX_NAME, cleanName } from "@/lib/command-center/outgoing";
@@ -17,9 +17,15 @@ const readName = () => {
 
 type Outgoing = { id: string; text: string; failed: boolean; discordId?: string };
 type Status = Record<string, { status: string; discordId: string | null }>;
-type Props = { channel: CommandChannel; messages: CommandMessage[] | undefined; onSent: () => void; onSubmit: () => void };
+type Props = {
+  channel: CommandChannel;
+  /** Put in front of the message, so people reading in Discord know which trade is meant. */
+  about?: string;
+  messages: CommandMessage[] | undefined; onSent: () => void; onSubmit: () => void;
+};
 
-export function Composer({ channel, messages, onSent, onSubmit }: Props) {
+export function Composer({ channel, about, messages, onSent, onSubmit }: Props) {
+  const field = useId();
   const [sending, setSending] = useState<Outgoing[]>([]);
   const [name, setName] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
@@ -108,8 +114,8 @@ export function Composer({ channel, messages, onSent, onSubmit }: Props) {
   };
 
   const submit = async (as = name) => {
-    const body = text.trim();
-    if (!body) return;
+    if (!text.trim()) return;
+    const body = about ? `$${about}: ${text.trim()}` : text.trim();
     if (!as) return setNaming(true);
     if (await send(body, undefined, as)) setText("");
   };
@@ -118,11 +124,11 @@ export function Composer({ channel, messages, onSent, onSubmit }: Props) {
     return (
       <form className={s.composer} onSubmit={saveName}>
         {problem && <p className={s.problem} role="alert">{problem}</p>}
-        <label className={s.nameLabel} htmlFor={`cc-name-${channel.id}`}>
+        <label className={s.nameLabel} htmlFor={`cc-name-${field}`}>
           What name should Discord show on your messages?
         </label>
         <div className={s.row}>
-          <input ref={nameBox} id={`cc-name-${channel.id}`} value={draftName} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setDraftName(e.target.value)} />
+          <input ref={nameBox} id={`cc-name-${field}`} value={draftName} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setDraftName(e.target.value)} />
           <button type="submit" className={s.send} disabled={!draftName.trim()}>
             {!name && text.trim() ? "Save and send" : "Save"}
           </button>
@@ -156,15 +162,15 @@ export function Composer({ channel, messages, onSent, onSubmit }: Props) {
       )}
       {problem && <p className={s.problem} role="alert">{problem}</p>}
       <div className={s.row}>
-        <label className={s.sr} htmlFor={`cc-message-${channel.id}`}>
-          Message {channel.name}
+        <label className={s.sr} htmlFor={`cc-message-${field}`}>
+          {about ? `Message about ${about}` : `Message ${channel.name}`}
         </label>
         <textarea
-          id={`cc-message-${channel.id}`}
+          id={`cc-message-${field}`}
           rows={1}
           value={text}
-          maxLength={MAX_MESSAGE}
-          placeholder={`Message ${channel.name}`}
+          maxLength={MAX_MESSAGE - (about ? about.length + 3 : 0)}
+          placeholder={about ? "Write about this trade" : `Message ${channel.name}`}
           onChange={(e) => {
             setText(e.target.value);
             pendingId.current = null;
@@ -181,7 +187,7 @@ export function Composer({ channel, messages, onSent, onSubmit }: Props) {
         </button>
       </div>
       {name && <div className={s.as}>
-        <span>Posts to Discord as {name}</span>
+        <span>{about ? `Posts to ${channel.name} as ${name}, starting with $${about}` : `Posts to Discord as ${name}`}</span>
         <button
           type="button"
           className={s.link}

@@ -1,9 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { AboutMessage } from "@/lib/command-center/about";
 import { COMMAND_CHANNELS, canSendTo, findCommandChannel, type ChannelGroup } from "@/lib/command-center/channels";
 import type { CommandMessage } from "@/lib/command-center/messages";
 import type { TradeEvent } from "@/lib/command-center/parse-alert";
+import type { Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
 import { VERB, contract, dayTitle, etDay, etTime, expiryLabel, money, pct } from "./format";
@@ -15,21 +17,20 @@ const GROUPS: { key: ChannelGroup; title: string }[] = [
   { key: "alerts", title: "Alerts" },
 ];
 
-type Props = {
+type ThreadProps = {
+  label: string;
+  messages: (CommandMessage & { channelId?: string })[] | undefined;
   channelId: string;
-  taken: string[];
-  messages: CommandMessage[] | undefined;
   failed: boolean;
   now: number;
+  empty: string;
   /** A message to scroll to. A new object each time, so asking twice works. */
-  target: { id: string } | null;
-  onChange: (id: string) => void;
-  onClose?: () => void;
-  onSent: () => void;
+  target?: { id: string } | null;
+  children: (toBottom: () => void) => ReactNode;
 };
 
-export function ChatColumn({ channelId, taken, messages, failed, now, target, onChange, onClose, onSent }: Props) {
-  const channel = findCommandChannel(channelId)!;
+/** The scrolling part of any chat. `children` is what sits under it. */
+function Thread({ label, messages, channelId, failed, now, empty, target, children }: ThreadProps) {
   const list = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const [below, setBelow] = useState(false);
@@ -60,6 +61,86 @@ export function ChatColumn({ channelId, taken, messages, failed, now, target, on
   }, [target, loaded]);
 
   return (
+    <>
+      <div
+        className={s.messages}
+        ref={list}
+        tabIndex={0}
+        role="log"
+        aria-label={label}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          if (atBottom.current) setBelow(false);
+        }}
+      >
+        <div className={s.spacer} aria-hidden />
+        {!messages && <p className={s.empty}>{failed ? "Messages couldn't load. Trying again." : "Loading messages"}</p>}
+        {messages?.length === 0 && <p className={s.empty}>{empty}</p>}
+        {messages?.map((m, i) => {
+          const prev = messages[i - 1];
+          const newDay = !prev || etDay(prev.at) !== etDay(m.at);
+          const joined = !newDay && prev.author === m.author && prev.channelId === m.channelId && Date.parse(m.at) - Date.parse(prev.at) < 5 * 60_000;
+          return (
+            <Fragment key={m.id}>
+              {newDay && <h3 className={s.day}>{dayTitle(m.at, now)}</h3>}
+              <article className={s.msg} data-id={m.id} data-joined={joined || undefined} data-found={found === m.id || undefined}>
+                {joined ? <span /> : <Avatar name={m.author} />}
+                <div>
+                  {!joined && (
+                    <div className={s.msgHead}>
+                      <strong>{m.author}</strong>
+                      <time dateTime={m.at}>{etTime(m.at)}</time>
+                      {m.channelId && <span>in {findCommandChannel(m.channelId)?.name}</span>}
+                    </div>
+                  )}
+                  {m.trades.length > 0 && <TradeChip events={m.trades} at={m.at} />}
+                  {m.text && (
+                    <p>
+                      <Linked text={m.text} />
+                    </p>
+                  )}
+                  {m.images.map((src) => (
+                    <Picture key={src} src={src} author={m.author} href={discord(m.channelId ?? channelId, m.id)} onSize={() => atBottom.current && toBottom()} />
+                  ))}
+                  {m.files > 0 && (
+                    <a href={discord(m.channelId ?? channelId, m.id)} target="_blank" rel="noopener noreferrer">
+                      Open the file in Discord
+                    </a>
+                  )}
+                </div>
+              </article>
+            </Fragment>
+          );
+        })}
+      </div>
+      {below && (
+        <button type="button" className={s.below} onClick={toBottom}>
+          New messages
+        </button>
+      )}
+      {children(toBottom)}
+    </>
+  );
+}
+
+const discord = (channel: string, message = "") => `https://discord.com/channels/1504001263795306587/${channel}${message && `/${message}`}`;
+
+type ColumnProps = {
+  channelId: string;
+  taken: string[];
+  messages: CommandMessage[] | undefined;
+  failed: boolean;
+  now: number;
+  target: { id: string } | null;
+  onChange: (id: string) => void;
+  onClose?: () => void;
+  onSent: () => void;
+};
+
+export function ChatColumn({ channelId, taken, messages, failed, now, target, onChange, onClose, onSent }: ColumnProps) {
+  const channel = findCommandChannel(channelId)!;
+  return (
     <section className={s.column} aria-label={`${channel.name} chat`}>
       <header className={s.columnHead}>
         <label>
@@ -84,69 +165,33 @@ export function ChatColumn({ channelId, taken, messages, failed, now, target, on
           </button>
         )}
       </header>
-      <div
-        className={s.messages}
-        ref={list}
-        tabIndex={0}
-        role="log"
-        aria-label={`Messages in ${channel.name}`}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          if (atBottom.current) setBelow(false);
-        }}
-      >
-        <div className={s.spacer} aria-hidden />
-        {!messages && <p className={s.empty}>{failed ? "Messages couldn't load. Trying again." : "Loading messages"}</p>}
-        {messages?.length === 0 && <p className={s.empty}>No messages here yet.</p>}
-        {messages?.map((m, i) => {
-          const prev = messages[i - 1];
-          const newDay = !prev || etDay(prev.at) !== etDay(m.at);
-          const joined = !newDay && prev.author === m.author && Date.parse(m.at) - Date.parse(prev.at) < 5 * 60_000;
-          return (
-            <Fragment key={m.id}>
-              {newDay && <h3 className={s.day}>{dayTitle(m.at, now)}</h3>}
-              <article className={s.msg} data-id={m.id} data-joined={joined || undefined} data-found={found === m.id || undefined}>
-                {joined ? <span /> : <Avatar name={m.author} />}
-                <div>
-                  {!joined && (
-                    <div className={s.msgHead}>
-                      <strong>{m.author}</strong>
-                      <time dateTime={m.at}>{etTime(m.at)}</time>
-                    </div>
-                  )}
-                  {m.trades.length > 0 && <TradeChip events={m.trades} at={m.at} />}
-                  {m.text && (
-                    <p>
-                      <Linked text={m.text} />
-                    </p>
-                  )}
-                  {m.images.map((src) => (
-                    <Picture key={src} src={src} author={m.author} href={`https://discord.com/channels/1504001263795306587/${channel.id}/${m.id}`} onSize={() => atBottom.current && toBottom()} />
-                  ))}
-                  {m.files > 0 && (
-                    <a href={`https://discord.com/channels/1504001263795306587/${channel.id}/${m.id}`} target="_blank" rel="noopener noreferrer">
-                      Open the file in Discord
-                    </a>
-                  )}
-                </div>
-              </article>
-            </Fragment>
-          );
-        })}
-      </div>
-      {below && (
-        <button type="button" className={s.below} onClick={toBottom}>
-          New messages
-        </button>
-      )}
-      {canSendTo(channel) ? (
-        <Composer key={channel.id} channel={channel} messages={messages} onSent={onSent} onSubmit={toBottom} />
-      ) : (
-        <a className={s.reply} href={`https://discord.com/channels/1504001263795306587/${channel.id}`} target="_blank" rel="noopener noreferrer">
-          Post in Discord
-        </a>
-      )}
+      <Thread key={channel.id} label={`Messages in ${channel.name}`} messages={messages} channelId={channel.id} failed={failed} now={now} target={target} empty="No messages here yet.">
+        {(toBottom) =>
+          canSendTo(channel) ? (
+            <Composer key={channel.id} channel={channel} messages={messages} onSent={onSent} onSubmit={toBottom} />
+          ) : (
+            <a className={s.reply} href={discord(channel.id)} target="_blank" rel="noopener noreferrer">
+              Post in Discord
+            </a>
+          )
+        }
+      </Thread>
+    </section>
+  );
+}
+
+const TALK = COMMAND_CHANNELS.find((c) => c.name === "market-talk")!;
+
+/** Everything said about one trade, wherever it was said. What you write here goes to market-talk. */
+export function TradeRoom({ trade, messages, failed, now, onSent }: { trade: Trade; messages: AboutMessage[] | undefined; failed: boolean; now: number; onSent: () => void }) {
+  return (
+    <section className={s.column} aria-label={`Chat about ${contract(trade)}`}>
+      <header className={s.columnHead}>
+        <h2>About {contract(trade)}</h2>
+      </header>
+      <Thread key={trade.id} label={`Messages about ${trade.ticker}`} messages={messages} channelId={TALK.id} failed={failed} now={now} empty={`Nobody has mentioned ${trade.ticker} since this trade opened.`}>
+        {(toBottom) => <Composer key={trade.id} channel={TALK} about={contract(trade)} messages={messages} onSent={onSent} onSubmit={toBottom} />}
+      </Thread>
     </section>
   );
 }
