@@ -2,6 +2,7 @@ import { dbQuery } from "@/lib/db";
 import { ensureDiscordTables, isBotName } from "@/lib/discord-index/store";
 import { cleanDiscordText } from "@/lib/search/pulse-parse";
 import { ALERT_CHANNEL_IDS, COMMAND_CHANNELS, type CommandChannel } from "./channels";
+import { outgoingFor, type OutgoingMessage } from "./outbox";
 import { buildAlerts, type CommandAlert } from "./parse-alert";
 
 const GUILD = process.env.DISCORD_GUILD_ID?.trim() || "1504001263795306587";
@@ -15,6 +16,8 @@ export type CommandCenterFeed = {
   channelUrl: string;
   alerts: CommandAlert[];
   messages: CommandMessage[];
+  /** This person's own messages still on their way to Discord, or that failed. */
+  outgoing: OutgoingMessage[];
 };
 
 const COLS = `id, channel_id, author_name, content, created_at AS at, jsonb_array_length(attachments) AS images`;
@@ -48,8 +51,10 @@ function alerts(): Promise<CommandAlert[]> {
 }
 
 /** `channel` must come from findCommandChannel, never straight from a request. */
-export async function getCommandCenterFeed(channel: CommandChannel): Promise<CommandCenterFeed> {
+export async function getCommandCenterFeed(channel: CommandChannel, userId: string): Promise<CommandCenterFeed> {
   await ensureDiscordTables();
+  // Read before the messages: a message sent in between then shows twice for a moment, never zero times.
+  const outgoing = await outgoingFor(userId, channel.id);
   const [a, m] = await Promise.all([
     alerts(),
     dbQuery<Row>(`SELECT ${COLS} FROM discord_messages WHERE channel_id = $1 ORDER BY created_at DESC LIMIT 60`, [channel.id]),
@@ -60,6 +65,7 @@ export async function getCommandCenterFeed(channel: CommandChannel): Promise<Com
     channel,
     channelUrl: base,
     alerts: a,
+    outgoing,
     messages: m.rows
       .map((r) => ({
         id: r.id,

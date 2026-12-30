@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CommandCenterFeed } from "@/lib/command-center/feed";
-import { COMMAND_CHANNELS, DEFAULT_CHANNEL_ID, findCommandChannel, type ChannelGroup } from "@/lib/command-center/channels";
+import { COMMAND_CHANNELS, DEFAULT_CHANNEL_ID, canSendTo, findCommandChannel, type ChannelGroup } from "@/lib/command-center/channels";
+import { Composer } from "./Composer";
 import { AlertChart } from "./AlertChart";
 import { alertDetail, contractLabel, etStamp, pctLabel } from "./format";
 import s from "./CommandCenter.module.css";
@@ -25,6 +26,7 @@ export function CommandCenterClient() {
   const [tab, setTab] = useState<"alerts" | "chat">("alerts");
   const list = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const reload = useRef<() => void>(() => {});
 
   useEffect(() => {
     let alive = true;
@@ -43,6 +45,7 @@ export function CommandCenterClient() {
       }
     };
     atBottom.current = true;
+    reload.current = () => void load();
     void load();
     const t = setInterval(load, POLL_MS);
     document.addEventListener("visibilitychange", load);
@@ -55,6 +58,7 @@ export function CommandCenterClient() {
 
   const channel = findCommandChannel(channelId)!;
   const messages = feed?.channel.id === channelId ? feed.messages : null;
+  const outgoing = feed?.channel.id === channelId ? feed.outgoing : [];
   const alerts = feed?.alerts ?? [];
   const sel = alerts.find((a) => a.id === picked) ?? alerts[0] ?? null;
 
@@ -167,9 +171,22 @@ export function CommandCenterClient() {
             </article>
           ))}
         </div>
-        <a className={s.reply} href={`https://discord.com/channels/1504001263795306587/${channel.id}`} target="_blank" rel="noopener noreferrer">
-          Reply in Discord
-        </a>
+        {canSendTo(channel) ? (
+          <Composer
+            key={channel.id}
+            channel={channel}
+            outgoing={outgoing}
+            onQueued={() => {
+              atBottom.current = true;
+              // The worker posts within a couple of seconds, so look sooner than the usual poll.
+              for (const ms of [0, 2_000, 4_000, 8_000]) setTimeout(() => reload.current(), ms);
+            }}
+          />
+        ) : (
+          <a className={s.reply} href={`https://discord.com/channels/1504001263795306587/${channel.id}`} target="_blank" rel="noopener noreferrer">
+            Reply in Discord
+          </a>
+        )}
       </section>
     </div>
   );

@@ -32,3 +32,6 @@ export function findCommandChannel(id: string | null | undefined): CommandChanne
 
 /** Channels whose posts are read as trades: the alert channels plus every VIP trader's channel. */
 export const ALERT_CHANNEL_IDS = COMMAND_CHANNELS.filter((c) => c.group !== "everyone").map((c) => c.id);
+
+/** Alert channels stay read-only here: the alert bot reads posts in them as real trades. */
+export const canSendTo = (c: CommandChannel) => c.group !== "alerts";
