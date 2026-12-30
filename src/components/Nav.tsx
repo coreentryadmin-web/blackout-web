@@ -18,6 +18,7 @@ import { useAdminFlag } from "@/hooks/use-admin-flag";
 import { isSignedInOnDeskPage } from "@/lib/nav-desk-gate";
 import { DESK_NAV_LINKS } from "@/lib/desk-nav-links";
 import { NetworkIcon } from "@/components/search/NetworkIcon";
+import { CommandIcon } from "@/components/command-center/CommandIcon";
 import { NavDiscordCard } from "@/components/nav/NavDiscordCard";
 
 const FEATURE_LINKS = DESK_NAV_LINKS;
@@ -134,9 +135,31 @@ function FeatureCards({
           </span>
         </Link>
       )}
+      {showAdmin && (
+        <Link
+          key="/command-center"
+          role="menuitem"
+          href="/command-center"
+          prefetch={TOOL_LINK_PREFETCH}
+          onClick={onNavigate}
+          className={clsx("nav-card", "nav-accent-green", path.startsWith("/command-center") && "nav-card-active")}
+        >
+          <span className="nav-card-chip" style={{ color: "#dcb95a" }} aria-hidden>
+            <CommandIcon size={42} />
+          </span>
+          <span className="nav-card-label font-syne">COMMAND CENTER</span>
+          <span className="nav-card-live font-mono" aria-label="Coming soon to members">
+            ● SOON
+          </span>
+          <span className="nav-card-sub font-mono">Every trader&apos;s alerts and the Discord chat on one screen</span>
+          <span className="nav-card-open font-mono" aria-hidden>
+            Open →
+          </span>
+        </Link>
+      )}
       {/* Free community — last card in the Features menu, for everyone. */}
       {/* Fill the rest of the last row (menu is 5 columns wide on desktop). */}
-      <NavDiscordCard onNavigate={onNavigate} span={5 - ((links.length + (showAdmin ? 1 : 0)) % 5)} />
+      <NavDiscordCard onNavigate={onNavigate} span={5 - ((links.length + (showAdmin ? 2 : 0)) % 5)} />
     </>
   );
 }
