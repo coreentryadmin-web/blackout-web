@@ -6,7 +6,6 @@ import { dbQuery } from "@/lib/db";
  */
 export type OutboxStatus = "pending" | "sending" | "sent" | "failed";
 export type OutboxRow = { id: string; channel_id: string; author_name: string; content: string };
-export type OutgoingMessage = { id: string; text: string; failed: boolean; at: string };
 
 let ensured: Promise<void> | null = null;
 export function ensureOutbox(): Promise<void> {
@@ -51,21 +50,14 @@ export async function queueMessage(m: OutboxRow & { user_id: string }): Promise<
   );
 }
 
-export async function dropFailed(id: string, userId: string): Promise<void> {
+/** How the sender's own messages are doing. */
+export async function statusOf(userId: string, ids: string[]): Promise<Record<string, { status: OutboxStatus; discordId: string | null }>> {
   await ensureOutbox();
-  await dbQuery(`DELETE FROM command_center_outbox WHERE id = $1 AND user_id = $2 AND status = 'failed'`, [id, userId]);
-}
-
-/** The sender's own messages that are not in Discord yet, for the channel they are looking at. */
-export async function outgoingFor(userId: string, channelId: string): Promise<OutgoingMessage[]> {
-  await ensureOutbox();
-  const r = await dbQuery<{ id: string; content: string; status: OutboxStatus; created_at: Date | string }>(
-    `SELECT id, content, status, created_at FROM command_center_outbox
-      WHERE user_id = $1 AND channel_id = $2 AND status <> 'sent' AND created_at > now() - interval '15 minutes'
-      ORDER BY created_at`,
-    [userId, channelId]
+  const r = await dbQuery<{ id: string; status: OutboxStatus; discord_id: string | null }>(
+    `SELECT id, status, discord_id FROM command_center_outbox WHERE user_id = $1 AND id = ANY($2::uuid[])`,
+    [userId, ids]
   );
-  return r.rows.map((m) => ({ id: m.id, text: m.content, failed: m.status === "failed", at: new Date(m.created_at).toISOString() }));
+  return Object.fromEntries(r.rows.map((m) => [m.id, { status: m.status, discordId: m.discord_id }]));
 }
 
 /** Claim one message. SKIP LOCKED: two workers overlap briefly on every deploy. */

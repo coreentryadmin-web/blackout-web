@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CommandChannel } from "@/lib/command-center/channels";
-import type { OutgoingMessage } from "@/lib/command-center/outbox";
+import type { CommandMessage } from "@/lib/command-center/messages";
 import { MAX_MESSAGE, MAX_NAME, cleanName } from "@/lib/command-center/outgoing";
 import s from "./CommandCenter.module.css";
 
@@ -15,11 +15,15 @@ const readName = () => {
   }
 };
 
-type Props = { channel: CommandChannel; outgoing: OutgoingMessage[]; onQueued: () => void };
+type Outgoing = { id: string; text: string; failed: boolean; discordId?: string };
+type Status = Record<string, { status: string; discordId: string | null }>;
+type Props = { channel: CommandChannel; messages: CommandMessage[] | undefined; onSent: () => void; onSubmit: () => void };
 
-export function Composer({ channel, outgoing, onQueued }: Props) {
+export function Composer({ channel, messages, onSent, onSubmit }: Props) {
+  const [sending, setSending] = useState<Outgoing[]>([]);
   const [name, setName] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
+  const nameBox = useRef<HTMLInputElement>(null);
   const [draftName, setDraftName] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,13 +32,38 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
   const pendingId = useRef<string | null>(null);
 
   useEffect(() => {
-    const n = readName();
-    setName(n);
-    setNaming(!n);
+    const read = () => setName(readName());
+    read();
+    // Every open chat uses the same name.
+    window.addEventListener(NAME_KEY, read);
+    return () => window.removeEventListener(NAME_KEY, read);
   }, []);
+  useEffect(() => {
+    if (naming) nameBox.current?.focus();
+  }, [naming]);
 
-  const send = async (body: string, retry?: string) => {
-    if (busy || !name) return false;
+  // Ask how the sent messages are doing until each one has reached Discord or failed.
+  const waiting = sending.filter((m) => !m.failed && !m.discordId).map((m) => m.id).join();
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/command-center/messages?ids=${waiting}`);
+        if (!r.ok) return;
+        const j = (await r.json()) as Status;
+        setSending((l) => l.map((m) => (j[m.id] ? { ...m, failed: j[m.id].status === "failed", discordId: j[m.id].discordId ?? undefined } : m)));
+        if (Object.values(j).some((x) => x.status === "sent")) onSent();
+      } catch {
+        /* the next round asks again */
+      }
+    }, 1_500);
+    return () => clearInterval(t);
+  }, [waiting, onSent]);
+  // Once the message is in the chat above, it no longer needs a line down here.
+  const outgoing = sending.filter((m) => !m.discordId || !messages?.some((x) => x.id === m.discordId));
+
+  const send = async (body: string, retry?: string, as = name) => {
+    if (busy || !as) return false;
     setBusy(true);
     setProblem(null);
     // A retry is a new message: reusing the draft's id would make the server drop it as a repeat.
@@ -43,7 +72,7 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
       const r = await fetch("/api/command-center/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, channel: channel.id, name, text: body, retry }),
+        body: JSON.stringify({ id, channel: channel.id, name: as, text: body }),
       });
       if (!r.ok) {
         const j = (await r.json().catch(() => ({}))) as { error?: string };
@@ -51,7 +80,8 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
         return false;
       }
       if (!retry) pendingId.current = null;
-      onQueued();
+      setSending((l) => [...l.filter((m) => m.id !== retry), { id, text: body, failed: false }].slice(-10));
+      onSubmit();
       return true;
     } catch {
       setProblem("No connection. Your message is still here, so try again.");
@@ -70,31 +100,35 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
     } catch {
       /* Private browsing: the name lasts until the page closes. */
     }
+    window.dispatchEvent(new Event(NAME_KEY));
     setName(n);
     setNaming(false);
     setProblem(null);
+    if (!name && text.trim()) void submit(n);
+  };
+
+  const submit = async (as = name) => {
+    const body = text.trim();
+    if (!body) return;
+    if (!as) return setNaming(true);
+    if (await send(body, undefined, as)) setText("");
   };
 
   if (naming)
     return (
       <form className={s.composer} onSubmit={saveName}>
         {problem && <p className={s.problem} role="alert">{problem}</p>}
-        <label className={s.nameLabel} htmlFor="cc-name">
+        <label className={s.nameLabel} htmlFor={`cc-name-${channel.id}`}>
           What name should Discord show on your messages?
         </label>
         <div className={s.row}>
-          <input id="cc-name" value={draftName} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setDraftName(e.target.value)} />
+          <input ref={nameBox} id={`cc-name-${channel.id}`} value={draftName} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setDraftName(e.target.value)} />
           <button type="submit" className={s.send} disabled={!draftName.trim()}>
-            Save
+            {!name && text.trim() ? "Save and send" : "Save"}
           </button>
         </div>
       </form>
     );
-
-  const submit = async () => {
-    const body = text.trim();
-    if (body && (await send(body))) setText("");
-  };
 
   return (
     <form
@@ -122,11 +156,11 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
       )}
       {problem && <p className={s.problem} role="alert">{problem}</p>}
       <div className={s.row}>
-        <label className={s.sr} htmlFor="cc-message">
+        <label className={s.sr} htmlFor={`cc-message-${channel.id}`}>
           Message {channel.name}
         </label>
         <textarea
-          id="cc-message"
+          id={`cc-message-${channel.id}`}
           rows={1}
           value={text}
           maxLength={MAX_MESSAGE}
@@ -146,7 +180,7 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
           Send
         </button>
       </div>
-      <div className={s.as}>
+      {name && <div className={s.as}>
         <span>Posts to Discord as {name}</span>
         <button
           type="button"
@@ -158,7 +192,7 @@ export function Composer({ channel, outgoing, onQueued }: Props) {
         >
           Change
         </button>
-      </div>
+      </div>}
     </form>
   );
 }

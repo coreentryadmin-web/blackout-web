@@ -1169,6 +1169,18 @@ export async function fetchOptionMinuteBars(occ: string, from: string, to: strin
   return mapAggBars(data.results);
 }
 
+/**
+ * Option-contract 5-minute aggs over several days. Polygon counts `limit` in base one-minute bars
+ * and returns the oldest first, so a small cap would silently drop the most recent days.
+ */
+export async function fetchOption5MinBars(occ: string, from: string, to: string) {
+  const data = await polygonGet<{ results?: Array<Record<string, unknown>> }>(
+    `/v2/aggs/ticker/${encodeURIComponent(occ.toUpperCase())}/range/5/minute/${from}/${to}`,
+    { limit: "50000", sort: "asc" }
+  );
+  return mapAggBars(data.results);
+}
+
 export async function fetchIndex5MinBars(symbol: string, from: string, to: string) {
   const sym = symbol.toUpperCase();
   const data = await polygonGet<{ results?: Array<Record<string, unknown>> }>(

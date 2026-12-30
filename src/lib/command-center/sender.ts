@@ -3,6 +3,7 @@ import { toStored } from "@/lib/discord-index/ingest";
 import { ensureDiscordTables, upsertDiscordMessages } from "@/lib/discord-index/store";
 import { canSendTo, findCommandChannel } from "./channels";
 import { claimNext, ensureOutbox, failStale, finishMessage, type OutboxRow } from "./outbox";
+import { nudgeLane } from "./lane";
 import { botBody, webhookBody } from "./outgoing";
 
 const API = "https://discord.com/api/v10";
@@ -81,6 +82,7 @@ async function drain(): Promise<void> {
       // Store before "sent", so the message never blinks out between the two lists on the page.
       await saveNow(msg).catch((e) => console.warn("[command-center] sent but not stored yet:", e instanceof Error ? e.message : e));
       await finishMessage(m.id, { discordId: msg.id });
+      nudgeLane();
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       console.warn(`[command-center] send failed in ${m.channel_id}: ${error}`);
