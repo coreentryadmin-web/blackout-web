@@ -167,7 +167,7 @@ export function CommandCenterClient() {
             </article>
           ))}
         </div>
-        <a className={s.reply} href={`https://discord.com/channels/1504001263795306587/${channelId}`} target="_blank" rel="noopener noreferrer">
+        <a className={s.reply} href={`https://discord.com/channels/1504001263795306587/${channel.id}`} target="_blank" rel="noopener noreferrer">
           Reply in Discord
         </a>
       </section>
