@@ -37,7 +37,9 @@ export function startGateway(onChannel: (id: string) => void, onReady: () => voi
       }
       if (p.s != null) seq = p.s;
       if (p.op === 10) {
-        const every = (p.d as { heartbeat_interval: number }).heartbeat_interval;
+        const asked = Number((p.d as { heartbeat_interval?: unknown } | null)?.heartbeat_interval);
+        // Discord asks for about 41 seconds. Anything odd must not become a timer that never rests.
+        const every = asked >= 5_000 && asked <= 60_000 ? asked : 41_250;
         if (beat) clearInterval(beat);
         beat = setInterval(() => {
           // No answer to the last heartbeat: the line is dead even if it looks open.

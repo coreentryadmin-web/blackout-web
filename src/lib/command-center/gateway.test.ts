@@ -57,3 +57,27 @@ test("stops asking when Discord refuses for good", async () => {
   g.stop();
   wss.close();
 });
+
+test("an odd heartbeat time from the server never becomes a runaway timer", async () => {
+  const wss = new WebSocketServer({ port: 0 });
+  let beats = 0;
+  wss.on("connection", (s) => {
+    s.on("message", (m) => {
+      const op = JSON.parse(String(m)).op;
+      if (op === 1) beats++;
+      if (op === 1) s.send(JSON.stringify({ op: 11 }));
+      if (op === 2) s.send(JSON.stringify({ op: 0, t: "READY", s: 1, d: {} }));
+    });
+    s.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 0 }, s: null, t: null }));
+  });
+  const g = startGateway(() => {}, () => {}, `ws://127.0.0.1:${(wss.address() as AddressInfo).port}`);
+  try {
+    await until(() => g.live());
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(beats, 0);
+    assert.ok(g.live());
+  } finally {
+    g.stop();
+    wss.close();
+  }
+});
