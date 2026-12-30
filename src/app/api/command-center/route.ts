@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin-access";
 import { findCommandChannel } from "@/lib/command-center/channels";
+import { aboutTrade } from "@/lib/command-center/about";
 import { readSnapshot } from "@/lib/command-center/snapshot";
 import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 
@@ -17,5 +18,7 @@ export async function GET(req: NextRequest) {
   if (q.get("v") === s.v) return NextResponse.json({ v: s.v, at: s.at, same: true }, { headers: NO_STORE_HEADERS });
   const ids = (q.get("channels") ?? "").split(",").filter((id) => findCommandChannel(id)).slice(0, 8);
   const messages = Object.fromEntries(ids.map((id) => [id, s.messages[id] ?? []]));
-  return NextResponse.json({ v: s.v, at: s.at, trades: s.trades, marks: s.marks, heads: s.heads, messages }, { headers: NO_STORE_HEADERS });
+  const trade = s.trades.find((t) => t.id === q.get("about"));
+  const about = trade ? { id: trade.id, messages: aboutTrade(trade, s.messages) } : null;
+  return NextResponse.json({ v: s.v, at: s.at, about, trades: s.trades, marks: s.marks, heads: s.heads, messages }, { headers: NO_STORE_HEADERS });
 }

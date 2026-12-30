@@ -66,6 +66,7 @@ test("Swift: buy with fields, averaging down, trims, final result", () => {
   const [buy] = buildTrades([post("2026-12-30T18:40:00Z", "<@&1>\n🟢 BUY — QQQ 672C · Dec 31 — Entered **QQQ Dec31 '26 672 Call**\n[Open Live Dashboard →](https://x.co)\nEntry: `$2.025`\nContracts: `10`\nCost: `$2,025`\nTrim Targets: ```25% $2.531```\nWhy: 4H up, 1H and D mixed; 10m left the cloud down · Trend", "Swift Alerts")], c, NOW);
   assert.deepEqual([buy.status, buy.entry, buy.qty, buy.expiry], ["open", 2.025, 10, "2026-12-31"]);
   assert.match(buy.note ?? "", /^4H up/);
+  assert.deepEqual(buy.targets, [2.531]);
   const p = (m: string, s: string) => post(`2026-12-29T${m}:00Z`, s, "Swift Alerts");
   const [t, ...rest] = buildTrades(
     [

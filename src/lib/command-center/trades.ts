@@ -23,6 +23,8 @@ export type Trade = {
   /** The poster called it a win or a loss without giving the number. */
   outcome: "win" | "loss" | null;
   note: string | null;
+  /** Prices the trader said they would sell at. Empty when they didn't say. */
+  targets: number[];
   steps: TradeStep[];
 };
 
@@ -40,6 +42,7 @@ function apply(t: Working, e: TradeEvent): void {
   t.updatedAt = e.at;
   t.expiry ??= e.expiry;
   t.note ??= e.note ?? null;
+  if (e.targets?.length) t.targets = e.targets;
   if (t.entry == null && e.entry != null) t.entry = e.entry;
   if (e.kind === "open" || e.kind === "add") {
     const q = e.qty ?? null;
@@ -118,7 +121,7 @@ export function buildTrades(posts: Post[], channel: CommandChannel, now = Date.n
       if (e.kind !== "open" && open.some((x) => x.status === "closed" && sameExpiry(x.expiry, e.expiry) && ms(e) - Date.parse(x.updatedAt) < 86_400_000)) continue;
       t = {
         id: e.id, channel_id: channel.id, trader: channel.trader ?? channel.name, ticker: e.ticker, strike: e.strike, side: e.side, expiry: e.expiry,
-        status: "open", openedAt: e.at, updatedAt: e.at, entry: null, qty: null, pct: null, outcome: null, note: null, steps: [], sold: 0, left: null, cost: 0, bought: 0,
+        status: "open", openedAt: e.at, updatedAt: e.at, entry: null, qty: null, pct: null, outcome: null, note: null, targets: [], steps: [], sold: 0, left: null, cost: 0, bought: 0,
       };
       all.push(t);
       live.set(k, [...open, t]);

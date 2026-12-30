@@ -5,9 +5,10 @@ import { COMMAND_CHANNELS, TRADERS, findCommandChannel } from "@/lib/command-cen
 import { CLOSE_MIN, OPEN_MIN, etMinutes } from "@/lib/command-center/bars";
 import type { Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
-import { ChatColumn } from "./ChatColumn";
-import { OpenCard, ResultCard } from "./TradeCard";
-import { ago, contract, etTime } from "./format";
+import { ChatColumn, TradeRoom } from "./ChatColumn";
+import { Stage } from "./Stage";
+import { OpenRow, ResultRow } from "./TradeCard";
+import { ago, change, contract, etTime, today } from "./format";
 import { useFeed, useNow, useStored } from "./useFeed";
 import s from "./CommandCenter.module.css";
 
@@ -15,6 +16,7 @@ const id = (name: string) => COMMAND_CHANNELS.find((c) => c.name === name)!.id;
 const MAX_COLUMNS = 5;
 const isColumns = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= MAX_COLUMNS && new Set(v).size === v.length && v.every((x) => typeof x === "string" && findCommandChannel(x) != null);
 const isSeen = (v: unknown): v is Record<string, string> => v != null && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
+const isMuted = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isFlag = (v: unknown): v is boolean => typeof v === "boolean";
 
 /** Two short rising notes, drawn in code so there is no file to load at the wrong moment. */
@@ -43,6 +45,10 @@ function session(now: number): string {
   return `${left >= 60 ? `${Math.floor(left / 60)}h ` : ""}${left % 60}m to the close`;
 }
 
+/** Down this much, a trade is folded away: it is still open, but nobody is watching it. */
+const GONE = -75;
+const WIDE = "(min-width: 1800px)";
+
 /** Drawn in the browser only: the layout depends on the screen's width, saved choices and the clock. */
 export function CommandCenterClient() {
   const [ready, setReady] = useState(false);
@@ -52,38 +58,56 @@ export function CommandCenterClient() {
 
 function Deck() {
   const [columns, setColumns, ready] = useStored<string[]>(
-    "command-center:columns",
-    () => {
-      const w = window.innerWidth;
-      return [id("market-talk"), id("trade-monkey"), id("swiftx")].slice(0, w >= 2500 ? 3 : w >= 1800 ? 2 : 1);
-    },
+    "command-center:chats",
+    () => [id("market-talk"), id("trade-monkey")].slice(0, window.innerWidth >= 2500 ? 2 : 1),
     isColumns
   );
   const [seen, setSeen] = useStored<Record<string, string>>("command-center:seen", () => ({}), isSeen);
+  const [muted, setMuted] = useStored<string[]>("command-center:muted", () => [], isMuted);
   const [sound, setSound] = useStored<boolean>("command-center:sound", () => false, isFlag);
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  const [room, setRoom] = useState<"trade" | "chat">("trade");
   const [who, setWho] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [showGone, setShowGone] = useState(false);
   const [tab, setTab] = useState<"alerts" | "chat">("alerts");
   const [target, setTarget] = useState<{ channel: string; id: string } | null>(null);
   const [arrived, setArrived] = useState<Trade | null>(null);
-  const { feed, failed, reload } = useFeed(columns);
+  const [focus, setFocus] = useState<string | null>(null);
+  const { feed, failed, reload } = useFeed(columns, focus);
   const now = useNow(15_000);
   const audio = useRef<AudioContext | null>(null);
   const board = useRef<HTMLElement>(null);
 
+  useEffect(() => {
+    const m = window.matchMedia(WIDE);
+    const on = () => setWide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+
+  const trades = useMemo(() => feed?.trades ?? [], [feed?.trades]);
+  const top = () => board.current?.scrollTo({ top: 0 });
+
   // Everything already there on the first load is not news.
   const known = useRef<Set<string> | null>(null);
-  const trades = useMemo(() => feed?.trades ?? [], [feed?.trades]);
   useEffect(() => {
     if (!feed) return;
     const before = known.current;
     known.current = new Set(trades.map((t) => t.id));
     if (!before) return;
-    const fresh = trades.find((t) => !before.has(t.id) && t.status === "open" && Date.now() - Date.parse(t.openedAt) < 15 * 60_000);
+    const fresh = trades.find((t) => !before.has(t.id) && !muted.includes(t.channel_id) && t.status === "open" && Date.now() - Date.parse(t.openedAt) < 15 * 60_000);
     if (!fresh) return;
-    setArrived(fresh);
     if (sound && audio.current) chime(audio.current);
-  }, [feed, trades, sound]);
+    setArrived(fresh);
+    // It takes over the page, unless that would pull a half-written message out from under someone.
+    const el = document.activeElement;
+    if (!(el instanceof HTMLTextAreaElement && el.value.trim())) {
+      setWho(null);
+      setPicked(fresh.id);
+      top();
+    }
+  }, [feed, trades, sound, muted]);
   useEffect(() => {
     if (!arrived) return;
     const title = document.title;
@@ -113,32 +137,39 @@ function Deck() {
   }, [feed, columns, seen, setSeen, ready]);
 
   const shown = who ? trades.filter((t) => t.channel_id === who) : trades;
-  const open = shown.filter((t) => t.status === "open");
+  const open = shown.filter((t) => t.status === "open").sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
+  const isGone = (t: Trade) => (change(t, feed?.marks[t.id]) ?? 0) <= GONE;
+  const running = open.filter((t) => !isGone(t));
+  const gone = open.filter(isGone);
   const done = shown.filter((t) => t.status !== "open");
   const trader = who ? findCommandChannel(who) : null;
   const scored = done.filter((t) => t.pct != null || t.outcome != null);
+  const stage = shown.find((t) => t.id === picked) ?? running.find((t) => feed?.marks[t.id] || now - Date.parse(t.openedAt) < 20 * 60_000) ?? running[0] ?? open[0] ?? done[0] ?? null;
+  const stageId = stage?.id ?? null;
+  useEffect(() => setFocus(stageId), [stageId]);
 
+  const strip = useMemo(() => {
+    const at = (c: string) => Date.parse(feed?.heads[c]?.at ?? "") || 0;
+    return [...TRADERS].sort((a, b) => at(b.id) - at(a.id));
+  }, [feed?.heads]);
+
+  const pick = (t: Trade) => {
+    setPicked(t.id);
+    setRoom("trade");
+    top();
+  };
   const show = useCallback(
     (channel: string) => {
-      setColumns((p) => (p.includes(channel) ? p : [...p.slice(0, -1), channel]));
+      setColumns((p) => (window.matchMedia(WIDE).matches ? (p.includes(channel) ? p : [...p.slice(0, -1), channel]) : [channel, ...p.filter((x) => x !== channel)].slice(0, p.length)));
+      setRoom("chat");
       setTab("chat");
     },
     [setColumns]
   );
-  const seePost = (t: Trade) => {
-    show(t.channel_id);
-    setTarget({ channel: t.channel_id, id: t.id });
-  };
-  const pick = (channel: string | null) => {
-    setWho(channel);
-    setOpenId(null);
-    board.current?.scrollTo({ top: 0 });
-    if (channel) setColumns((p) => (p.includes(channel) ? p : [...p.slice(0, -1), channel]));
-  };
   const late = feed != null && now - Date.parse(feed.at) > 90_000;
   const next = COMMAND_CHANNELS.find((c) => !columns.includes(c.id) && c.group !== "alerts");
-
-  const card = (t: Trade) => ({ trade: t, mark: feed?.marks[t.id], now, open: openId === t.id, onToggle: () => setOpenId((p) => (p === t.id ? null : t.id)), onSeePost: () => seePost(t) });
+  const row = (t: Trade) => ({ trade: t, mark: feed?.marks[t.id], now, on: t.id === stageId, onPick: () => pick(t) });
+  const shownColumns = wide ? columns : columns.slice(0, 1);
 
   return (
     <div className={s.root} data-tab={tab}>
@@ -163,91 +194,125 @@ function Deck() {
         </button>
       </header>
 
+      <nav className={s.strip} aria-label="Traders">
+        <button type="button" className={s.stripAll} aria-pressed={who == null} onClick={() => { setWho(null); setPicked(null); top(); }}>
+          All traders
+        </button>
+        {strip.map((c) => {
+          const mine = trades.filter((t) => t.channel_id === c.id);
+          const n = mine.filter((t) => t.status === "open").length;
+          const { won, lost } = today(mine, now);
+          const head = feed?.heads[c.id];
+          const off = muted.includes(c.id);
+          return (
+            <div key={c.id} className={s.stripItem} data-on={who === c.id || undefined}>
+              <button type="button" aria-pressed={who === c.id} onClick={() => { setWho(c.id); setPicked(null); top(); }}>
+                <Avatar name={c.trader!} />
+                <span className={s.stripText}>
+                  <strong>{c.trader}</strong>
+                  <span>{won + lost ? `${won} won, ${lost} lost today` : n ? `${n} open` : head ? `Last post ${ago(head.at, now)}` : "No posts"}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={s.bell}
+                aria-pressed={!off}
+                aria-label={`Alerts from ${c.trader}`}
+                title={off ? "Alerts are off" : "Alerts are on"}
+                onClick={() => setMuted((p) => (off ? p.filter((x) => x !== c.id) : [...p, c.id]))}
+              >
+                <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden>
+                  <path d="M10 2.5a5 5 0 0 0-5 5c0 4.500-2 6-2 6h14s-2-1.500-2-6a5 5 0 0 0-5-5zM8.300 16.500a2 2 0 0 0 3.400 0" />
+                </svg>
+              </button>
+            </div>
+          );
+        })}
+      </nav>
+
       <div className={s.tabs}>
         <button type="button" aria-pressed={tab === "alerts"} onClick={() => setTab("alerts")}>
-          Alerts{open.length ? ` (${open.length})` : ""}
+          Alerts{running.length ? ` (${running.length})` : ""}
         </button>
         <button type="button" aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>
           Chat
         </button>
       </div>
 
-      <nav className={s.rail} aria-label="Traders and channels">
-        <button type="button" className={s.railAll} aria-pressed={who == null} onClick={() => pick(null)}>
-          All traders
-        </button>
-        {TRADERS.map((c) => {
-          const n = trades.filter((t) => t.channel_id === c.id && t.status === "open").length;
-          const head = feed?.heads[c.id];
-          return (
-            <button key={c.id} type="button" className={s.railItem} aria-pressed={who === c.id} onClick={() => pick(c.id)}>
-              <Avatar name={c.trader!} />
-              <span className={s.railText}>
-                <strong>{c.trader}</strong>
-                <span>{n ? `${n} open` : head ? ago(head.at, now) : "No posts"}</span>
-              </span>
-              {head && seen[c.id] !== head.id && <span className={s.unread} role="img" aria-label="New posts" />}
-            </button>
-          );
-        })}
-        <h2>Chat</h2>
-        {COMMAND_CHANNELS.filter((c) => !c.trader).map((c) => {
-          const head = feed?.heads[c.id];
-          return (
-            <button key={c.id} type="button" className={s.railChat} data-on={columns.includes(c.id) || undefined} onClick={() => show(c.id)}>
-              <span>{c.name}</span>
-              {head && seen[c.id] !== head.id && <span className={s.unread} role="img" aria-label="New messages" />}
-            </button>
-          );
-        })}
-      </nav>
-
       <section className={s.board} ref={board} aria-label="Trades">
-        {arrived && (
-          <button type="button" className={s.arrived} onClick={() => { setWho(null); setOpenId(arrived.id); setArrived(null); board.current?.scrollTo({ top: 0 }); }}>
+        {arrived && arrived.id !== stageId && (
+          <button type="button" className={s.arrived} onClick={() => { setWho(null); pick(arrived); setArrived(null); }}>
             <strong>{arrived.trader}</strong> just alerted {contract(arrived)}
           </button>
         )}
-        <div className={s.boardHead}>
-          <h2>{trader ? `${trader.trader}'s open trades` : "Open now"}</h2>
-          {feed && <span className={s.count}>{open.length}</span>}
-        </div>
+        {stage && <Stage trade={stage} mark={feed?.marks[stage.id]} now={now} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
         {!feed && <p className={s.empty}>{failed ? "Alerts couldn't load. Trying again." : "Loading alerts"}</p>}
-        {feed && open.length === 0 && <p className={s.empty}>{trader ? `${trader.trader} has nothing open right now.` : "Nobody has a trade open right now."} New alerts show up here within seconds.</p>}
-        {open.length > 0 && <div className={s.cards}>{open.map((t) => <OpenCard key={t.id} {...card(t)} />)}</div>}
+        {feed && !stage && trader && <p className={s.empty}>No trades written out in the last 45 days. {trader.trader}&apos;s posts are in the chat.</p>}
 
-        {done.length > 0 && (
-          <>
-            <div className={s.boardHead} data-second>
-              <h2>Finished</h2>
-              {trader && scored.length > 0 && (
-                <p>
-                  {scored.filter((t) => (t.pct != null ? t.pct > 0 : t.outcome === "win")).length} of {scored.length} made money in the last 45 days
-                </p>
-              )}
+        <div className={s.lists}>
+          {feed && (
+            <div className={s.boardHead}>
+              <h2>{trader ? `${trader.trader}'s open trades` : "Still running"}</h2>
+              {running.length > 0 && <span className={s.count}>{running.length}</span>}
             </div>
-            <div className={s.results}>{done.map((t) => <ResultCard key={t.id} {...card(t)} />)}</div>
-          </>
-        )}
-        {feed && trader && shown.length === 0 && <p className={s.empty}>No trades written out in the last 45 days. {trader.trader}&apos;s posts are in the chat.</p>}
+          )}
+          {feed && running.length === 0 && <p className={s.empty}>{gone.length ? "Everything still open is nearly worthless." : "Nothing is open right now."} New alerts show up here within seconds.</p>}
+          <div className={s.rows}>{running.map((t) => <OpenRow key={t.id} {...row(t)} />)}</div>
+          {gone.length > 0 && (
+            <>
+              <button type="button" className={s.gone} aria-expanded={showGone} onClick={() => setShowGone(!showGone)}>
+                <span>
+                  {gone.length} open {gone.length === 1 ? "trade" : "trades"} down 75% or more
+                </span>
+                <span>{showGone ? "Hide" : "Show"}</span>
+              </button>
+              {showGone && <div className={s.rows}>{gone.map((t) => <OpenRow key={t.id} {...row(t)} />)}</div>}
+            </>
+          )}
+          {done.length > 0 && (
+            <>
+              <div className={s.boardHead} data-second>
+                <h2>Finished</h2>
+                {trader && scored.length > 0 && (
+                  <p>
+                    {scored.filter((t) => (t.pct != null ? t.pct > 0 : t.outcome === "win")).length} of {scored.length} made money in the last 45 days
+                  </p>
+                )}
+              </div>
+              <div className={s.results}>{done.map((t) => <ResultRow key={t.id} {...row(t)} />)}</div>
+            </>
+          )}
+        </div>
       </section>
 
-      <div className={s.deck} style={{ ["--columns" as string]: columns.length }}>
-        {columns.map((c, i) => (
-          <ChatColumn
-            key={c}
-            channelId={c}
-            taken={columns}
-            messages={feed?.messages[c]}
-            failed={failed}
-            now={now}
-            target={target?.channel === c ? target : null}
-            onChange={(to) => setColumns((p) => p.map((x, j) => (j === i ? to : x)))}
-            onClose={columns.length > 1 ? () => setColumns((p) => p.filter((x) => x !== c)) : undefined}
-            onSent={reload}
-          />
-        ))}
-        {columns.length < MAX_COLUMNS && next && (
+      <div className={s.deck} data-room={wide ? "both" : room}>
+        {!wide && stage && (
+          <div className={s.roomTabs}>
+            <button type="button" aria-pressed={room === "trade"} onClick={() => setRoom("trade")}>
+              {contract(stage)}
+            </button>
+            <button type="button" aria-pressed={room === "chat"} onClick={() => setRoom("chat")}>
+              {findCommandChannel(columns[0])?.name}
+            </button>
+          </div>
+        )}
+        {stage && (wide || room === "trade") && <TradeRoom trade={stage} messages={feed?.about?.id === stage.id ? feed.about.messages : undefined} failed={failed} now={now} onSent={reload} />}
+        {(wide || room === "chat" || !stage) &&
+          shownColumns.map((c, i) => (
+            <ChatColumn
+              key={c}
+              channelId={c}
+              taken={columns}
+              messages={feed?.messages[c]}
+              failed={failed}
+              now={now}
+              target={target?.channel === c ? target : null}
+              onChange={(to) => setColumns((p) => p.map((x, j) => (j === i ? to : x)))}
+              onClose={wide && columns.length > 1 ? () => setColumns((p) => p.filter((x) => x !== c)) : undefined}
+              onSent={reload}
+            />
+          ))}
+        {wide && columns.length < MAX_COLUMNS && next && (
           <button type="button" className={s.add} onClick={() => setColumns((p) => [...p, next.id])} aria-label="Add another chat">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
               <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

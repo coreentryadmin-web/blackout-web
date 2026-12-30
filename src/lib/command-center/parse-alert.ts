@@ -30,6 +30,8 @@ export type TradeEvent = {
   /** The poster's own verdict, for posts that give no final number. */
   outcome?: "win" | "loss" | null;
   note?: string | null;
+  /** Prices the poster plans to sell at, lowest first. */
+  targets?: number[];
   at: string;
 };
 
@@ -98,6 +100,11 @@ const noteOf = (t: string) => {
   return s ? s.replace(/\s+/g, " ").trim().slice(0, 240) : null;
 };
 
+const targetsOf = (t: string) => {
+  const s = t.match(/(?:^|\n)\s*trim targets\s*:\s*([\s\S]+?)(?=\n\s*[A-Z][\w ()/]*:|\n\n|$)/i)?.[1] ?? "";
+  return [...s.matchAll(/\$\s?(\d*\.?\d+)/g)].map((m) => Number(m[1])).filter((v) => v > 0).sort((a, b) => a - b).slice(0, 4);
+};
+
 export const isAlertBot = (author: string) => /^blackout alert/i.test(author);
 /** The alert bot's nightly pings and list replies: noise on a page that already shows open trades. */
 export const isBotNoise = (p: Pick<Post, "author" | "content">) =>
@@ -138,7 +145,7 @@ export function parsePost(p: Post, channel: CommandChannel): TradeEvent[] {
   if (swift) {
     const c = contract(swift, 2, at);
     const head = swift[1].toUpperCase();
-    if (/^(BUY|ENTRY|OPEN)/.test(head)) return [{ kind: "open", ...c, price: n(field(t, "Entry")), qty: n(field(t, "Contracts")), note: noteOf(t), at }];
+    if (/^(BUY|ENTRY|OPEN)/.test(head)) return [{ kind: "open", ...c, price: n(field(t, "Entry")), qty: n(field(t, "Contracts")), note: noteOf(t), targets: targetsOf(t), at }];
     if (/AVERAG|ADD/.test(head)) {
       const add = t.match(re(`added\\s+(\\d{1,4})\\s*@\\s*${PRICE}`));
       const avg = t.match(re(`average\\s*${PRICE}\\s*→\\s*${PRICE}(?:\\s*·\\s*(\\d{1,4})\\s*→\\s*(\\d{1,4}))?`));
