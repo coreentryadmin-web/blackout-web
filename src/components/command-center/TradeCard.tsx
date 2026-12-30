@@ -56,7 +56,7 @@ export function OpenCard({ trade: t, mark, now, open, onToggle, onSeePost }: Pro
         {mark && mark.spark.length > 1 ? <Spark values={mark.spark} entry={t.entry} /> : <span className={s.noSpark}>{t.note ?? "No price yet"}</span>}
         <span className={s.facts}>
           <span>
-            In {t.entry != null ? money(t.entry) : "unknown"}
+            {t.entry != null ? `In ${money(t.entry)}` : "Entry not posted"}
             {t.qty ? ` × ${t.qty}` : ""}
           </span>
           {mark && (
@@ -76,6 +76,7 @@ export function OpenCard({ trade: t, mark, now, open, onToggle, onSeePost }: Pro
 export function ResultCard({ trade: t, now, open, onToggle, onSeePost }: Props) {
   const sales = t.steps.filter((x) => isSale(x.kind) && x.price != null);
   const end = t.steps.at(-1);
+  const verdict = t.outcome === "win" ? "Win" : t.outcome === "loss" ? "Loss" : "No result";
   const how = t.status === "silent" ? "No close posted" : end?.kind === "expired" ? "Expired" : null;
   return (
     <article className={s.result} data-wide={open || undefined}>
@@ -88,12 +89,13 @@ export function ResultCard({ trade: t, now, open, onToggle, onSeePost }: Props) 
           <span className={s.path}>
             {t.entry != null ? money(t.entry) : "Entry not posted"}
             {sales.length > 0 && ` → ${sales.slice(0, 5).map((x) => money(x.price!)).join(", ")}`}
-            {how && `${sales.length ? ", " : " → "}${how.toLowerCase()}`}
+            {end?.peak != null && ` → high ${money(end.peak)}`}
+            {how && `${sales.length || end?.peak != null ? ", " : " → "}${how.toLowerCase()}`}
           </span>
         </span>
         <span className={s.resultEnd}>
-          <span className={s.resultPct} data-sign={sign(t.pct)}>
-            {t.pct != null ? pct(t.pct) : "No result"}
+          <span className={s.resultPct} data-sign={sign(t.pct ?? (t.outcome === "win" ? 1 : t.outcome === "loss" ? -1 : null))}>
+            {t.pct != null ? pct(t.pct) : verdict}
           </span>
           <span className={s.path}>
             {t.trader}, {brief(t.updatedAt, now)}
@@ -119,6 +121,7 @@ function Detail({ trade: t, now, onSeePost }: { trade: Trade; now: number; onSee
                 {VERB[x.kind]}
                 {x.qty ? ` ${x.qty}` : ""}
                 {x.price != null ? ` at ${money(x.price)}` : ""}
+                {x.peak != null ? `, high was ${money(x.peak)}` : ""}
               </span>
               {x.pct != null && x.kind !== "open" && x.kind !== "add" && <strong data-sign={sign(x.pct)}>{pct(x.pct)}</strong>}
             </li>

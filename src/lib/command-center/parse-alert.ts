@@ -25,6 +25,10 @@ export type TradeEvent = {
   avg?: number | null;
   size?: number | null;
   entry?: number | null;
+  /** Highest price reached, when the poster says so. Not a result. */
+  peak?: number | null;
+  /** The poster's own verdict, for posts that give no final number. */
+  outcome?: "win" | "loss" | null;
   note?: string | null;
   at: string;
 };
@@ -77,7 +81,7 @@ const MANUAL = re(`^\\s*(bto|stc)\\s+(?:(\\d{1,4})\\s*x?\\s+)?${CONTRACT}(?:(?:\
 const BOT = re(`\\b(opened|partially closed|closed)\\s+(\\d{1,4})\\s+${CONTRACT}\\s*@\\s*${PRICE}`);
 const BOT_EXPIRED = re(`${CONTRACT}\\s*\\|\\s*(?:long|short)\\s*\\|\\s*qty\\s+(\\d{1,4})\\s*\\|\\s*avg entry\\s*${PRICE}`);
 const MONKEY = re(`\\b(entry|closed|close|trim\\w*|partial\\w*|stop\\w*|expired)\\s*·\\s*${CONTRACT}\\s*—`);
-const SWIFT = re(`^[^A-Za-z0-9]*([+A-Z0-9% ·]+?)\\s*—\\s*${CONTRACT}(?:\\s*—|\\s*$)`, "im");
+const SWIFT = re(`^[^A-Za-z0-9]*([+\\-−A-Z0-9% ·]+?)\\s*—\\s*${CONTRACT}(?:\\s*—|\\s*$)`, "im");
 const BARE = re(`^\\s*${CONTRACT}\\s*@\\s*${PRICE}(?:\\s*-\\s*${PRICE})?`);
 const BARE_PRICE = /^\s*(\d{0,3}\.\d{1,2})\s*(?:@\w+)?\s*$/;
 
@@ -141,9 +145,11 @@ export function parsePost(p: Post, channel: CommandChannel): TradeEvent[] {
       return [{ kind: "add", ...c, qty: n(add?.[1]), price: n(add?.[2]), entry: n(avg?.[1]), avg: n(avg?.[2]), size: n(avg?.[4]), note: noteOf(t), at }];
     }
     const from = t.match(re(`${PRICE}\\s*→\\s*${PRICE}`));
-    const pct = n(t.match(/([+-]\d[\d,]*(?:\.\d+)?)\s*%(?!\s*—)/g)?.map((x) => x.replace("%", "").trim()).at(-1));
-    if (/TRIM/.test(head)) return [{ kind: "trim", ...c, price: n([...t.matchAll(re(`(?:@|avg|×)\\s*${PRICE}`, "gi"))].at(-1)?.[1]), pct: n(head.match(/[+-]?\d+(?=\s*%)/)?.[0]), at }];
-    if (/EXPIRED/.test(head)) return [{ kind: "expired", ...c, entry: n(t.match(re(`from\\s*${PRICE}`))?.[1]), pct, at }];
+    if (/TRIM/.test(head)) return [{ kind: "trim", ...c, qty: n(t.match(/sold\s+(\d{1,4})\s+of/i)?.[1]), price: n(t.match(re(`avg\\s*${PRICE}`))?.[1]) ?? n([...t.matchAll(re(`(?:@|×)\\s*${PRICE}`, "gi"))].at(-1)?.[1]), at }];
+    // "Peaked at $3.50 from $1.425 · +86.7%" is how high it went, never how it ended.
+    if (/EXPIRED/.test(head)) return [{ kind: "expired", ...c, entry: n(t.match(re(`from\\s*${PRICE}`))?.[1]), peak: n(t.match(re(`peaked at\\s*${PRICE}`))?.[1]), outcome: /WIN/.test(head) ? "win" : /LOSS/.test(head) ? "loss" : null, at }];
+    // "Realized" is the result. The "Peak" percentage right after it is not.
+    const pct = n(t.match(/realized\s*:?\s*([+-]?\d[\d,]*(?:\.\d+)?)\s*%/i)?.[1]);
     if (/CLOS|SOLD|SELL|EXIT|STOP/.test(head)) return [{ kind: "close", ...c, price: n(from?.[2]) ?? n(field(t, "Exit")), pct, at }];
     if (/^[+-]?\d+\s*%/.test(head)) return [{ kind: "update", ...c, entry: n(from?.[1]), price: n(from?.[2]), pct: n(t.match(/·\s*([+-]\d+(?:\.\d+)?)\s*%/)?.[1]), at }];
     return [];

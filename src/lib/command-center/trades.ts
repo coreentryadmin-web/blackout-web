@@ -1,7 +1,7 @@
 import type { CommandChannel } from "./channels";
 import { barePrice, etDay, isAlertBot, parsePost, type Post, type TradeEvent } from "./parse-alert";
 
-export type TradeStep = { kind: TradeEvent["kind"]; at: string; price: number | null; qty: number | null; pct: number | null };
+export type TradeStep = { kind: TradeEvent["kind"]; at: string; price: number | null; qty: number | null; pct: number | null; peak?: number };
 export type Trade = {
   /** The message that opened it (or first mentioned it). */
   id: string;
@@ -20,6 +20,8 @@ export type Trade = {
   qty: number | null;
   /** The result, for a finished trade. Null when the posts don't say. */
   pct: number | null;
+  /** The poster called it a win or a loss without giving the number. */
+  outcome: "win" | "loss" | null;
   note: string | null;
   steps: TradeStep[];
 };
@@ -61,7 +63,8 @@ function apply(t: Working, e: TradeEvent): void {
   }
   let pct = e.pct ?? null;
   if (pct == null && e.price != null && t.entry && e.kind !== "open" && e.kind !== "add") pct = round1((e.price / t.entry - 1) * 100);
-  t.steps.push({ kind: e.kind, at: e.at, price: e.price ?? null, qty: e.qty ?? null, pct });
+  t.steps.push({ kind: e.kind, at: e.at, price: e.price ?? null, qty: e.qty ?? null, pct, ...(e.peak != null && { peak: e.peak }) });
+  t.outcome = e.outcome ?? null;
   if (e.kind === "trim" || e.kind === "close") {
     if (e.qty != null && t.left != null) t.left -= e.qty;
     // A typed "stc 2" of 5 is a partial sale, whatever the word.
@@ -115,7 +118,7 @@ export function buildTrades(posts: Post[], channel: CommandChannel, now = Date.n
       if (e.kind !== "open" && open.some((x) => x.status === "closed" && sameExpiry(x.expiry, e.expiry) && ms(e) - Date.parse(x.updatedAt) < 86_400_000)) continue;
       t = {
         id: e.id, channel_id: channel.id, trader: channel.trader ?? channel.name, ticker: e.ticker, strike: e.strike, side: e.side, expiry: e.expiry,
-        status: "open", openedAt: e.at, updatedAt: e.at, entry: null, qty: null, pct: null, note: null, steps: [], sold: 0, left: null, cost: 0, bought: 0,
+        status: "open", openedAt: e.at, updatedAt: e.at, entry: null, qty: null, pct: null, outcome: null, note: null, steps: [], sold: 0, left: null, cost: 0, bought: 0,
       };
       all.push(t);
       live.set(k, [...open, t]);
@@ -131,7 +134,9 @@ export function buildTrades(posts: Post[], channel: CommandChannel, now = Date.n
   }
 
   return all.map(({ sold: _s, left: _l, cost: _c, bought: _b, ...t }) => {
-    const over = t.expiry ? expired(t.expiry, now) : now - Date.parse(t.updatedAt) > 3 * 86_400_000;
+    const idle = now - Date.parse(t.updatedAt);
+    // An alert nobody ever put a price on can't be followed, so it doesn't stay up for weeks.
+    const over = t.entry == null ? idle > 86_400_000 : t.expiry ? expired(t.expiry, now) : idle > 3 * 86_400_000;
     return t.status === "open" && over ? { ...t, status: "silent" as const } : t;
   });
 }

@@ -116,7 +116,7 @@ function Deck() {
   const open = shown.filter((t) => t.status === "open");
   const done = shown.filter((t) => t.status !== "open");
   const trader = who ? findCommandChannel(who) : null;
-  const scored = done.filter((t) => t.pct != null);
+  const scored = done.filter((t) => t.pct != null || t.outcome != null);
 
   const show = useCallback(
     (channel: string) => {
@@ -222,7 +222,7 @@ function Deck() {
               <h2>Finished</h2>
               {trader && scored.length > 0 && (
                 <p>
-                  {scored.filter((t) => t.pct! > 0).length} of {scored.length} made money in the last 45 days
+                  {scored.filter((t) => (t.pct != null ? t.pct > 0 : t.outcome === "win")).length} of {scored.length} made money in the last 45 days
                 </p>
               )}
             </div>
