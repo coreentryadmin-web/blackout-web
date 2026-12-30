@@ -15,6 +15,7 @@ import { ProductMark, NAV_TO_MARK, type MarkProduct } from "@/components/marks/P
 import { toolKeyForHref, type ToolKey } from "@/lib/tool-access";
 import { DESK_NAV_LINKS } from "@/lib/desk-nav-links";
 import { NetworkIcon } from "@/components/search/NetworkIcon";
+import { CommandIcon } from "@/components/command-center/CommandIcon";
 import type React from "react";
 import { SITE } from "@/lib/site";
 import { DISCORD_ICON_PATH } from "@/components/landing/HomeCommunityRail";
@@ -31,6 +32,7 @@ const RAIL_GLOW: Record<string, string> = {
   "/vector": "#3d6bff",
   "/meridian": "#aeb6c4",
   "/search": "#2fd58c",
+  "/command-center": "#dcb95a",
 };
 /** Short label printed under each rail icon. */
 const RAIL_SHORT: Record<string, string> = {
@@ -93,6 +95,23 @@ export function DeskSidebar({ lockedTools = [], showNetwork = false }: { lockedT
               </span>
               <span className="desk-sidebar-label">NETWORK</span>
               <span className="desk-sidebar-tooltip">NETWORK</span>
+            </Link>
+          </li>
+        )}
+        {showNetwork && (
+          <li key="/command-center">
+            <Link
+              href="/command-center"
+              className={clsx("desk-sidebar-item", path.startsWith("/command-center") && "is-active")}
+              style={glowStyle("/command-center")}
+              aria-current={path.startsWith("/command-center") ? "page" : undefined}
+              title="Command Center"
+            >
+              <span className="desk-sidebar-icon" aria-hidden>
+                <CommandIcon size={30} />
+              </span>
+              <span className="desk-sidebar-label">COMMAND</span>
+              <span className="desk-sidebar-tooltip">Command Center</span>
             </Link>
           </li>
         )}
