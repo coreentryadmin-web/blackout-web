@@ -18,7 +18,7 @@ const NEW_PAGES_PER_CYCLE = 10;
 const DEFAULT_GUILD_ID = "1504001263795306587";
 
 type RawAuthor = { id: string; username: string; global_name?: string | null; bot?: boolean };
-type RawMessage = {
+export type RawMessage = {
   id: string;
   channel_id: string;
   author: RawAuthor;
@@ -26,14 +26,14 @@ type RawMessage = {
   timestamp: string;
   edited_timestamp: string | null;
   attachments?: { url: string; filename: string; content_type?: string }[];
-  embeds?: { title?: string; description?: string }[];
+  embeds?: { title?: string; description?: string; fields?: { name: string; value: string }[] }[];
 };
 type RawChannel = { id: string; name: string; type: number };
 
 function token(): string | null {
   return process.env.DISCORD_BOT_TOKEN?.trim() || null;
 }
-function guildId(): string {
+export function guildId(): string {
   return process.env.DISCORD_GUILD_ID?.trim() || DEFAULT_GUILD_ID;
 }
 function backfillDays(): number {
@@ -43,7 +43,7 @@ function backfillDays(): number {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function discordGet<T>(path: string): Promise<{ status: number; body: T | null }> {
+export async function discordGet<T>(path: string): Promise<{ status: number; body: T | null }> {
   const t = token();
   if (!t) return { status: 0, body: null };
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -77,7 +77,15 @@ export async function listIndexableChannels(): Promise<RawChannel[]> {
 
 export function toStored(m: RawMessage, channelName: string, guild: string): StoredDiscordMessage {
   const embedText = (m.embeds ?? [])
-    .map((e) => [e.title, e.description].filter(Boolean).join(" — "))
+    .map((e) =>
+      [
+        [e.title, e.description].filter(Boolean).join(" — "),
+        // Alert bots put the entry, size and result in fields, not in the description.
+        ...(e.fields ?? []).map((f) => `${f.name}: ${f.value}`),
+      ]
+        .filter(Boolean)
+        .join("\n")
+    )
     .filter(Boolean)
     .join("\n");
   return {

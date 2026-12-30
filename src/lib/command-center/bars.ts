@@ -27,6 +27,3 @@ export function toFiveMinute(bars: (Omit<ChartBar, "t"> & { t?: number })[]): Ch
   }
   return out;
 }
-
-const INDEX: Record<string, string> = { SPX: "I:SPX", SPXW: "I:SPX", NDX: "I:NDX", NDXP: "I:NDX", RUT: "I:RUT", VIX: "I:VIX" };
-export const indexSymbol = (ticker: string): string | null => INDEX[ticker] ?? null;

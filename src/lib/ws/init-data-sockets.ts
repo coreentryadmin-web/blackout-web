@@ -67,6 +67,10 @@ export function ensureDataSockets() {
     void import("@/lib/discord-index/ingest")
       .then(({ ensureDiscordIndexer }) => ensureDiscordIndexer())
       .catch((err) => console.warn("[init-data-sockets] Discord indexer init failed (non-fatal):", err));
+    // Command Center: keeps its channels fresh (new, edited and deleted posts) and builds the page's data.
+    void import("@/lib/command-center/lane")
+      .then(({ ensureCommandCenterLane }) => ensureCommandCenterLane())
+      .catch((err) => console.warn("[init-data-sockets] Command Center lane init failed (non-fatal):", err));
     // Command Center: posts messages typed on the site into Discord.
     void import("@/lib/command-center/sender")
       .then(({ ensureCommandCenterSender }) => ensureCommandCenterSender())

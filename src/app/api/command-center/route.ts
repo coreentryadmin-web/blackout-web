@@ -1,22 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveAdminApi } from "@/lib/admin-access";
-import { DEFAULT_CHANNEL_ID, findCommandChannel } from "@/lib/command-center/channels";
-import { getCommandCenterFeed } from "@/lib/command-center/feed";
+import { requireAdminApi } from "@/lib/admin-access";
+import { findCommandChannel } from "@/lib/command-center/channels";
+import { readSnapshot } from "@/lib/command-center/snapshot";
 import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Command Center alerts and one channel's messages. Admin-only while it is in preview. */
+/** Every trader's trades, plus the messages of the channels asked for. Admin-only while in preview. */
 export async function GET(req: NextRequest) {
-  const { actor, denied } = await resolveAdminApi();
-  if (denied || !actor) return denied ?? new Response(null, { status: 403 });
-  const channel = findCommandChannel(req.nextUrl.searchParams.get("channel") ?? DEFAULT_CHANNEL_ID);
-  if (!channel) return NextResponse.json({ error: "Unknown channel" }, { status: 404, headers: NO_STORE_HEADERS });
-  try {
-    return NextResponse.json(await getCommandCenterFeed(channel, actor.userId), { headers: NO_STORE_HEADERS });
-  } catch (e) {
-    console.warn("[command-center] feed failed:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "Feed unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
-  }
+  const denied = await requireAdminApi();
+  if (denied) return denied;
+  const s = await readSnapshot();
+  if (!s) return NextResponse.json({ error: "Feed unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
+  const q = req.nextUrl.searchParams;
+  if (q.get("v") === s.v) return NextResponse.json({ v: s.v, at: s.at, same: true }, { headers: NO_STORE_HEADERS });
+  const ids = (q.get("channels") ?? "").split(",").filter((id) => findCommandChannel(id)).slice(0, 8);
+  const messages = Object.fromEntries(ids.map((id) => [id, s.messages[id] ?? []]));
+  return NextResponse.json({ v: s.v, at: s.at, trades: s.trades, marks: s.marks, heads: s.heads, messages }, { headers: NO_STORE_HEADERS });
 }

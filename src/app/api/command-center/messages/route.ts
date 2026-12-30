@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAdminApi } from "@/lib/admin-access";
 import { canSendTo, findCommandChannel } from "@/lib/command-center/channels";
-import { dropFailed, queueMessage, recentSendCount } from "@/lib/command-center/outbox";
+import { queueMessage, recentSendCount, statusOf } from "@/lib/command-center/outbox";
 import { MAX_MESSAGE, cleanMessage, cleanName } from "@/lib/command-center/outgoing";
 import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 
@@ -10,6 +10,18 @@ export const runtime = "nodejs";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const reply = (body: object, status: number) => NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+
+/** The database refuses connections in short bursts under load. Both calls are safe to repeat. */
+async function again<T>(run: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (i >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+    }
+  }
+}
 
 /** Queue a message for Discord. The market-worker posts it a moment later. Admin-only in preview. */
 export async function POST(req: NextRequest) {
@@ -26,12 +38,24 @@ export async function POST(req: NextRequest) {
   if (!name) return reply({ error: "Discord won't accept that name. Try another one." }, 400);
 
   try {
-    if ((await recentSendCount(actor.userId, 10)) >= 5) return reply({ error: "That's a lot at once. Wait a few seconds." }, 429);
-    if (typeof b.retry === "string" && UUID.test(b.retry)) await dropFailed(b.retry, actor.userId);
-    await queueMessage({ id: b.id, user_id: actor.userId, channel_id: channel.id, author_name: name, content });
+    if ((await again(() => recentSendCount(actor.userId, 10))) >= 5) return reply({ error: "That's a lot at once. Wait a few seconds." }, 429);
+    const message = { id: b.id, user_id: actor.userId, channel_id: channel.id, author_name: name, content };
+    await again(() => queueMessage(message));
     return reply({ ok: true }, 202);
   } catch (e) {
     console.warn("[command-center] queue failed:", e instanceof Error ? e.message : e);
     return reply({ error: "The message wasn't sent. Try again." }, 503);
+  }
+}
+
+/** Whether the caller's own messages have reached Discord yet. */
+export async function GET(req: NextRequest) {
+  const { actor, denied } = await resolveAdminApi();
+  if (denied || !actor) return denied ?? reply({ error: "Forbidden" }, 403);
+  const ids = (req.nextUrl.searchParams.get("ids") ?? "").split(",").filter((x) => UUID.test(x)).slice(0, 20);
+  try {
+    return reply(ids.length ? await statusOf(actor.userId, ids) : {}, 200);
+  } catch {
+    return reply({ error: "Status unavailable" }, 503);
   }
 }

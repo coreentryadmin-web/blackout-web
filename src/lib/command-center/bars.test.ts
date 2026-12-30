@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { etMinutes, indexSymbol, toFiveMinute } from "./bars";
+import { etMinutes, toFiveMinute } from "./bars";
 
 const bar = (iso: string, o: number, h: number, l: number, c: number) => ({ t: Date.parse(iso), o, h, l, c });
 
@@ -19,9 +19,4 @@ test("rolls minutes into 5-minute candles and drops premarket", () => {
   ]);
   assert.equal(out.length, 2);
   assert.deepEqual([out[0].o, out[0].h, out[0].l, out[0].c], [10, 15, 9, 14]);
-});
-
-test("index options chart the index", () => {
-  assert.equal(indexSymbol("SPXW"), "I:SPX");
-  assert.equal(indexSymbol("SPY"), null);
 });
