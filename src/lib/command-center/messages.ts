@@ -12,7 +12,17 @@ export type CommandMessage = {
   images: string[];
   files: number;
   at: string;
+  /** What this answers. */
+  re?: { author: string; text: string };
+  reactions?: Reaction[];
 };
+/** `id` is set for the server's own emoji. */
+export type Reaction = { name: string; id: string | null; count: number };
+export type Extras = Map<string, { reactions: Reaction[]; re: { author: string; text: string } | null }>;
+
+/** Replies written on the site arrive as a quoted line, because a webhook can't reply. Read it back. */
+const QUOTE = /^> \*\*(.{1,40}?):\*\* (.{1,200})\n([\s\S]+)$/;
+export const quoteFor = (author: string, text: string) => `> **${author.replace(/[*\n]/g, "")}:** ${text.replace(/\s+/g, " ").trim().slice(0, 140) || "a picture"}\n`;
 
 /** Discord's markup as plain text. Links stay as links; the page turns them into real ones. */
 export function plainText(content: string): string {
@@ -35,10 +45,14 @@ const isImage = (a: { name: string; content_type?: string }) => (a.content_type 
 const TYPED = /^\s*(bto|stc)\s/i;
 
 /** Posts oldest first → what the chat column shows. */
-export function toMessages(posts: StoredPost[], channel: CommandChannel): CommandMessage[] {
+export function toMessages(posts: StoredPost[], channel: CommandChannel, extras?: Extras): CommandMessage[] {
   const out: (CommandMessage & { typed: boolean })[] = [];
-  for (const p of posts) {
-    if (isBotNoise(p)) continue;
+  for (const raw of posts) {
+    if (isBotNoise(raw)) continue;
+    const quoted = raw.content.match(QUOTE);
+    const p = quoted ? { ...raw, content: quoted[3] } : raw;
+    const x = extras?.get(p.id);
+    const re = quoted ? { author: quoted[1], text: quoted[2] } : x?.re ? { author: x.re.author, text: plainText(x.re.text).replace(/\s+/g, " ").slice(0, 140) } : null;
     const trades = channel.trader ? parsePost(p, channel) : [];
     if (isAlertBot(p.author) && trades.length) {
       // The bot repeats what the trader just typed. Keep the trader's post, with the bot's numbers.
@@ -53,7 +67,7 @@ export function toMessages(posts: StoredPost[], channel: CommandChannel): Comman
     const text = plainText(typed ? p.content.split("\n").filter((l) => !parsePost({ ...p, content: l }, channel).length).join("\n") : trades.length ? (trades.find((t) => t.note)?.note ?? "") : p.content);
     const images = p.attachments.filter(isImage).map((a) => a.url).filter((u) => u.startsWith("https://"));
     if (!text && !trades.length && !p.attachments.length) continue;
-    out.push({ id: p.id, author: p.author, text: text.slice(0, 2000), trades, images, files: p.attachments.length - images.length, at: p.at, typed });
+    out.push({ id: p.id, author: p.author, text: text.slice(0, 2000), trades, images, files: p.attachments.length - images.length, at: p.at, ...(re && { re }), ...(x?.reactions.length && { reactions: x.reactions }), typed });
   }
   return out.map(({ typed: _t, ...m }) => m);
 }

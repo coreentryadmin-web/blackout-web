@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { CommandChannel } from "@/lib/command-center/channels";
-import type { CommandMessage } from "@/lib/command-center/messages";
+import { quoteFor, type CommandMessage } from "@/lib/command-center/messages";
 import { MAX_MESSAGE, MAX_NAME, cleanName } from "@/lib/command-center/outgoing";
 import s from "./CommandCenter.module.css";
 
@@ -21,15 +21,22 @@ type Props = {
   channel: CommandChannel;
   /** Put in front of the message, so people reading in Discord know which trade is meant. */
   about?: string;
-  messages: CommandMessage[] | undefined; onSent: () => void; onSubmit: () => void;
+  messages: CommandMessage[] | undefined;
+  /** The message being answered. */
+  quote?: { author: string; text: string } | null;
+  onQuoteDone?: () => void; onSent: () => void; onSubmit: () => void;
 };
 
-export function Composer({ channel, about, messages, onSent, onSubmit }: Props) {
+export function Composer({ channel, about, quote, onQuoteDone, messages, onSent, onSubmit }: Props) {
   const field = useId();
   const [sending, setSending] = useState<Outgoing[]>([]);
   const [name, setName] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const nameBox = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (quote) box.current?.focus();
+  }, [quote]);
   const [draftName, setDraftName] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -115,9 +122,12 @@ export function Composer({ channel, about, messages, onSent, onSubmit }: Props) 
 
   const submit = async (as = name) => {
     if (!text.trim()) return;
-    const body = about ? `$${about}: ${text.trim()}` : text.trim();
+    const body = (quote ? quoteFor(quote.author, quote.text) : "") + (about ? `$${about}: ${text.trim()}` : text.trim());
     if (!as) return setNaming(true);
-    if (await send(body, undefined, as)) setText("");
+    if (await send(body, undefined, as)) {
+      setText("");
+      onQuoteDone?.();
+    }
   };
 
   if (naming)
@@ -148,7 +158,7 @@ export function Composer({ channel, about, messages, onSent, onSubmit }: Props) 
         <ul className={s.outgoing} aria-live="polite">
           {outgoing.map((m) => (
             <li key={m.id}>
-              <span>{m.text}</span>
+              <span>{m.text.replace(/^> .*\n/, "")}</span>
               {m.failed ? (
                 <button type="button" className={s.link} onClick={() => void send(m.text, m.id)}>
                   Not sent. Try again
@@ -161,15 +171,26 @@ export function Composer({ channel, about, messages, onSent, onSubmit }: Props) 
         </ul>
       )}
       {problem && <p className={s.problem} role="alert">{problem}</p>}
+      {quote && (
+        <div className={s.quoting}>
+          <span>
+            Replying to <strong>{quote.author}</strong>: {quote.text || "a picture"}
+          </span>
+          <button type="button" className={s.link} onClick={onQuoteDone}>
+            Cancel
+          </button>
+        </div>
+      )}
       <div className={s.row}>
         <label className={s.sr} htmlFor={`cc-message-${field}`}>
           {about ? `Message about ${about}` : `Message ${channel.name}`}
         </label>
         <textarea
+          ref={box}
           id={`cc-message-${field}`}
           rows={1}
           value={text}
-          maxLength={MAX_MESSAGE - (about ? about.length + 3 : 0)}
+          maxLength={MAX_MESSAGE - (about ? about.length + 3 : 0) - (quote ? 200 : 0)}
           placeholder={about ? "Write about this trade" : `Message ${channel.name}`}
           onChange={(e) => {
             setText(e.target.value);

@@ -3,16 +3,24 @@ import { discordGet, guildId, toStored, type RawMessage } from "@/lib/discord-in
 import { ensureDiscordTables, upsertDiscordMessages } from "@/lib/discord-index/store";
 import { CLOSE_MIN, OPEN_MIN, etMinutes } from "./bars";
 import { COMMAND_CHANNELS, type CommandChannel } from "./channels";
+import { redisSubscribe } from "@/lib/redis-pubsub";
+import { notifyNewTrades } from "./alerts";
+import { startGateway, type Gateway } from "./gateway";
+import { holdLease } from "./lease";
 import { fetchMarks, type Mark } from "./marks";
-import { buildSnapshot, publishSnapshot, type Snapshot } from "./snapshot";
+import type { Extras } from "./messages";
+import { POKE, buildSnapshot, publishSnapshot, type Snapshot } from "./snapshot";
 
 /**
- * The page's own fast import, on the market-worker. The general importer visits all channels once a
- * minute and only ever asks for new posts. Traders here post by the second, and one of them edits a
- * single post from ENTRY to CLOSED, so this re-reads the latest page of each Command Center channel
- * every few seconds and applies new, edited and deleted posts.
+ * The page's own import. Discord tells us the moment something happens in a channel (gateway.ts) and
+ * this reads that channel's latest page right away, applying new, edited and deleted posts. A slower
+ * sweep of every channel catches anything the live connection missed, and is all there is without it.
+ *
+ * It runs in its own small process (src/worker/command-center.ts). The market-worker keeps a standby
+ * that takes over when that process stops renewing its lease.
  */
-const POLL_MS = 7_000;
+const SWEEP_MS = 7_000;
+const SWEEP_LIVE_MS = 30_000;
 const PAGE = 50;
 const HISTORY_PAGES = 4;
 const MARK_MS = 60_000;
@@ -25,7 +33,20 @@ const names = new Map<string, string>();
 
 const linkExpiry = (m: RawMessage) =>
   Math.min(...(m.attachments ?? []).map((a) => parseInt(new URL(a.url).searchParams.get("ex") ?? "", 16) * 1000 || Infinity), Infinity);
-const print = (m: RawMessage) => JSON.stringify([m.content, m.edited_timestamp, m.embeds?.map((e) => [e.title, e.description, e.fields]), m.attachments?.map((a) => a.filename)]);
+const print = (m: RawMessage) => JSON.stringify([m.content, m.edited_timestamp, m.embeds?.map((e) => [e.title, e.description, e.fields]), m.attachments?.map((a) => a.filename), m.reactions?.map((x) => [x.emoji.name, x.count]), m.referenced_message?.id]);
+
+/** Reactions and replies, kept in memory: they are only shown on recent posts, which every start re-reads. */
+const extras: Extras = new Map();
+function remember(m: RawMessage): void {
+  const re = m.referenced_message;
+  const reactions = (m.reactions ?? []).flatMap((x) => (x.emoji.name ? [{ name: x.emoji.name, id: x.emoji.id, count: x.count }] : []));
+  if (!re && !reactions.length) extras.delete(m.id);
+  else
+    extras.set(m.id, {
+      reactions: reactions.sort((a, b) => b.count - a.count).slice(0, 6),
+      re: re ? { author: re.author.global_name || re.author.username, text: toStored(re, "", "").content.slice(0, 200) } : null,
+    });
+}
 
 async function channelName(c: CommandChannel): Promise<string> {
   const known = names.get(c.id);
@@ -44,6 +65,7 @@ async function save(c: CommandChannel, msgs: RawMessage[]): Promise<number> {
   if (!changed.length) return 0;
   const name = await channelName(c);
   await upsertDiscordMessages(changed.map((m) => toStored(m, name, guildId())));
+  for (const m of changed) remember(m);
   for (const m of changed) seen.set(m.id, { print: print(m), linkUntil: linkExpiry(m) });
   return changed.length;
 }
@@ -59,13 +81,16 @@ async function dropDeleted(c: CommandChannel, msgs: RawMessage[], askedAt: numbe
       RETURNING id`,
     [c.id, String(sorted[0]), String(sorted[sorted.length - 1]), new Date(askedAt - 30_000).toISOString(), ids]
   );
-  for (const x of r.rows) seen.delete(x.id);
+  for (const x of r.rows) {
+    seen.delete(x.id);
+    extras.delete(x.id);
+  }
   return r.rows.length;
 }
 
 const lastIds = new Map<string, string>();
 
-export async function syncChannelPage(c: CommandChannel): Promise<number> {
+async function syncChannelPage(c: CommandChannel): Promise<number> {
   const askedAt = Date.now();
   const r = await discordGet<RawMessage[]>(`/channels/${c.id}/messages?limit=${PAGE}`);
   if (!r.body?.length) return 0;
@@ -92,9 +117,9 @@ async function history(c: CommandChannel): Promise<void> {
 }
 
 let marks: Record<string, Mark> = {};
-let marksAt = 0;
 let marksFor = "";
 let last: Snapshot | null = null;
+let known: Set<string> | null = null;
 
 function marketOpen(now: number): boolean {
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now);
@@ -103,72 +128,146 @@ function marketOpen(now: number): boolean {
   return !/Sat|Sun/.test(day) && m >= OPEN_MIN && m < CLOSE_MIN + 30;
 }
 
+const openIds = (s: Snapshot) => s.trades.filter((t) => t.status === "open").map((t) => t.id).join();
+const why = (e: unknown) => (e instanceof Error ? e.message : e);
+
 async function refresh(): Promise<void> {
-  last = await buildSnapshot(marks);
-  const open = last.trades.filter((t) => t.status === "open").map((t) => t.id).join();
-  const now = Date.now();
-  if (open !== marksFor || (marketOpen(now) && now - marksAt > MARK_MS)) {
-    // Publish first: a new alert must not wait for its price.
-    await publishSnapshot(last);
-    marks = await fetchMarks(last.trades);
-    marksAt = now;
-    marksFor = open;
-    last = await buildSnapshot(marks);
-  }
+  last = await buildSnapshot(marks, extras);
   await publishSnapshot(last);
+  const before = known;
+  known = new Set(last.trades.map((t) => t.id));
+  // Everything found on the first look is old news.
+  if (before) void notifyNewTrades(last.trades.filter((t) => !before.has(t.id))).catch((e) => console.warn("[command-center] alerts:", why(e)));
+  if (openIds(last) !== marksFor) void price();
 }
 
-let busy = false;
-let again = false;
-
-async function tick(): Promise<void> {
-  if (busy) {
-    again = true;
-    return;
+let pricing = false;
+/** Prices are fetched on the side: a new alert never waits for them. */
+async function price(): Promise<void> {
+  if (pricing || !last || !leading) return;
+  pricing = true;
+  try {
+    marksFor = openIds(last);
+    marks = await fetchMarks(last.trades);
+    want();
+  } catch (e) {
+    console.warn("[command-center] prices:", why(e));
+  } finally {
+    pricing = false;
   }
+}
+
+const dirty = new Set<string>();
+let wanted = false;
+let busy = false;
+/** When the work last completed. The worker's health check reads it. */
+let doneAt = Date.now();
+export const laneDoneAt = () => doneAt;
+
+async function pump(): Promise<void> {
+  if (busy || !leading) return;
   busy = true;
   try {
-    let changed = 0;
-    for (let i = 0; i < COMMAND_CHANNELS.length; i += 3) {
-      const got = await Promise.all(
-        COMMAND_CHANNELS.slice(i, i + 3).map((c) =>
-          syncChannelPage(c).catch((e) => {
-            console.warn(`[command-center] ${c.name} not refreshed:`, e instanceof Error ? e.message : e);
-            return 0;
-          })
-        )
-      );
-      changed += got.reduce((a, b) => a + b, 0);
-    }
-    // Nothing new: still publish now and then, so the page can tell "quiet" from "stopped".
-    if (changed || again || !last || Date.now() - Date.parse(last.at) > 20_000) {
-      again = false;
-      await refresh();
+    while (leading && (dirty.size || wanted)) {
+      const now = COMMAND_CHANNELS.filter((c) => dirty.has(c.id));
+      dirty.clear();
+      let changed = wanted;
+      wanted = false;
+      for (let i = 0; i < now.length; i += 3) {
+        const got = await Promise.all(
+          now.slice(i, i + 3).map((c) =>
+            syncChannelPage(c).catch((e) => {
+              console.warn(`[command-center] ${c.name} not refreshed:`, why(e));
+              return 0;
+            })
+          )
+        );
+        changed ||= got.some(Boolean);
+      }
+      // Nothing new: still publish now and then, so the page can tell "quiet" from "stopped".
+      if (changed || !last || Date.now() - Date.parse(last.at) > 20_000) await refresh();
+      doneAt = Date.now();
     }
   } catch (e) {
-    console.warn("[command-center] lane failed:", e instanceof Error ? e.message : e);
+    console.warn("[command-center] lane failed:", why(e));
+    wanted = true;
   } finally {
     busy = false;
   }
 }
 
-/** Ask for a new snapshot right away, e.g. after the site sent a message. */
-export function nudgeLane(): void {
-  again = true;
-  void tick();
+/** Build a new snapshot soon. */
+function want(): void {
+  wanted = true;
+  void pump();
+}
+/** Something happened in this channel. Others are ignored. */
+export function touchChannel(id: string): void {
+  if (!COMMAND_CHANNELS.some((c) => c.id === id)) return;
+  dirty.add(id);
+  void pump();
+}
+
+let leading = false;
+/** Only the leader reads Discord and posts to it. */
+export const isLeading = () => leading;
+let gateway: Gateway | null = null;
+let sweptAt = 0;
+let caughtUp = false;
+
+async function lead(): Promise<void> {
+  console.log("[command-center] leading");
+  gateway = startGateway(touchChannel, () => {
+    // Just (re)connected: whatever happened in between was missed.
+    sweptAt = 0;
+  });
+  await ensureDiscordTables().catch(() => {});
+  if (caughtUp) return;
+  caughtUp = true;
+  sweep();
+  for (const c of COMMAND_CHANNELS.filter((x) => x.trader)) {
+    if (!leading) {
+      caughtUp = false;
+      return;
+    }
+    await history(c).catch((e) => console.warn(`[command-center] ${c.name} history:`, why(e)));
+  }
+  want();
+}
+
+function sweep(): void {
+  sweptAt = Date.now();
+  for (const c of COMMAND_CHANNELS) dirty.add(c.id);
+  void pump();
 }
 
 let started = false;
-/** Ingest worker only. No-op without DISCORD_BOT_TOKEN. */
-export function ensureCommandCenterLane(): void {
+/** `primary`: the dedicated worker. Anything else only stands by. No-op without DISCORD_BOT_TOKEN. */
+export function ensureCommandCenterLane(primary = false): void {
   if (started || !process.env.DISCORD_BOT_TOKEN?.trim()) return;
   started = true;
-  console.log("[command-center] fast lane started");
-  void (async () => {
-    await ensureDiscordTables().catch(() => {});
-    await tick();
-    for (const c of COMMAND_CHANNELS.filter((x) => x.trader)) await history(c).catch((e) => console.warn(`[command-center] ${c.name} history:`, e instanceof Error ? e.message : e));
-    again = true;
-    setInterval(() => void tick(), POLL_MS).unref?.();
-  })();
+  console.log(`[command-center] lane ready (${primary ? "primary" : "standby"})`);
+  // A member tapped "I'm in" or liked something on the site.
+  void redisSubscribe(POKE, () => leading && want());
+  const lease = async () => {
+    const mine = await holdLease(primary);
+    if (mine === leading) return;
+    leading = mine;
+    if (mine) void lead();
+    else {
+      console.log("[command-center] standing by");
+      gateway?.stop();
+      gateway = null;
+    }
+  };
+  void lease();
+  setInterval(() => void lease().catch((e) => console.warn("[command-center] lease:", why(e))), 5_000);
+  setInterval(() => {
+    if (!leading) return;
+    if (Date.now() - sweptAt >= (gateway?.live() ? SWEEP_LIVE_MS : SWEEP_MS)) sweep();
+    else if (last && Date.now() - Date.parse(last.at) > 20_000) want();
+    // A failed pass leaves work behind; pick it up again.
+    else if (dirty.size || wanted) void pump();
+  }, 1_000);
+  setInterval(() => marketOpen(Date.now()) && void price(), MARK_MS);
 }

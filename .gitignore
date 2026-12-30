@@ -72,3 +72,4 @@ public/x-intel/captures/
 # payload, not this file. Tracking it meant six no-op "chore: commit stray placeholder" PRs
 # (#3087, #3113, #3132) for an empty file with nothing to say.
 docs/auto/data-correctness-*.md
+/dist

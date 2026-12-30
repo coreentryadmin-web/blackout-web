@@ -9,7 +9,8 @@ import { ChatColumn, TradeRoom } from "./ChatColumn";
 import { Stage } from "./Stage";
 import { OpenRow, ResultRow } from "./TradeCard";
 import { ago, change, contract, etTime, today } from "./format";
-import { useFeed, useNow, useStored } from "./useFeed";
+import { PhoneAlerts } from "./PhoneAlerts";
+import { useFeed, useNow, useStored, useTaps } from "./useFeed";
 import s from "./CommandCenter.module.css";
 
 const id = (name: string) => COMMAND_CHANNELS.find((c) => c.name === name)!.id;
@@ -68,7 +69,8 @@ function Deck() {
   const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
   const [room, setRoom] = useState<"trade" | "chat">("trade");
   const [who, setWho] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  // A notification links straight to its trade.
+  const [picked, setPicked] = useState<string | null>(() => new URLSearchParams(window.location.search).get("trade"));
   const [showGone, setShowGone] = useState(false);
   const [tab, setTab] = useState<"alerts" | "chat">("alerts");
   const [target, setTarget] = useState<{ channel: string; id: string } | null>(null);
@@ -76,6 +78,7 @@ function Deck() {
   const [focus, setFocus] = useState<string | null>(null);
   const { feed, failed, reload } = useFeed(columns, focus);
   const now = useNow(15_000);
+  const taps = useTaps(feed);
   const audio = useRef<AudioContext | null>(null);
   const board = useRef<HTMLElement>(null);
 
@@ -179,6 +182,8 @@ function Deck() {
           <strong>{etTime(now)} ET</strong> {session(now)}
         </p>
         {(failed || late) && feed && <p className={s.late}>{failed ? "Connection lost." : "Updates have stopped."} Last updated {etTime(feed.at)}.</p>}
+        <span className={s.gap} />
+        <PhoneAlerts muted={muted} />
         <button
           type="button"
           className={s.sound}
@@ -245,7 +250,7 @@ function Deck() {
             <strong>{arrived.trader}</strong> just alerted {contract(arrived)}
           </button>
         )}
-        {stage && <Stage trade={stage} mark={feed?.marks[stage.id]} now={now} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
+        {stage && <Stage trade={stage} mark={feed?.marks[stage.id]} now={now} taps={taps} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
         {!feed && <p className={s.empty}>{failed ? "Alerts couldn't load. Trying again." : "Loading alerts"}</p>}
         {feed && !stage && trader && <p className={s.empty}>No trades written out in the last 45 days. {trader.trader}&apos;s posts are in the chat.</p>}
 
@@ -296,7 +301,7 @@ function Deck() {
             </button>
           </div>
         )}
-        {stage && (wide || room === "trade") && <TradeRoom trade={stage} messages={feed?.about?.id === stage.id ? feed.about.messages : undefined} failed={failed} now={now} onSent={reload} />}
+        {stage && (wide || room === "trade") && <TradeRoom trade={stage} trades={trades} taps={taps} messages={feed?.about?.id === stage.id ? feed.about.messages : undefined} failed={failed} now={now} onSent={reload} />}
         {(wide || room === "chat" || !stage) &&
           shownColumns.map((c, i) => (
             <ChatColumn
@@ -307,6 +312,8 @@ function Deck() {
               failed={failed}
               now={now}
               target={target?.channel === c ? target : null}
+              trades={trades}
+              taps={taps}
               onChange={(to) => setColumns((p) => p.map((x, j) => (j === i ? to : x)))}
               onClose={wide && columns.length > 1 ? () => setColumns((p) => p.filter((x) => x !== c)) : undefined}
               onSent={reload}

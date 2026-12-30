@@ -37,8 +37,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 /** Prompt for permission, subscribe via the SW, and persist server-side. No-op if unconfigured. */
-export async function subscribeToPush(): Promise<PushResult> {
-  const key = vapidPublicKey();
+export async function subscribeToPush(key = vapidPublicKey()): Promise<PushResult> {
   if (!key) return { ok: false, reason: "unconfigured" };
   if (!pushSupported()) return { ok: false, reason: "unsupported" };
 

@@ -7,6 +7,7 @@
  * tree root so SIGTERM from ECS propagates normally.
  */
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.WORKER_BOOT_HOST || "127.0.0.1";
@@ -34,6 +35,8 @@ const childEnv = {
   PROCESS_ROLE: process.env.PROCESS_ROLE || "ingest",
   EAGER_DATA_SOCKETS: "1",
   REPLICA_COUNT: process.env.REPLICA_COUNT || "1",
+  // Logs what the server was doing whenever it stops answering.
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --require ${fileURLToPath(new URL("./freeze-recorder.cjs", import.meta.url))}`.trim(),
 };
 
 const child = spawn("node", ["server.js"], {

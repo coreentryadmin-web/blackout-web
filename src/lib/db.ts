@@ -2936,6 +2936,8 @@ async function runMigrations(): Promise<void> {
 
 export async function ensureSchema(): Promise<void> {
   if (!dbConfigured()) return;
+  // The Command Center worker creates its own few tables. The site's schema is the web tier's job.
+  if (process.env.DB_SKIP_MIGRATIONS === "1") return;
   try {
     if (!schemaReady) schemaReady = runMigrations();
     await schemaReady;
