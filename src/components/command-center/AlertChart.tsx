@@ -74,7 +74,7 @@ export function AlertChart({ alert }: { alert: CommandAlert }) {
   return (
     <div>
       <div className={s.chart}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${alert.ticker} price on ${day}, 5-minute candles`}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`${alert.ticker} price on ${day}, 5-minute candles`}>
           <path d="M0 75H960M0 150H960M0 225H960" className={s.gridline} />
           <path d={view.wick} className={s.wick} />
           <path d={view.down} className={s.down} />

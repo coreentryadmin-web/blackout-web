@@ -67,6 +67,10 @@ export function ensureDataSockets() {
     void import("@/lib/discord-index/ingest")
       .then(({ ensureDiscordIndexer }) => ensureDiscordIndexer())
       .catch((err) => console.warn("[init-data-sockets] Discord indexer init failed (non-fatal):", err));
+    // Command Center: posts messages typed on the site into Discord.
+    void import("@/lib/command-center/sender")
+      .then(({ ensureCommandCenterSender }) => ensureCommandCenterSender())
+      .catch((err) => console.warn("[init-data-sockets] Command Center sender init failed (non-fatal):", err));
   }
 
   if (shouldRunVectorBeadRecorder()) {

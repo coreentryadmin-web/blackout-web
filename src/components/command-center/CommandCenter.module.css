@@ -107,7 +107,10 @@
 .chart svg {
   display: block;
   width: 100%;
-  height: auto;
+  height: clamp(180px, 36svh, 420px);
+}
+.chart path {
+  vector-effect: non-scaling-stroke;
 }
 .gridline {
   stroke: #3a3420;
@@ -160,7 +163,7 @@
 .chartEmpty {
   display: grid;
   place-items: center;
-  aspect-ratio: 960 / 320;
+  height: clamp(200px, 38svh, 440px);
   color: var(--muted);
   text-align: center;
 }
@@ -316,6 +319,95 @@
   font-size: 16px;
   font-weight: 800;
 }
+.composer {
+  padding: 12px 20px 18px;
+  border-top: 1px solid var(--line);
+}
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.root .composer textarea,
+.root .composer input {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #5a543c;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.root .composer textarea {
+  max-height: 160px;
+  resize: none;
+  field-sizing: content;
+}
+.composer ::placeholder {
+  color: #a39d86;
+  opacity: 1;
+}
+.root .send {
+  flex: none;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 4px;
+  background: var(--glass);
+  color: var(--glass-text);
+  font-size: 16px;
+  font-weight: 800;
+}
+.root .send:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.nameLabel {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--soft);
+}
+.as {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.root .link {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mustard);
+  font-weight: 700;
+}
+.problem {
+  margin: 0 0 8px;
+  color: #ffc2a3;
+}
+.outgoing {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.outgoing li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--soft);
+}
+.outgoing span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .empty {
   margin: 28px 0;
   color: var(--soft);
@@ -354,6 +446,9 @@
   }
 }
 @media (max-width: 640px) {
+  .chart svg {
+    height: 26svh;
+  }
   .hero {
     padding: 18px 16px 12px;
   }
