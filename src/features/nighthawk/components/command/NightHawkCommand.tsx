@@ -406,49 +406,6 @@ export function NightHawkCommand() {
       </div>
 
       <div className="nhc-cols">
-        <div>
-      <div className="nhc-boardwrap">
-        <div className="nhc-pan">
-          <div className="nhc-tabs nhc-mono" role="tablist">
-            {(["all", "open", "watch", "closed", "passed"] as Tab[]).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={`nhc-tab${tab === t ? " nhc-on" : ""}`} onClick={() => setTab(t)}>
-                {t.toUpperCase()}
-                <b>{counts[t]}</b>
-              </button>
-            ))}
-          </div>
-          <div className="nhc-plays">
-            {tab === "passed" && shown.length > 0 && rows.length === 0 ? (
-              <p className="nhc-lead">
-                No plays today. Night Hawk only prints one when every check agrees, and these didn&apos;t make it.
-              </p>
-            ) : null}
-            {tab === "passed" ? shown.map((r) => <PassedRow key={key(r)} r={r} sel={selected ? key(selected) === key(r) : false} onSel={() => setSelKey(key(r))} />) : null}
-            {(tab === "passed" ? [] : shown).map((r) => (
-              <PlayRowView key={key(r)} r={r} why={whyBy.get(r.ticker) ?? null} sel={selected ? key(selected) === key(r) : false} onSel={() => setSelKey(key(r))} />
-            ))}
-            {shown.length === 0 ? (
-              <div className="nhc-none">
-                <b>{board ? "No plays here yet" : "Loading plays…"}</b>
-                <p>
-                  Night Hawk scans the whole market every couple of minutes during the session. A 0DTE play only prints when flow,
-                  gamma and every risk check agree.
-                </p>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        <div className="nhc-pan">
-          <div className="nhc-ph nhc-mono">
-            <b>PLAY BREAKDOWN</b>
-            <div className="nhc-r">{selected ? <span className="nhc-pill">{selected.status === "SKIP" ? "PASSED" : selected.status}</span> : null}</div>
-          </div>
-          <Detail r={selected} why={selected ? whyBy.get(selected.ticker) ?? null : null} />
-        </div>
-      </div>
-
-      <RunnerHunt />
-        </div>
       <div className="nhc-main">
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
@@ -524,6 +481,49 @@ export function NightHawkCommand() {
         </div>
       </div>
 
+        <div>
+      <div className="nhc-boardwrap">
+        <div className="nhc-pan">
+          <div className="nhc-tabs nhc-mono" role="tablist">
+            {(["all", "open", "watch", "closed", "passed"] as Tab[]).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className={`nhc-tab${tab === t ? " nhc-on" : ""}`} onClick={() => setTab(t)}>
+                {t.toUpperCase()}
+                <b>{counts[t]}</b>
+              </button>
+            ))}
+          </div>
+          <div className="nhc-plays">
+            {tab === "passed" && shown.length > 0 && rows.length === 0 ? (
+              <p className="nhc-lead">
+                No plays today. Night Hawk only prints one when every check agrees, and these didn&apos;t make it.
+              </p>
+            ) : null}
+            {tab === "passed" ? shown.map((r) => <PassedRow key={key(r)} r={r} sel={selected ? key(selected) === key(r) : false} onSel={() => setSelKey(key(r))} />) : null}
+            {(tab === "passed" ? [] : shown).map((r) => (
+              <PlayRowView key={key(r)} r={r} why={whyBy.get(r.ticker) ?? null} sel={selected ? key(selected) === key(r) : false} onSel={() => setSelKey(key(r))} />
+            ))}
+            {shown.length === 0 ? (
+              <div className="nhc-none">
+                <b>{board ? "No plays here yet" : "Loading plays…"}</b>
+                <p>
+                  Night Hawk scans the whole market every couple of minutes during the session. A 0DTE play only prints when flow,
+                  gamma and every risk check agree.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <div className="nhc-pan">
+          <div className="nhc-ph nhc-mono">
+            <b>PLAY BREAKDOWN</b>
+            <div className="nhc-r">{selected ? <span className="nhc-pill">{selected.status === "SKIP" ? "PASSED" : selected.status}</span> : null}</div>
+          </div>
+          <Detail r={selected} why={selected ? whyBy.get(selected.ticker) ?? null : null} />
+        </div>
+      </div>
+
+      <RunnerHunt />
+        </div>
       </div>
     </div>
   );

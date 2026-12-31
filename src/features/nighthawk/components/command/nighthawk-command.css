@@ -52,6 +52,6 @@
 .nhc .nhc-thesis ul{margin:8px 0 0;padding:0 0 0 18px;list-style:disc;display:grid;gap:6px;font-size:14px;line-height:1.5;color:rgba(255,255,255,.88)}
 .nhc .nhc-tabs{flex-wrap:wrap}
 .nhc .nhc-boardwrap{align-items:start}
-/* a wide screen puts the radar beside the plays instead of under them */
-@media (min-width:2000px){.nhc .nhc-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}.nhc .nhc-cols>.nhc-main{grid-template-columns:1fr}.nhc .nhc-rwrap{margin:0 auto;width:100%}}
+/* a wide screen puts the radar beside the plays instead of above them */
+@media (min-width:2000px){.nhc .nhc-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}.nhc .nhc-cols>.nhc-main{grid-template-columns:1fr}.nhc .nhc-rwrap{margin:0 auto;width:100%}}
 .nhc .nhc-tile .nhc-row{letter-spacing:0;white-space:nowrap}
