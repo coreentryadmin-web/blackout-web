@@ -3,6 +3,12 @@
 
   background: var(--sky) no-repeat #0b0a07;
 }
+/* the site's own menu bar, on this page only */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- CSS Modules */
+:global(body):has(.page) :global(.nav-surface) {
+  border-color: transparent;
+  background: linear-gradient(180deg, #5c4a1c, #493b18);
+}
 @media (min-width: 1101px) {
   .page {
     --nav-offset: 62px;
@@ -285,6 +291,8 @@
 }
 .traderText strong {
   font-size: 18px;
+  line-height: 1.2;
+  white-space: normal;
 }
 .trader[data-small] strong {
   font-size: 15px;
@@ -517,7 +525,12 @@
   line-height: 34px;
   white-space: nowrap;
 }
-.dayBar[data-wide] span {
+.dayBar[data-name="left"] span {
+  right: 100%;
+  left: auto;
+  margin: 0 6px 0 0;
+}
+.dayBar[data-name="on"] span {
   left: 0;
   background: none;
   color: #0b0a07;
@@ -538,7 +551,7 @@
 .dayBar[data-kind="open"] span {
   line-height: 30px;
 }
-.root .dayBar[data-kind="open"][data-wide] span {
+.root .dayBar[data-kind="open"][data-name="on"] span {
   color: var(--up);
 }
 .root .dayBar:hover {

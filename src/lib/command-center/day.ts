@@ -29,11 +29,18 @@ const LENGTH = CLOSE_MIN - OPEN_MIN;
 /** How far through the trading day, 0 to 100. Early and late posts sit at the edges. */
 export const along = (iso: string | number) => (Math.min(LENGTH, Math.max(0, etMinutes(new Date(iso).getTime()) - OPEN_MIN)) / LENGTH) * 100;
 
-export type Bar = { trade: Trade; from: number; to: number; open: boolean };
-export type TraderDay = { channel: string; trader: string; lanes: Bar[][] };
-
 /** The room a name needs, as a share of the day's width. */
 export const LABEL = 28;
+
+export type Bar = { trade: Trade; from: number; to: number; open: boolean };
+/** Where a bar's name goes: on it, or beside it, on the left when it ended too late for the right. */
+export const nameAt = (b: Pick<Bar, "from" | "to">, label = LABEL): "on" | "right" | "left" => (b.to - b.from >= label ? "on" : b.to + label <= 100 ? "right" : "left");
+const room = (b: Bar, label: number): [number, number] => {
+  const at = nameAt(b, label);
+  return [at === "left" ? b.from - label : b.from, at === "right" ? b.to + label : b.to];
+};
+export type TraderDay = { channel: string; trader: string; lanes: Bar[][] };
+
 /** Each trader's day as rows of bars from buy to sell. `label`: see LABEL. */
 export function traderDays(trades: Trade[], day: string, label = LABEL): TraderDay[] {
   const out = new Map<string, TraderDay>();
@@ -49,8 +56,8 @@ export function traderDays(trades: Trade[], day: string, label = LABEL): TraderD
   for (const b of items) {
     const g = out.get(b.trade.channel_id) ?? { channel: b.trade.channel_id, trader: b.trade.trader, lanes: [] };
     out.set(g.channel, g);
-    const ends = (l: Bar[]) => Math.max(...l.map((x) => (x.to - x.from >= label ? x.to : x.to + label)));
-    const lane = g.lanes.find((l) => ends(l) <= b.from);
+    const free = (l: Bar[]) => l.every((x) => room(x, label)[1] <= room(b, label)[0] || room(b, label)[1] <= room(x, label)[0]);
+    const lane = g.lanes.find(free);
     if (lane) lane.push(b);
     else g.lanes.push([b]);
   }

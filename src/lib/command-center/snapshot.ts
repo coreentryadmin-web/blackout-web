@@ -95,7 +95,8 @@ export async function buildSnapshot(marks: Record<string, Mark>, extras?: Extras
     if (c.trader) {
       const mine = posts.get(c.id) ?? [];
       trades.push(...buildTrades(mine, c));
-      const owner = mainPoster(mine);
+      // Someone quiet for longer than that still has their last posts here.
+      const owner = mainPoster(mine) ?? mainPoster(chat.get(c.id) ?? []);
       if (owner) face(c.id, owner);
     }
     const m = (messages[c.id] = toMessages(chat.get(c.id) ?? [], c, extras, faceKey));
