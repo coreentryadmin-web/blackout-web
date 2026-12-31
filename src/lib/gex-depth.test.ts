@@ -497,3 +497,17 @@ describe("wallMarkerRowIndex", () => {
     assert.equal(wallMarkerRowIndex(rungs, 760, 763, 0.5), -1);
   });
 });
+
+it("the ladder filters the chain once, however many levels it prices", () => {
+  let asked = 0;
+  class Counted extends Set<string> {
+    has(x: string) {
+      asked++;
+      return super.has(x);
+    }
+  }
+  const contracts = Array.from({ length: 50 }, (_, i) => ({ strike: 90 + i, expiry: "2027-01-15", openInterest: 10 + i, iv: 0.3, type: i % 2 ? ("call" as const) : ("put" as const) }));
+  const l = buildGexDepthLadder(contracts, 110, { todayYmd: "2026-12-31", expiries: new Counted(["2027-01-15"]) });
+  assert.ok(l.levels.length > 20);
+  assert.equal(asked, 50);
+});

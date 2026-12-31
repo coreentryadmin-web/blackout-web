@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sharedCacheGet, sharedCacheSet } from "@/lib/shared-cache";
+import { sharedCacheGet, sharedCacheSet, sharedCacheSetNx } from "@/lib/shared-cache";
 
 /**
  * One process at a time does the Discord work. The dedicated worker always wins. The standby steps in
@@ -23,6 +23,12 @@ export async function holdLease(primary: boolean): Promise<boolean> {
   const self = { id: me, primary };
   const d = decide(await sharedCacheGet<Lease>(KEY), self, missed);
   missed = d.missed;
+  // "Nothing there" can also mean this process was too busy to hear Redis answer. So a standby steps in
+  // only if Redis itself finds the lease free; it must never push out a worker that is doing its job.
+  if (d.take && !primary && missed > 0) {
+    missed = 0;
+    return sharedCacheSetNx(KEY, self, TTL_SEC);
+  }
   if (d.take) await sharedCacheSet(KEY, self, TTL_SEC);
   return d.take;
 }

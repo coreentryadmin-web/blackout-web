@@ -213,18 +213,26 @@ function positionSign(type: "call" | "put"): number {
   return type === "call" ? 1 : -1;
 }
 
+type Repriceable = DepthContract & { t: number; shares: number };
+
 /** Contracts that can actually be repriced. Anything unusable is dropped, never defaulted. */
 function usable(
   contracts: readonly DepthContract[],
   todayYmd: string,
   expiries?: ReadonlySet<string>
-): Array<DepthContract & { t: number; shares: number }> {
-  const out: Array<DepthContract & { t: number; shares: number }> = [];
+): Repriceable[] {
+  const out: Repriceable[] = [];
+  // A chain has thousands of contracts but only a few dozen expiries.
+  const years = new Map<string, number>();
   for (const c of contracts) {
     if (expiries && !expiries.has(c.expiry)) continue;
     if (!(c.strike > 0) || !(c.openInterest > 0) || !(c.iv > 0)) continue;
     if (c.type !== "call" && c.type !== "put") continue;
-    const t = yearsToExpiry(c.expiry, todayYmd);
+    let t = years.get(c.expiry);
+    if (t == null) {
+      t = yearsToExpiry(c.expiry, todayYmd);
+      years.set(c.expiry, t);
+    }
     if (!(t > 0)) continue; // settled or malformed — contributes no gamma
     const shares =
       Number.isFinite(c.sharesPerContract) && (c.sharesPerContract ?? 0) > 0
@@ -248,9 +256,14 @@ export function dealerDeltaShares(
   todayYmd: string,
   expiries?: ReadonlySet<string>
 ): number {
+  return deltaOf(usable(contracts, todayYmd, expiries), spot);
+}
+
+/** The ladder prices one book at about a hundred levels, so filtering it is done once, by the caller. */
+function deltaOf(live: readonly Repriceable[], spot: number): number {
   if (!(spot > 0)) return 0;
   let total = 0;
-  for (const c of usable(contracts, todayYmd, expiries)) {
+  for (const c of live) {
     total += positionSign(c.type) * bsDelta(spot, c.strike, c.t, c.iv, c.type) * c.openInterest * c.shares;
   }
   return total;
@@ -266,9 +279,13 @@ export function netDollarGammaAt(
   todayYmd: string,
   expiries?: ReadonlySet<string>
 ): number {
+  return gammaOf(usable(contracts, todayYmd, expiries), spot);
+}
+
+function gammaOf(live: readonly Repriceable[], spot: number): number {
   if (!(spot > 0)) return 0;
   let total = 0;
-  for (const c of usable(contracts, todayYmd, expiries)) {
+  for (const c of live) {
     total +=
       positionSign(c.type) * bsGamma(spot, c.strike, c.t, c.iv) * c.openInterest * c.shares * spot * spot * 0.01;
   }
@@ -319,14 +336,14 @@ export function buildGexDepthLadder(
   const deltaAt = (i: number): number => {
     const hit = deltaCache.get(i);
     if (hit != null) return hit;
-    const v = dealerDeltaShares(live, priceAt(i), opts.todayYmd, opts.expiries);
+    const v = deltaOf(live, priceAt(i));
     deltaCache.set(i, v);
     return v;
   };
 
   // Anchor BEFORE building, so every reported flow, gamma and cumulative is already on the
   // matrix's scale and nothing downstream has to remember to apply a factor.
-  const rawSpotGamma = netDollarGammaAt(live, spot, opts.todayYmd, opts.expiries);
+  const rawSpotGamma = gammaOf(live, spot);
   let calibrationFactor = 1;
   const anchor = opts.anchorNetGamma;
   if (
@@ -340,8 +357,7 @@ export function buildGexDepthLadder(
     if (ratio >= CALIBRATION_MIN && ratio <= CALIBRATION_MAX) calibrationFactor = ratio;
   }
 
-  const gammaAt = (price: number) =>
-    netDollarGammaAt(live, price, opts.todayYmd, opts.expiries) * calibrationFactor;
+  const gammaAt = (price: number) => gammaOf(live, price) * calibrationFactor;
 
   const levels: GexDepthLevel[] = [];
   /** Band midpoints + their gamma, used to locate the regime crossing on the same sampling grid. */
@@ -360,8 +376,9 @@ export function buildGexDepthLadder(
     // band's outer edge instead made `gamma` and `shares` describe different intervals, and the two
     // then disagreed on exactly one band per ticker — the one straddling the regime crossing, where
     // gamma changes sign partway across. Caught by the live harness on SPY and TSLA (31/32 bands).
-    levels.push({ price, shares, notional, cumulative: cumUp, direction: "flat", gamma: gammaAt(midPrice) });
-    mids.push({ price: midPrice, gamma: gammaAt(midPrice) });
+    const gamma = gammaAt(midPrice);
+    levels.push({ price, shares, notional, cumulative: cumUp, direction: "flat", gamma });
+    mids.push({ price: midPrice, gamma });
   }
   let cumDown = 0;
   const below: GexDepthLevel[] = [];
@@ -371,8 +388,9 @@ export function buildGexDepthLadder(
     const midPrice = price + stepUsd / 2;
     const notional = shares * midPrice;
     cumDown += notional;
-    below.push({ price, shares, notional, cumulative: cumDown, direction: "flat", gamma: gammaAt(midPrice) });
-    mids.push({ price: midPrice, gamma: gammaAt(midPrice) });
+    const gamma = gammaAt(midPrice);
+    below.push({ price, shares, notional, cumulative: cumDown, direction: "flat", gamma });
+    mids.push({ price: midPrice, gamma });
   }
 
   const all = [...below.reverse(), ...levels]; // ascending by price

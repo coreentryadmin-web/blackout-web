@@ -247,6 +247,12 @@ const nextConfig = {
         tls: false,
       };
     }
+    if (isServer && nextRuntime === "nodejs") {
+      // Optional speed-ups that `ws` looks for and does without. They aren't installed, and bundled in
+      // they became empty objects instead of a failed require, so `ws` called a mask() that isn't there
+      // and every longer frame threw. Left as real requires, they fail and `ws` uses its own code.
+      config.externals.push({ bufferutil: "commonjs bufferutil", "utf-8-validate": "commonjs utf-8-validate" });
+    }
     // EDGE runtime: src/instrumentation.ts is bundled for BOTH the node and edge
     // runtimes (instrumentationHook). Its error sink lazily reaches @/lib/db -> pg,
     // and pg imports Node built-ins (fs/path/stream/...) that don't exist on edge,
