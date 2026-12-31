@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { along, endDay, score, shownDay, traderDays } from "./day";
+import { along, endDay, nameAt, score, shownDay, traderDays } from "./day";
 import type { Trade } from "./trades";
 
 const at = (d: string, hm: string) => new Date(`${d}T${hm}:00-05:00`).toISOString();
@@ -26,6 +26,12 @@ test("before the bell, at weekends and on holidays the page shows the last day w
   assert.equal(shownDay(t, Date.parse(at("2026-12-31", "08:00"))), D);
   assert.equal(shownDay(t, Date.parse(at("2026-12-31", "09:31"))), "2026-12-31");
   assert.equal(shownDay(t, Date.parse(at("2027-01-01", "12:00"))), D);
+});
+
+test("a trade sold near the close has its name on the left, with room kept for it", () => {
+  assert.deepEqual([nameAt({ from: 10, to: 20 }), nameAt({ from: 90, to: 96 }), nameAt({ from: 0, to: 60 })], ["right", "left", "on"]);
+  const [d] = traderDays([T(D, "13:00", "14:55", 1), T(D, "15:30", "15:50", 1), T(D, "10:00", "10:20", 1)], D);
+  assert.deepEqual(d.lanes.map((l) => l.length), [2, 1]);
 });
 
 test("bars that would touch, or cover each other's names, go on separate rows", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LABEL, along, endDay, score, traderDays, won, type Bar } from "@/lib/command-center/day";
+import { along, endDay, nameAt, score, traderDays, won, type Bar } from "@/lib/command-center/day";
 import type { Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
 import { contract, etDay, etTime, longDay, pct } from "./format";
@@ -54,7 +54,7 @@ export function DayBoard({ trades, day, onPick }: { trades: Trade[]; day: string
         </div>
         {best && (
           <button type="button" onClick={() => onPick(best)}>
-            <Avatar name={best.trader} of={best.channel_id} size={104} />
+            <Avatar name={best.trader} of={best.channel_id} size={76} />
             <span>
               <small>Best trade, by {best.trader}</small>
               <strong>{contract(best)}</strong>
@@ -121,14 +121,13 @@ function Record({ trades, day }: { trades: Trade[]; day: string }) {
 
 function DayBar({ bar: b, day, onPick }: { bar: Bar; day: string; onPick: () => void }) {
   const t = b.trade;
-  const wide = b.to - b.from >= LABEL;
   const since = etDay(t.openedAt) === day ? etTime(t.openedAt) : "an earlier day";
   return (
     <button
       type="button"
       className={s.dayBar}
       data-kind={tint(t)}
-      data-wide={wide || undefined}
+      data-name={nameAt(b)}
       style={{ left: `${b.from}%`, width: `${Math.max(1.2, b.to - b.from)}%` }}
       aria-label={`${t.trader}, ${contract(t)}, bought ${since}, ${b.open ? "still open" : result(t)}`}
       title={`Bought ${since}${endDay(t) ? "" : ", still open"}`}

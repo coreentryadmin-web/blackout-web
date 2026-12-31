@@ -45,7 +45,7 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost, onBack }: Pr
       )}
       <div className={s.stageHead}>
         <div className={s.stageFace}>
-          <Avatar name={t.trader} of={t.channel_id} size={118} />
+          <Avatar name={t.trader} of={t.channel_id} size={92} />
         </div>
         <div className={s.stageLeft}>
           <p className={s.stageWho}>
