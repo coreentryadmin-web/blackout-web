@@ -15,6 +15,10 @@
   --rl-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --rl-maxw:1240px;
   position:relative;background:var(--rl-bg);color:var(--rl-ink);font-family:var(--rl-body);line-height:1.55;
+  /* Impact and Anton come in one weight. Asked for bold, browsers fake one by smearing the letters
+     into each other, and phones without Impact fell back to Arial Black. */
+  --d:var(--font-anton),"Impact","Haettenschweiler","Arial Narrow Bold",sans-serif;
+  font-synthesis-weight:none;
 }
 .rl *{box-sizing:border-box}
 .rl-wrap{max-width:var(--rl-maxw);margin:0 auto;padding:0 24px}
@@ -123,14 +127,6 @@
 }
 @keyframes sweep{0%{transform:translateY(-300px)}100%{transform:translateY(calc(100vh + 300px))}}
 
-/* ═══════ SPINE ═══════ */
-.spine{position:fixed;left:50%;top:0;bottom:0;width:1px;z-index:1;background:rgba(163,230,53,.04);transform:translateX(-.5px);pointer-events:none}
-/* transform-only, same reason as .atmos-sweep above — this pulse was the other half of the
-   0.55 desktop CLS. The old keyframe ran top:-80px → top:100%; `.spine` is position:fixed
-   with top:0;bottom:0, so its height IS the viewport and `top:100%` == 100vh, which is why
-   translateY(100vh) below is an exact substitution rather than an approximation. */
-.spine::before{content:"";position:absolute;left:-1.5px;top:0;width:4px;height:80px;background:linear-gradient(180deg,transparent,var(--g),transparent);box-shadow:0 0 12px var(--g);animation:spulse 4s linear infinite;will-change:transform}
-@keyframes spulse{0%{transform:translateY(-80px);opacity:0}5%{opacity:1}95%{opacity:1}100%{transform:translateY(100vh);opacity:0}}
 .node{position:relative;z-index:5;height:60px;display:flex;align-items:center;justify-content:center}
 .node::before{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:var(--g);box-shadow:0 0 20px var(--g),0 0 40px rgba(163,230,53,.3);transform:translate(-50%,-50%);animation:led 2s ease infinite}
 .node::after{content:"";position:absolute;top:50%;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent 5%,rgba(163,230,53,.12) 25%,rgba(163,230,53,.25) 50%,rgba(163,230,53,.12) 75%,transparent 95%)}
@@ -341,9 +337,8 @@
   .atmos-scan{display:none}
   .atmos-sweep{display:none}
   .atmos-grid{animation:none}
-  .spine{display:none}
   .hero-h{margin-top:clamp(100px,14vh,130px)}
-  .hero-h h1{font-size:clamp(2.4rem,10vw,3.6rem)}
+  .hero-h h1{font-size:clamp(3.2rem,16.5vw,5rem)}
   .hero-h h1 .l1{margin-bottom:8px}
   .hero-h h1 .l2{margin-bottom:10px}
   .hero-sub{margin-top:.5rem}
@@ -1065,7 +1060,7 @@ a.pipe-chip-link:hover{background:rgba(163,230,53,.12);border-color:rgba(163,230
 
 /* ═══════ REDUCED MOTION ═══════ */
 @media(prefers-reduced-motion:reduce){
-  .spine::before,.atmos-sweep,.atmos-grid,.led,.kk .dot,.node::before{animation:none!important}
+  .atmos-sweep,.atmos-grid,.led,.kk .dot,.node::before{animation:none!important}
   .energy-canvas{opacity:.4}
   .pipe-stage{opacity:1!important;transform:none!important}
   .pipe-conduit .conduit-fill{height:100%!important}
@@ -1590,22 +1585,51 @@ a.pipe-chip-link:hover{background:rgba(163,230,53,.12);border-color:rgba(163,230
 .hgl-row--spot .hgl-val{color:var(--g);font-size:1.35rem;text-shadow:0 0 18px rgba(163,230,53,.45)}
 .hgl-read{margin:.85rem 0 0;font-size:.82rem;line-height:1.55;color:#b9c3ce}
 
+/* The product under the logo's light. Phones go straight to the live dealer map. */
+.hero-screen{display:none}
 @media(min-width:1100px){
-  .hero{align-items:stretch}
-  .hero-split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(2.5rem,5vw,5rem);align-items:center;
-    max-width:1200px;margin:clamp(2rem,6vh,4rem) auto 0}
+  .hero{--hero-w:min(100% - 3rem,var(--mw) - 3rem);align-items:stretch;min-height:0;padding:clamp(5.5rem,11vh,8rem) 0 clamp(3.5rem,7vh,5.5rem)}
+  .hero-split{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:clamp(2rem,4vw,4.5rem);align-items:center;width:var(--hero-w);margin:0 auto}
   .hero-split .hero-h{margin:0;text-align:left;max-width:none}
-  .hero-split .hero-h h1{font-size:clamp(4rem,6.4vw,6.6rem)}
-  .hero-split .hero-sub{text-align:left;max-width:620px;margin:1.1rem 0 0}
-  .hero-split .hero-creds{gap:.6rem 1.4rem}
-  .hero-split .hero-creds li{white-space:nowrap}
-  .hero-split{margin-top:clamp(8rem,16vh,10rem)}
+  .hero-split .hero-h h1{font-size:clamp(4.2rem,6.2vw,var(--h1-max,7.6rem));line-height:1.02;letter-spacing:0}
+  .hero-split .hero-h h1 span{margin:0;font-size:1em;letter-spacing:0}
+  .hero-split .hero-h h1 .on{font-size:1.22em}
+  .hero-split .hero-sub{text-align:left;max-width:520px;margin:1.5rem 0 0}
+  .hero-split .hero-sub p{font-size:clamp(1.05rem,1.05vw,1.25rem);line-height:1.6;margin-bottom:1.6rem}
   .hero-split .cta-row,.hero-split .hero-creds{justify-content:flex-start}
-  .hero-split .hgl{margin:0 0 0 auto;max-width:460px;align-self:end}
-  /* B emblem + energy sit behind the dealer map */
-  .hero-reactor{left:76%;top:1.5rem;width:clamp(320px,27vw,400px);opacity:.62}
-  .energy-canvas{left:76%}
+  .hero-split .hero-creds{gap:.6rem 1.4rem;margin-top:1.8rem}
+  .hero-split .hero-discord{font-size:.95rem}
+
+  .hero-stage{position:relative;padding:clamp(7rem,15vh,10rem) 0 4.5rem clamp(2.5rem,4vw,6rem)}
+  .hero-screen{display:block;position:relative;margin:0;border:1px solid rgba(163,230,53,.28);border-radius:16px;overflow:hidden;background:#040807;
+    box-shadow:0 -24px 90px -20px rgba(163,230,53,.38),0 50px 110px rgba(0,0,0,.75)}
+  .hero-screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 68% 0,rgba(163,230,53,.16),transparent 70%)}
+  .hero-screen img{display:block;width:100%;height:auto}
+  .hero-screen figcaption{display:flex;align-items:center;gap:1.25rem;padding:.75rem 1.1rem;border-bottom:1px solid rgba(255,255,255,.07);font-size:.85rem;color:#b9c3ce}
+  .hero-screen b{color:#fff;font-weight:700}
+  .hero-screen span[class]{display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap}
+  .hero-screen span[class]::before{content:"";width:9px;height:9px;border-radius:50%;background:#ffd60a}
+  .hero-screen span.hs-put::before{background:#d573ff}
+  .hero-screen a{position:relative;z-index:1;margin-left:auto;color:var(--g);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-screen a:hover{color:#d9ff7a}
+  .hero-stage .hgl{position:absolute;left:0;bottom:0;margin:0;width:min(330px,44%);max-width:none;padding:1rem;background:rgba(6,9,9,.94)}
+  .hero-stage .hgl-row{grid-template-columns:1fr auto 4.4rem;padding:.45rem .65rem}
+  .hero-stage .hgl-val{font-size:1.05rem}
+  .hero-stage .hgl-row--spot .hgl-val{font-size:1.2rem}
+  .hero-stage .hgl-read{display:none}
+
+  /* The logo stands on the screen's top edge. */
+  .hero-reactor,.energy-canvas{left:calc(50% + var(--hero-w) * .33)}
+  .hero-reactor{top:clamp(3.6rem,7vh,5rem);width:clamp(210px,24vh,300px);opacity:.95}
+  .energy-canvas{top:clamp(13rem,26vh,19rem)}
+  /* The dealer map above already shows these levels. */
+  .rl .home-live-chip:not(.home-live-chip--link),.rl .home-live-divider{display:none}
+  .rl .home-live-chip--link{font-size:.85rem;padding:.35rem .9rem}
 }
+@media(min-width:1100px) and (max-width:1399px){.hero-screen .hs-call,.hero-screen .hs-put{display:none!important}}
+@media(min-width:1100px){.rl{--mw:1280px}}
+@media(min-width:1700px){.rl{--mw:1568px}}
+@media(min-width:2400px){.rl{--mw:1888px;--h1-max:9.4rem}}
 @media(max-width:700px){
   .hgl{margin-top:1.75rem;padding:1rem}
   .hgl-row{grid-template-columns:1fr auto 4.6rem;padding:.55rem .6rem}
@@ -1638,3 +1662,10 @@ a.pipe-chip-link:hover{background:rgba(163,230,53,.12);border-color:rgba(163,230
 /* Pricing: buttons never wrap; on phones the Full Desk card leads */
 .pc .btn-p,.pc .btn-g{white-space:nowrap}
 @media(max-width:768px){.price-grid .pc.feat{order:-1}}
+
+/* Anton is taller than Impact, so stacked lines need room or they run into each other. */
+.rl :is(.sec-pd,.sec-how,.sec-academy,.sec-edge,.sec-price,.sec-faq,.home-community) :is(h2,h3){line-height:1.12;letter-spacing:0}
+.rl .academy-head h2{font-size:clamp(2.4rem,4.5vw,3.8rem);margin:.6rem 0 1rem}
+/* `.rl a{color:inherit}` outranks these on their own: white on lime, and grey instead of lime. */
+.rl :is(.btn-p,.rl-btn-primary){color:#010204}
+.rl .how-cta{color:var(--g)}
