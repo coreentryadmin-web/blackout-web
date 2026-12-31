@@ -42,7 +42,7 @@ export function Traders({ trades, heads, day, now, who, stageId, muted, isGone, 
     return (
       <li key={c.id} className={s.trader} data-on={who === c.id || undefined} data-small={small || undefined}>
         <button type="button" aria-pressed={who === c.id} onClick={() => onWho(who === c.id ? null : c.id)}>
-          <Avatar name={c.trader!} of={c.id} size={small ? 34 : 58} />
+          <Avatar name={c.trader!} of={c.id} size={small ? 32 : 50} />
           <span className={s.traderText}>
             <strong>{c.trader}</strong>
             {!small && won + lost > 0 && (

@@ -54,7 +54,7 @@ export function DayBoard({ trades, day, onPick }: { trades: Trade[]; day: string
         </div>
         {best && (
           <button type="button" onClick={() => onPick(best)}>
-            <Avatar name={best.trader} of={best.channel_id} size={104} />
+            <Avatar name={best.trader} of={best.channel_id} size={76} />
             <span>
               <small>Best trade, by {best.trader}</small>
               <strong>{contract(best)}</strong>
