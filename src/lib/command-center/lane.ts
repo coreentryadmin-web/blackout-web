@@ -4,7 +4,7 @@ import { ensureDiscordTables, upsertDiscordMessages } from "@/lib/discord-index/
 import { CLOSE_MIN, OPEN_MIN, etMinutes } from "./bars";
 import { COMMAND_CHANNELS, type CommandChannel } from "./channels";
 import { redisSubscribe } from "@/lib/redis-pubsub";
-import { notifyNewTrades } from "./alerts";
+import { notify } from "./alerts";
 import { startGateway, type Gateway } from "./gateway";
 import { holdLease } from "./lease";
 import { fetchMarks, type Mark } from "./marks";
@@ -119,7 +119,7 @@ async function history(c: CommandChannel): Promise<void> {
 let marks: Record<string, Mark> = {};
 let marksFor = "";
 let last: Snapshot | null = null;
-let known: Set<string> | null = null;
+let looked = false;
 
 function marketOpen(now: number): boolean {
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now);
@@ -134,10 +134,10 @@ const why = (e: unknown) => (e instanceof Error ? e.message : e);
 async function refresh(): Promise<void> {
   last = await buildSnapshot(marks, extras);
   await publishSnapshot(last);
-  const before = known;
-  known = new Set(last.trades.map((t) => t.id));
-  // Everything found on the first look is old news.
-  if (before) void notifyNewTrades(last.trades.filter((t) => !before.has(t.id))).catch((e) => console.warn("[command-center] alerts:", why(e)));
+  // On the first look only the last two minutes count: enough to cover a hand-over between workers.
+  const since = Date.now() - (looked ? 5 : 2) * 60_000;
+  looked = true;
+  void notify(last.trades, since).catch((e) => console.warn("[command-center] alerts:", why(e)));
   if (openIds(last) !== marksFor) void price();
 }
 

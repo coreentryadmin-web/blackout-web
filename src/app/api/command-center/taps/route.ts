@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAdminApi } from "@/lib/admin-access";
 import { POKE } from "@/lib/command-center/snapshot";
-import { myTaps, setTap } from "@/lib/command-center/taps";
+import { TAP_KINDS, myTaps, setTap } from "@/lib/command-center/taps";
 import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 import { redisPublish } from "@/lib/redis-pubsub";
 
@@ -20,14 +20,15 @@ export async function GET() {
   }
 }
 
-/** Tap or untap: "in" on a trade, "like" on a message. Both are named by a Discord message id. */
+/** Tap or untap: "in" and "out" on a trade, "like" on a message. All are named by a Discord message id. */
 export async function POST(req: NextRequest) {
   const { actor, denied } = await resolveAdminApi();
   if (denied || !actor) return denied ?? reply({ error: "Forbidden" }, 403);
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  if ((b.kind !== "in" && b.kind !== "like") || typeof b.target !== "string" || !/^\d{15,22}$/.test(b.target) || typeof b.on !== "boolean") return reply({ error: "Bad request" }, 400);
+  const kind = TAP_KINDS.find((k) => k === b.kind);
+  if (!kind || typeof b.target !== "string" || !/^\d{15,22}$/.test(b.target) || typeof b.on !== "boolean") return reply({ error: "Bad request" }, 400);
   try {
-    await setTap(b.kind, b.target, actor.userId, b.on);
+    await setTap(kind, b.target, actor.userId, b.on);
     void redisPublish(POKE, "tap");
     return reply({ ok: true });
   } catch {

@@ -5,13 +5,13 @@ import type { ChartBar } from "@/lib/command-center/bars";
 import { findCommandChannel } from "@/lib/command-center/channels";
 import type { Mark } from "@/lib/command-center/marks";
 import { tradeOcc } from "@/lib/command-center/occ";
-import type { Trade } from "@/lib/command-center/trades";
+import { lastSale, type Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
-import { useNow, type TapState } from "./useFeed";
+import { useNow, useStored, type TapState } from "./useFeed";
 import { VERB, ago, brief, change, contract, etDay, etTime, expiryLabel, gain, money, pct, sign } from "./format";
 import s from "./CommandCenter.module.css";
 
-/** How long a new alert stays lit up. */
+/** How long a buy or a sale stays lit up. */
 const LANDING_MS = 90_000;
 const seconds = (ms: number) => (ms < 2_000 ? "just now" : ms < 60_000 ? `${Math.floor(ms / 1000)} seconds ago` : "1 minute ago");
 
@@ -20,27 +20,33 @@ type Props = { trade: Trade; mark?: Mark; now: number; taps: TapState; onSeePost
 /** The trade in focus, large. */
 export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
   const live = t.status === "open";
+  const sale = lastSale(t);
+  const soldAt = sale ? Date.parse(sale.at) : 0;
   const young = live && slow - Date.parse(t.openedAt) < 10 * 60_000;
-  const now = Math.max(slow, useNow(young ? 1_000 : 60_000));
+  const now = Math.max(slow, useNow(young || slow - soldAt < 3 * 60_000 ? 1_000 : 60_000));
   const age = Math.max(0, now - Date.parse(t.openedAt));
-  const landing = live && age < LANDING_MS;
+  const soldAge = Math.max(0, now - soldAt);
+  const sold = sale != null && t.status !== "silent" && soldAge < LANDING_MS;
+  const landing = live && !sold && age < LANDING_MS;
   const c = live ? change(t, mark) : t.pct;
   const word = live ? (t.entry != null ? money(t.entry) : "New") : t.outcome === "win" ? "Win" : t.outcome === "loss" ? "Loss" : "No result";
   const exp = expiryLabel(t.expiry, now);
-  const expText = !exp ? null : exp === "0DTE" ? (live ? "Expires today" : "Expired today") : `${t.expiry! < etDay(now) ? "Expired" : "Expires"} ${exp}`;
+  const expText = !exp ? null : exp === "0DTE" ? (live || (sale && sale.kind !== "expired" && t.status === "closed") ? "Expires today" : "Expired today") : `${t.expiry! < etDay(now) ? "Expired" : "Expires"} ${exp}`;
   const inIt = taps.is("in", t.id);
-  const members = taps.count("in", t.id);
+  // Asked for a day after the trader got out; after that the question means nothing.
+  const over = t.status === "closed" && now - Date.parse(t.updatedAt) < 86_400_000;
+  const still = Math.max(0, taps.count("in", t.id) - (over ? taps.count("out", t.id) : 0));
   return (
-    <section className={s.stage} aria-label="Trade in focus" data-new={young || undefined} data-landing={landing || undefined}>
+    <section className={s.stage} aria-label="Trade in focus" data-new={young || undefined} data-landing={landing || undefined} data-sold={sold || undefined}>
       <div className={s.stageHead}>
         <div className={s.stageLeft}>
           <p className={s.stageWho}>
             <Avatar name={t.trader} />
             <strong>{t.trader}</strong>
-            <span data-new={young || undefined}>{landing ? `New alert, ${seconds(age)}` : live ? `${young ? "New, " : ""}${ago(t.openedAt, now)}` : `Finished ${brief(t.updatedAt, now)}`}</span>
+            <span data-new={young || undefined}>{sold ? `${sale.kind === "expired" ? "Expired" : live ? "Sold some" : "Sold"}, ${seconds(soldAge)}` : landing ? `New alert, ${seconds(age)}` : live ? `${young ? "New, " : ""}${ago(t.openedAt, now)}` : `Finished ${brief(t.updatedAt, now)}`}</span>
           </p>
           <h2 className={s.stageName}>{contract(t)}</h2>
-          <p className={s.stageNote}>{[expText, t.note].filter(Boolean).join(". ")}</p>
+          <p className={s.stageNote}>{sold ? saleText(t) : [expText, t.note].filter(Boolean).join(". ")}</p>
         </div>
         <div className={s.stageRight}>
           <p className={s.stagePct} data-sign={sign(c)} data-word={(!live && c == null) || undefined}>
@@ -48,6 +54,7 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
           </p>
           <p className={s.stageNote}>
             {live && c == null && t.entry != null ? (t.qty ? `Entry price, ${t.qty} contracts` : "Entry price") : t.entry != null ? `${t.qty ? `${t.qty} at ` : "In at "}${money(t.entry)}` : "Entry not posted"}
+            {allCounted(t) ? ", every sale counted" : ""}
             {live && mark && t.entry && mark.high > t.entry ? `, high ${pct(gain(mark.high, t.entry))}` : ""}
           </p>
           <div className={s.join}>
@@ -56,14 +63,15 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
                 {inIt ? "You're in" : "I'm in"}
               </button>
             )}
-            {members > 0 && (
+            {still > 0 && (
               <span>
-                {members} {members === 1 ? "member" : "members"} in this trade
+                {still} {still === 1 ? "member" : "members"} {live ? "in this trade" : over ? "still in this trade" : "took this trade"}
               </span>
             )}
           </div>
         </div>
       </div>
+      {over && inIt && <StillIn trade={t} taps={taps} />}
       <PriceChart key={t.id} trade={t} now={now} />
       <div className={s.steps}>
         <ol>
@@ -85,6 +93,41 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
         </button>
       </div>
     </section>
+  );
+}
+
+function saleText(t: Trade): string {
+  const x = lastSale(t);
+  if (!x || x.kind === "expired") return "This trade is over.";
+  const before = t.steps.filter((p) => p.kind === "trim" || p.kind === "close").length > 1;
+  const out = t.status === "closed";
+  return `Sold ${out && before ? "the last " : ""}${x.qty ?? (out ? (before ? "part" : "everything") : "part")}${x.price != null ? ` at ${money(x.price)}` : ""}. ${t.trader} ${out ? "is fully out" : "isn't fully out yet"}.`;
+}
+/** True when the result is worked out from several sales, each with a price and a size. */
+function allCounted(t: Trade): boolean {
+  const sales = t.steps.filter((x) => x.kind === "trim" || x.kind === "close");
+  return t.status === "closed" && t.entry != null && sales.length > 1 && sales.every((x) => x.price != null && x.qty != null);
+}
+
+const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+/** The trader is out and this member isn't. */
+function StillIn({ trade: t, taps }: { trade: Trade; taps: TapState }) {
+  const [held, setHeld] = useStored<string[]>("command-center:holding", () => [], isIds);
+  const out = taps.is("out", t.id);
+  const holding = !out && held.includes(t.id);
+  const hold = (on: boolean) => setHeld((p) => [...p.filter((x) => x !== t.id), ...(on ? [t.id] : [])].slice(-50));
+  return (
+    <div className={s.ask}>
+      <strong role="status">{out ? "You're out of this one." : holding ? `You're still in. ${t.trader} won't post on this trade again.` : `${t.trader} is out. Are you?`}</strong>
+      <div>
+        <button type="button" aria-pressed={out} data-main={!holding || undefined} onClick={() => { hold(false); void taps.toggle("out", t.id); }}>
+          I&apos;m out too
+        </button>
+        <button type="button" aria-pressed={holding} data-main={holding || undefined} onClick={() => { if (out) void taps.toggle("out", t.id); hold(!holding); }}>
+          Still holding
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -141,6 +184,10 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
     const until = t.status === "closed" ? Date.parse(t.updatedAt) : Infinity;
     const since = (bars ?? []).filter((b) => b.t + 300_000 > Date.parse(t.openedAt) && b.t <= until);
     if (since.length < 2) return null;
+    const lastBar = since[since.length - 1].t + 300_000;
+    // A finished trade ends at the trader's own sale, not at the last (late) price before it.
+    const end = t.status === "closed" ? lastSale(t) : null;
+    if (end?.price != null) since.push({ t: Date.parse(end.at), o: end.price, h: end.price, l: end.price, c: end.price });
     const last = since[since.length - 1];
     // The candle the alert came in also holds prices from before it, so its extremes prove nothing.
     const after = since.filter((b) => b.t >= Date.parse(t.openedAt));
@@ -149,7 +196,7 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
     const targets = t.targets.filter((v) => !t.entry || v > t.entry);
     // Only the next target is on the chart, and only once it is near: a far one flattens the price line.
     const next = targets.findIndex((v) => v > top);
-    const shown = next >= 0 && targets[next] - low <= (top - low) * 2.5 ? targets[next] : null;
+    const shown = live && next >= 0 && targets[next] - low <= (top - low) * 2.5 ? targets[next] : null;
     const hi = Math.max(top, shown ?? 0);
     const y = (v: number) => 7 + ((hi - v) / (hi - low || 1)) * 86;
     // Start at the trader's own entry, then each candle's close.
@@ -166,10 +213,10 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
     const tags: Tag[] = [
       ...(shown != null ? [{ word: `Target ${next + 1}`, price: shown, top: y(shown), kind: "target" as const }] : []),
       ...(t.entry ? [{ word: "Entry", price: t.entry, top: y(t.entry), kind: "entry" as const }] : []),
-      { word: live ? "Last" : "End", price: last.c, top: y(last.c), kind: "now" },
+      { word: live ? "Last" : end?.price != null ? "Sold" : "End", price: last.c, top: y(last.c), kind: "now" },
     ];
     const dots = t.steps
-      .filter((s2) => (s2.kind === "trim" || s2.kind === "close" || s2.kind === "add") && s2.price != null)
+      .filter((s2) => (s2.kind === "trim" || s2.kind === "close" || s2.kind === "add") && s2.price != null && s2 !== end && (!live || Date.parse(s2.at) < lastBar))
       .map((s2) => {
         const at = Date.parse(s2.at);
         const i = since.findIndex((b) => at < b.t + 300_000);
@@ -184,7 +231,7 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
       target: shown != null ? y(shown) * 3 : null,
       now: y(last.c),
       start: since[0].t,
-      end: Math.min(last.t + 300_000, Date.now()),
+      end: end?.price != null ? last.t : Math.min(last.t + 300_000, Date.now()),
       low,
       top,
     };

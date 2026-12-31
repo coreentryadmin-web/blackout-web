@@ -111,14 +111,15 @@ export function useStored<T>(name: string, initial: () => T, valid: (v: unknown)
 
 /** The member's own taps, shown at once and sent in the background. */
 export function useTaps(feed: Feed | null) {
-  const [mine, setMine] = useState<Record<TapKind, Record<string, boolean>>>({ in: {}, like: {} });
+  const [mine, setMine] = useState<Record<TapKind, Record<string, boolean>>>({ in: {}, out: {}, like: {} });
   /** Taps the counts from the server don't include yet. */
   const [ahead, setAhead] = useState<Record<string, number>>({});
   useEffect(() => {
     fetch("/api/command-center/taps")
       .then((r) => (r.ok ? r.json() : null))
       .then((j: Record<TapKind, string[]> | null) => {
-        if (j) setMine({ in: Object.fromEntries(j.in.map((x) => [x, true])), like: Object.fromEntries(j.like.map((x) => [x, true])) });
+        const flags = (ids: string[]) => Object.fromEntries(ids.map((x) => [x, true]));
+        if (j) setMine({ in: flags(j.in), out: flags(j.out), like: flags(j.like) });
       })
       .catch(() => {});
   }, []);
@@ -130,7 +131,7 @@ export function useTaps(feed: Feed | null) {
       const on = !mine[kind][target];
       const set = (v: boolean, by: number) => {
         setMine((m) => ({ ...m, [kind]: { ...m[kind], [target]: v } }));
-        setAhead((a) => ({ ...a, [target]: (a[target] ?? 0) + by }));
+        setAhead((a) => ({ ...a, [`${kind}:${target}`]: (a[`${kind}:${target}`] ?? 0) + by }));
       };
       set(on, on ? 1 : -1);
       const ok = await fetch("/api/command-center/taps", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, target, on }) })
@@ -140,10 +141,11 @@ export function useTaps(feed: Feed | null) {
     },
     [mine]
   );
+  const is = useCallback((kind: TapKind, target: string) => !!mine[kind][target], [mine]);
   return {
     toggle,
-    is: (kind: TapKind, target: string) => !!mine[kind][target],
-    count: (kind: TapKind, target: string) => Math.max(0, (counts?.[kind][target] ?? 0) + (ahead[target] ?? 0)),
+    is,
+    count: (kind: TapKind, target: string) => Math.max(0, (counts?.[kind][target] ?? 0) + (ahead[`${kind}:${target}`] ?? 0)),
   };
 }
 export type TapState = ReturnType<typeof useTaps>;

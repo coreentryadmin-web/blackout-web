@@ -10,6 +10,7 @@
   --text: #f6f2e3;
   --soft: #cfc9b2;
   --muted: #aca68e;
+  --note: #e4dfca;
   --up: #f0cd68;
   --down: #e39a7b;
 
@@ -443,6 +444,80 @@
 .stage > * {
   position: relative;
 }
+/* the trader sold: the same page in reverse, so it can't be mistaken for a buy */
+.stage[data-sold] {
+  --ink: #f6f2e3;
+  --text: #0b0a07;
+  --note: #1f1b10;
+  --soft: #3a3422;
+  --muted: #554d35;
+  --up: #0b0a07;
+  --down: #8c3513;
+
+  color: var(--text);
+}
+.stage[data-sold]::before {
+  background: #f6f2e3;
+  opacity: 1;
+  transition: none;
+}
+.stage[data-sold] .fill {
+  fill: rgba(207, 167, 62, 0.36);
+}
+.stage[data-sold] .entryLine {
+  stroke: #6b6348;
+}
+.stage[data-sold] .dot[data-buy] {
+  background: #9a7a22;
+}
+.stage[data-sold] .ladder li::before {
+  background: rgba(11, 10, 7, 0.16);
+}
+.stage[data-sold] .ladder [data-hit]::before {
+  background: #0b0a07;
+}
+.root .stage[data-sold] .link {
+  color: #5f4908;
+}
+.root .stage[data-sold] .join button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #0b0a07;
+}
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: var(--mustard);
+  color: #0b0a07;
+  font-size: 18px;
+}
+.ask div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.root .ask button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 2px solid #0b0a07;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 800;
+}
+.root .ask button[data-main] {
+  background: #0b0a07;
+  color: #f6f2e3;
+}
+.root .ask :focus-visible {
+  outline-color: #0b0a07;
+  outline-offset: 2px;
+}
+.stage[data-sold] .stageWho span:last-child,
 .stage[data-landing] .stageWho span:last-child {
   padding: 3px 12px;
   border-radius: 3px;
@@ -486,7 +561,7 @@
   gap: 12px;
   min-height: 46px;
   margin-top: 8px;
-  color: #e4dfca;
+  color: var(--note);
 }
 .join:empty {
   display: none;
@@ -497,14 +572,14 @@
   border: 0;
   border-radius: 4px;
   background: var(--mustard);
-  color: var(--ink);
+  color: #0b0a07;
   font-size: 16px;
   font-weight: 800;
 }
 .root .join button[aria-pressed="true"] {
   background: var(--glass);
   box-shadow: inset 0 0 0 1px var(--edge);
-  color: var(--glass-text);
+  color: var(--text);
 }
 .ladder {
   display: grid;
@@ -584,7 +659,7 @@
 }
 .stageNote {
   max-width: 70ch;
-  color: #e4dfca;
+  color: var(--note);
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }

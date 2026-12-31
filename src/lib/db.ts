@@ -3087,7 +3087,7 @@ export async function deleteFromOptionalTable(
  * - `bie_interactions` (unconditionally migrated — `question`/`user_id` are real per-user
  *   content, not just an aggregate counter, so this is in scope for deletion, not just the
  *   time-based retention `db-cleanup-targets.ts` already applies to it)
- * - `push_subscriptions`, `helix_alert_rules`, `vector_alert_rules` (lazily created elsewhere —
+ * - `push_subscriptions`, `helix_alert_rules`, `vector_alert_rules`, `command_center_*` (lazily created elsewhere —
  *   go through `deleteFromOptionalTable` so a fresh environment where the table was never
  *   created can't abort this whole deletion)
  */
@@ -3100,6 +3100,8 @@ export async function deleteUserDataForClerkId(clerkUserId: string): Promise<{
   push_subscriptions: number;
   helix_alert_rules: number;
   vector_alert_rules: number;
+  command_center_taps: number;
+  command_center_devices: number;
 }> {
   if (!clerkUserId) {
     return {
@@ -3111,6 +3113,8 @@ export async function deleteUserDataForClerkId(clerkUserId: string): Promise<{
       push_subscriptions: 0,
       helix_alert_rules: 0,
       vector_alert_rules: 0,
+      command_center_taps: 0,
+      command_center_devices: 0,
     };
   }
   await ensureSchema();
@@ -3151,6 +3155,8 @@ export async function deleteUserDataForClerkId(clerkUserId: string): Promise<{
       "user_id",
       clerkUserId
     );
+    const tapsDeleted = await deleteFromOptionalTable(client, "command_center_taps", "user_id", clerkUserId);
+    const devicesDeleted = await deleteFromOptionalTable(client, "command_center_devices", "user_id", clerkUserId);
     const users = await client.query(
       `DELETE FROM users WHERE clerk_user_id = $1`,
       [clerkUserId]
@@ -3165,6 +3171,8 @@ export async function deleteUserDataForClerkId(clerkUserId: string): Promise<{
       push_subscriptions: pushDeleted,
       helix_alert_rules: helixDeleted,
       vector_alert_rules: vectorDeleted,
+      command_center_taps: tapsDeleted,
+      command_center_devices: devicesDeleted,
     };
   } catch (err) {
     await client.query("ROLLBACK");
