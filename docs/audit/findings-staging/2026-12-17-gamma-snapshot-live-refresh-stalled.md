@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Title** | `/tools/gamma-snapshot`'s public gamma-flip/wall data has been frozen ~60+ minutes during live RTH, across every supported ticker |
-| **Status** | OPEN — needs an engineer with CloudWatch/cron access; not fixable from this sandbox |
+| **Status** | OPEN — likely root-caused and fixed in **#8148** (see update below); not independently re-verified live from this sandbox |
 | **Severity** | P1-ish (credibility, not ranking) — a public, unauthenticated page is showing visitors a stale snapshot while implicitly presenting it as live |
 
 ## What broke
@@ -67,3 +67,31 @@ An engineer with AWS/CloudWatch access should check whatever cron/worker compute
 errors or a stopped schedule in the last ~1-2 hours, and independently confirm (ideally with a real
 browser, not just the raw API) whether `/tools/gamma-snapshot`'s UI visibly flags the stale state to
 visitors or silently presents old numbers as current.
+
+## Update (2026-12-31) — likely root cause found and fixed in #8148
+
+The intermittent stall pattern this finding documents (self-reports `degraded:true`, frozen
+`calculation_id`, age climbing in step with real time, self-heals unpredictably — reconfirmed
+live multiple times in `docs/audit/RUN-LOG.md` through 2026-12-31, once for a full ~28 minutes)
+matches exactly what **#8148** ("Stop the market-open freezes...") found and fixed, independently
+of this finding, using a freeze recorder against the live market-worker:
+
+- `gexLadderAtSpot`/`getLiveGexHeatmap` was rebuilding an `Intl.DateTimeFormat` twice per contract
+  per time column to get the NY UTC offset — three real stalls recorded in 30 minutes (20s, 10s,
+  8s), all in that one call. Fixed by memoizing the offset per date: 2,100 contracts × 78 columns
+  went from 26,200ms to 38ms.
+- `buildGexDepthLadder` filtered and copied the whole option chain again for each of ~100
+  evaluations — an 8s stall at 10:43 ET. Fixed by filtering once: 12,000 contracts went from
+  2,054ms to 466ms.
+- A Redis lease read that times out was read as "no lease," so a frozen standby market-worker
+  overwrote the live worker's lease 14 times in 30 minutes — fixed with a `SET NX` claim instead.
+
+These are exactly the shape of defect that would make the SAME worker process responsible for the
+public gamma-snapshot block for multi-second stretches, repeatedly, with a standby worker
+periodically and incorrectly displacing a healthy one — which would produce precisely the
+intermittent "computes occasionally, stalls for a while, self-heals" pattern this finding
+documents, rather than a simple dead cron. **Not independently confirmed from this sandbox that
+the public gamma-snapshot computation specifically calls these functions** (no AWS/CloudWatch
+access here, same limitation as the original finding) — flagging the connection for whoever reviews
+or folds this finding, and recommending a live re-check of `/tools/gamma-snapshot` once #8148
+deploys, rather than assuming it's resolved on this evidence alone.
