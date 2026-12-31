@@ -2,10 +2,12 @@ import type { CommandChannel } from "./channels";
 import { isAlertBot, isBotNoise, parsePost, type Post, type TradeEvent } from "./parse-alert";
 import { contractKey } from "./trades";
 
-export type StoredPost = Post & { attachments: { url: string; name: string; content_type?: string }[] };
+export type StoredPost = Post & { author_id?: string; attachments: { url: string; name: string; content_type?: string }[] };
 export type CommandMessage = {
   id: string;
   author: string;
+  /** Key into the feed's `faces`. */
+  who?: string;
   text: string;
   /** Trades this post announces, drawn as cards instead of the bot's raw text. */
   trades: TradeEvent[];
@@ -45,7 +47,7 @@ const isImage = (a: { name: string; content_type?: string }) => (a.content_type 
 const TYPED = /^\s*(bto|stc)\s/i;
 
 /** Posts oldest first → what the chat column shows. */
-export function toMessages(posts: StoredPost[], channel: CommandChannel, extras?: Extras): CommandMessage[] {
+export function toMessages(posts: StoredPost[], channel: CommandChannel, extras?: Extras, faceKey?: (authorId: string, name: string) => string): CommandMessage[] {
   const out: (CommandMessage & { typed: boolean })[] = [];
   for (const raw of posts) {
     if (isBotNoise(raw)) continue;
@@ -67,7 +69,7 @@ export function toMessages(posts: StoredPost[], channel: CommandChannel, extras?
     const text = plainText(typed ? p.content.split("\n").filter((l) => !parsePost({ ...p, content: l }, channel).length).join("\n") : trades.length ? (trades.find((t) => t.note)?.note ?? "") : p.content);
     const images = p.attachments.filter(isImage).map((a) => a.url).filter((u) => u.startsWith("https://"));
     if (!text && !trades.length && !p.attachments.length) continue;
-    out.push({ id: p.id, author: p.author, text: text.slice(0, 2000), trades, images, files: p.attachments.length - images.length, at: p.at, ...(re && { re }), ...(x?.reactions.length && { reactions: x.reactions }), typed });
+    out.push({ id: p.id, author: p.author, ...(p.author_id && faceKey && { who: faceKey(p.author_id, p.author) }), text: text.slice(0, 2000), trades, images, files: p.attachments.length - images.length, at: p.at, ...(re && { re }), ...(x?.reactions.length && { reactions: x.reactions }), typed });
   }
   return out.map(({ typed: _t, ...m }) => m);
 }

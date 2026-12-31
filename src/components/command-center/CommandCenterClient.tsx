@@ -1,14 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { COMMAND_CHANNELS, TRADERS, findCommandChannel } from "@/lib/command-center/channels";
+import { COMMAND_CHANNELS, findCommandChannel } from "@/lib/command-center/channels";
 import { CLOSE_MIN, OPEN_MIN, etMinutes } from "@/lib/command-center/bars";
+import { shownDay } from "@/lib/command-center/day";
 import { lastSale, type Trade } from "@/lib/command-center/trades";
-import { Avatar } from "./Avatar";
+import { isTradingDayEt } from "@/features/nighthawk/lib/session";
+import { isEtCashRth } from "@/lib/et-market-hours";
+import { Faces } from "./Avatar";
 import { ChatColumn, TradeRoom } from "./ChatColumn";
+import { DayBoard, DayLine } from "./DayBoard";
 import { Stage } from "./Stage";
 import { OpenRow, ResultRow } from "./TradeCard";
-import { ago, change, contract, etTime, today } from "./format";
+import { Traders } from "./Traders";
+import { change, contract, etDay, etTime } from "./format";
 import { PhoneAlerts } from "./PhoneAlerts";
 import { useFeed, useNow, useStored, useTaps } from "./useFeed";
 import s from "./CommandCenter.module.css";
@@ -37,17 +42,17 @@ function chime(ctx: AudioContext, sale = false) {
 }
 
 function session(now: number): string {
-  const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now);
-  const m = etMinutes(now);
-  if (/Sat|Sun/.test(day)) return "Weekend";
-  if (m < OPEN_MIN) return "Before the open";
-  if (m >= CLOSE_MIN) return "After the close";
-  const left = CLOSE_MIN - m;
-  return `${left >= 60 ? `${Math.floor(left / 60)}h ` : ""}${left % 60}m to the close`;
+  if (isEtCashRth(new Date(now))) {
+    const left = CLOSE_MIN - etMinutes(now);
+    return `${left >= 60 ? `${Math.floor(left / 60)}h ` : ""}${left % 60}m to the close`;
+  }
+  if (!isTradingDayEt(etDay(now))) return "Market closed today";
+  return etMinutes(now) < OPEN_MIN ? "Before the open" : "After the close";
 }
 
 /** Down this much, a trade is folded away: it is still open, but nobody is watching it. */
 const GONE = -75;
+const NO_FACES = {};
 const WIDE = "(min-width: 1800px)";
 
 /** Drawn in the browser only: the layout depends on the screen's width, saved choices and the clock. */
@@ -157,14 +162,14 @@ function Deck() {
   const done = shown.filter((t) => t.status !== "open");
   const trader = who ? findCommandChannel(who) : null;
   const scored = done.filter((t) => t.pct != null || t.outcome != null);
-  const stage = shown.find((t) => t.id === picked) ?? running.find((t) => feed?.marks[t.id] || now - Date.parse(t.openedAt) < 20 * 60_000) ?? running[0] ?? open[0] ?? done[0] ?? null;
+  const marketOpen = isEtCashRth(new Date(now));
+  const day = shownDay(trades, now);
+  // With the market closed the page is about the day, until someone picks a trade or a new alert comes in.
+  const chosen = shown.find((t) => t.id === picked) ?? null;
+  const showDay = !marketOpen && !who && !chosen && trades.length > 0;
+  const stage = showDay ? null : chosen ?? running.find((t) => feed?.marks[t.id] || now - Date.parse(t.openedAt) < 20 * 60_000) ?? running[0] ?? open[0] ?? done[0] ?? null;
   const stageId = stage?.id ?? null;
   useEffect(() => setFocus(stageId), [stageId]);
-
-  const strip = useMemo(() => {
-    const at = (c: string) => Date.parse(feed?.heads[c]?.at ?? "") || 0;
-    return [...TRADERS].sort((a, b) => at(b.id) - at(a.id));
-  }, [feed?.heads]);
 
   const pick = (t: Trade) => {
     setPicked(t.id);
@@ -185,6 +190,7 @@ function Deck() {
   const shownColumns = wide ? columns : columns.slice(0, 1);
 
   return (
+    <Faces.Provider value={feed?.faces ?? NO_FACES}>
     <div className={s.root} data-tab={tab}>
       <header className={s.bar}>
         <h1>Command Center</h1>
@@ -207,43 +213,26 @@ function Deck() {
         >
           Alert sound {sound ? "on" : "off"}
         </button>
+        {feed && <DayLine trades={trades} day={day} now={now} open={marketOpen} />}
       </header>
 
-      <nav className={s.strip} aria-label="Traders">
-        <button type="button" className={s.stripAll} aria-pressed={who == null} onClick={() => { setWho(null); setPicked(null); top(); }}>
-          All traders
-        </button>
-        {strip.map((c) => {
-          const mine = trades.filter((t) => t.channel_id === c.id);
-          const n = mine.filter((t) => t.status === "open").length;
-          const { won, lost } = today(mine, now);
-          const head = feed?.heads[c.id];
-          const off = muted.includes(c.id);
-          return (
-            <div key={c.id} className={s.stripItem} data-on={who === c.id || undefined}>
-              <button type="button" aria-pressed={who === c.id} onClick={() => { setWho(c.id); setPicked(null); top(); }}>
-                <Avatar name={c.trader!} />
-                <span className={s.stripText}>
-                  <strong>{c.trader}</strong>
-                  <span>{won + lost ? `${won} won, ${lost} lost today` : n ? `${n} open` : head ? `Last post ${ago(head.at, now)}` : "No posts"}</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={s.bell}
-                aria-pressed={!off}
-                aria-label={`Alerts from ${c.trader}`}
-                title={off ? "Alerts are off" : "Alerts are on"}
-                onClick={() => setMuted((p) => (off ? p.filter((x) => x !== c.id) : [...p, c.id]))}
-              >
-                <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden>
-                  <path d="M10 2.5a5 5 0 0 0-5 5c0 4.500-2 6-2 6h14s-2-1.500-2-6a5 5 0 0 0-5-5zM8.300 16.500a2 2 0 0 0 3.400 0" />
-                </svg>
-              </button>
-            </div>
-          );
-        })}
-      </nav>
+      <Traders
+        trades={trades}
+        heads={feed?.heads ?? {}}
+        day={day}
+        now={now}
+        who={who}
+        stageId={stageId}
+        muted={muted}
+        isGone={isGone}
+        onWho={(c) => {
+          setWho(c);
+          setPicked(null);
+          top();
+        }}
+        onMute={(c) => setMuted((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]))}
+        onPick={pick}
+      />
 
       <div className={s.tabs}>
         <button type="button" aria-pressed={tab === "alerts"} onClick={() => setTab("alerts")}>
@@ -260,7 +249,8 @@ function Deck() {
             <strong>{arrived.trade.trader}</strong> {arrived.what} {contract(arrived.trade)}
           </button>
         )}
-        {stage && <Stage trade={stage} mark={feed?.marks[stage.id]} now={now} taps={taps} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
+        {showDay && <DayBoard trades={trades} day={day} onPick={pick} />}
+        {stage && <Stage onBack={!marketOpen && !who ? () => { setPicked(null); top(); } : undefined} trade={stage} mark={feed?.marks[stage.id]} now={now} taps={taps} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
         {!feed && <p className={s.empty}>{failed ? "Alerts couldn't load. Trying again." : "Loading alerts"}</p>}
         {feed && !stage && trader && <p className={s.empty}>No trades written out in the last 45 days. {trader.trader}&apos;s posts are in the chat.</p>}
 
@@ -338,5 +328,6 @@ function Deck() {
         )}
       </div>
     </div>
+    </Faces.Provider>
   );
 }

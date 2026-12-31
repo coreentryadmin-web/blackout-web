@@ -4,9 +4,11 @@ import { ensureDiscordTables } from "@/lib/discord-index/store";
 import { redisPublish, redisSubscribe } from "@/lib/redis-pubsub";
 import { sharedCacheGet, sharedCacheSet } from "@/lib/shared-cache";
 import { COMMAND_CHANNELS } from "./channels";
+import { faceKey, faceOf } from "./faces";
 import type { Mark } from "./marks";
 import { toMessages, type CommandMessage, type Extras, type StoredPost } from "./messages";
 import { countTaps, type Taps } from "./taps";
+import { isAlertBot } from "./parse-alert";
 import { buildTrades, type Trade } from "./trades";
 
 /**
@@ -24,9 +26,11 @@ export type Snapshot = {
   heads: Record<string, Head>;
   messages: Record<string, CommandMessage[]>;
   taps: Taps;
+  /** Discord pictures (faces.ts), by a message's `who`, and by channel for the trader who runs it. */
+  faces: Record<string, string>;
 };
 
-const KEY = "command-center:snapshot:v3";
+const KEY = "command-center:snapshot:v4";
 /** Redis channels: a new snapshot is out, and "something on the site changed, build one". */
 export const NEWS = "command-center:news";
 export const POKE = "command-center:poke";
@@ -35,20 +39,28 @@ const TRADE_DAYS = 45;
 const MESSAGES = 80;
 const IDS = COMMAND_CHANNELS.map((c) => c.id);
 
-type Row = { id: string; channel_id: string; author_name: string; content: string; attachments: StoredPost["attachments"]; at: Date | string; edited: Date | string | null };
+type Row = { id: string; channel_id: string; author_id: string; author_name: string; content: string; attachments: StoredPost["attachments"]; at: Date | string; edited: Date | string | null };
 const toPost = (r: Row): StoredPost => ({
   id: r.id,
   channel_id: r.channel_id,
   author: r.author_name,
+  author_id: r.author_id,
   content: r.content,
   attachments: r.attachments ?? [],
   at: new Date(r.at).toISOString(),
   edited_at: r.edited ? new Date(r.edited).toISOString() : null,
 });
 
+/** Whoever posts most in a trader's channel is the trader. The shared alert bot posts in all of them. */
+function mainPoster(posts: StoredPost[]): string | null {
+  const n = new Map<string, number>();
+  for (const p of posts) if (p.author_id && !isAlertBot(p.author)) n.set(faceKey(p.author_id, p.author), (n.get(faceKey(p.author_id, p.author)) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 export async function buildSnapshot(marks: Record<string, Mark>, extras?: Extras): Promise<Snapshot> {
   await ensureDiscordTables();
-  const cols = `m.id, m.channel_id, m.author_name, m.content, m.attachments, m.created_at AS at, m.edited_at AS edited`;
+  const cols = `m.id, m.channel_id, m.author_id, m.author_name, m.content, m.attachments, m.created_at AS at, m.edited_at AS edited`;
   const recent = await dbQuery<Row>(
     `SELECT ${cols} FROM unnest($1::text[]) AS c(id)
        CROSS JOIN LATERAL (SELECT * FROM discord_messages d WHERE d.channel_id = c.id ORDER BY d.created_at DESC LIMIT $2) m
@@ -74,9 +86,20 @@ export async function buildSnapshot(marks: Record<string, Mark>, extras?: Extras
   const trades: Trade[] = [];
   const heads: Record<string, Head> = {};
   const messages: Record<string, CommandMessage[]> = {};
+  const faces: Record<string, string> = {};
+  const face = (key: string, who: string) => {
+    const f = faceOf(who);
+    if (f) faces[key] = f;
+  };
   for (const c of COMMAND_CHANNELS) {
-    if (c.trader) trades.push(...buildTrades(posts.get(c.id) ?? [], c));
-    const m = (messages[c.id] = toMessages(chat.get(c.id) ?? [], c, extras));
+    if (c.trader) {
+      const mine = posts.get(c.id) ?? [];
+      trades.push(...buildTrades(mine, c));
+      const owner = mainPoster(mine);
+      if (owner) face(c.id, owner);
+    }
+    const m = (messages[c.id] = toMessages(chat.get(c.id) ?? [], c, extras, faceKey));
+    for (const x of m) if (x.who) face(x.who, x.who);
     const last = m.at(-1);
     if (last) heads[c.id] = { id: last.id, at: last.at, author: last.author, text: last.text.slice(0, 90) };
   }
@@ -88,6 +111,7 @@ export async function buildSnapshot(marks: Record<string, Mark>, extras?: Extras
     heads,
     messages,
     taps,
+    faces,
   };
   return { v: createHash("sha1").update(JSON.stringify(body)).digest("hex").slice(0, 16), at: new Date().toISOString(), ...body };
 }

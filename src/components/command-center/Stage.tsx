@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartBar } from "@/lib/command-center/bars";
 import { findCommandChannel } from "@/lib/command-center/channels";
 import type { Mark } from "@/lib/command-center/marks";
@@ -15,10 +15,10 @@ import s from "./CommandCenter.module.css";
 const LANDING_MS = 90_000;
 const seconds = (ms: number) => (ms < 2_000 ? "just now" : ms < 60_000 ? `${Math.floor(ms / 1000)} seconds ago` : "1 minute ago");
 
-type Props = { trade: Trade; mark?: Mark; now: number; taps: TapState; onSeePost: () => void };
+type Props = { trade: Trade; mark?: Mark; now: number; taps: TapState; onSeePost: () => void; onBack?: () => void };
 
 /** The trade in focus, large. */
-export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
+export function Stage({ trade: t, mark, now: slow, taps, onSeePost, onBack }: Props) {
   const live = t.status === "open";
   const sale = lastSale(t);
   const soldAt = sale ? Date.parse(sale.at) : 0;
@@ -38,10 +38,20 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
   const still = Math.max(0, taps.count("in", t.id) - (over ? taps.count("out", t.id) : 0));
   return (
     <section className={s.stage} aria-label="Trade in focus" data-new={young || undefined} data-landing={landing || undefined} data-sold={sold || undefined}>
+      {onBack && (
+        <button type="button" className={s.link} onClick={onBack}>
+          Back to the day
+        </button>
+      )}
       <div className={s.stageHead}>
+        <div className={s.stageFace}>
+          <Avatar name={t.trader} of={t.channel_id} size={118} />
+        </div>
         <div className={s.stageLeft}>
           <p className={s.stageWho}>
-            <Avatar name={t.trader} />
+            <span className={s.stageSmall}>
+              <Avatar name={t.trader} of={t.channel_id} size={30} />
+            </span>
             <strong>{t.trader}</strong>
             <span data-new={young || undefined}>{sold ? `${sale.kind === "expired" ? "Expired" : live ? "Sold some" : "Sold"}, ${seconds(soldAge)}` : landing ? `New alert, ${seconds(age)}` : live ? `${young ? "New, " : ""}${ago(t.openedAt, now)}` : `Finished ${brief(t.updatedAt, now)}`}</span>
           </p>
@@ -50,7 +60,7 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
         </div>
         <div className={s.stageRight}>
           <p className={s.stagePct} data-sign={sign(c)} data-word={(!live && c == null) || undefined}>
-            {c != null ? pct(c) : word}
+            {c != null ? <Ticking value={c} /> : word}
           </p>
           <p className={s.stageNote}>
             {live && c == null && t.entry != null ? (t.qty ? `Entry price, ${t.qty} contracts` : "Entry price") : t.entry != null ? `${t.qty ? `${t.qty} at ` : "In at "}${money(t.entry)}` : "Entry not posted"}
@@ -72,7 +82,7 @@ export function Stage({ trade: t, mark, now: slow, taps, onSeePost }: Props) {
         </div>
       </div>
       {over && inIt && <StillIn trade={t} taps={taps} />}
-      <PriceChart key={t.id} trade={t} now={now} />
+      <PriceChart key={t.id} trade={t} mark={mark} now={now} />
       <div className={s.steps}>
         <ol>
           {t.steps
@@ -146,7 +156,24 @@ export function spread(tags: Tag[]): Tag[] {
   return out;
 }
 
-function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
+/** A number that lights up for a moment when it changes. */
+function Ticking({ value }: { value: number }) {
+  const was = useRef(value);
+  const [move, setMove] = useState<{ n: number; up: boolean } | null>(null);
+  useEffect(() => {
+    if (was.current === value) return;
+    const up = value > was.current;
+    was.current = value;
+    setMove((m) => ({ n: (m?.n ?? 0) + 1, up }));
+  }, [value]);
+  return (
+    <span key={move?.n ?? 0} className={s.tick} data-move={move ? (move.up ? "up" : "down") : undefined}>
+      {pct(value)}
+    </span>
+  );
+}
+
+function PriceChart({ trade: t, mark, now }: { trade: Trade; mark?: Mark; now: number }) {
   const occ = tradeOcc(t);
   const live = t.status === "open";
   const from = etDay(t.openedAt);
@@ -187,6 +214,10 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
     const lastBar = since[since.length - 1].t + 300_000;
     // A finished trade ends at the trader's own sale, not at the last (late) price before it.
     const end = t.status === "closed" ? lastSale(t) : null;
+    // The price beside the trade's name can be a minute newer than the chart. Both must say the same.
+    const newer = live && mark && Date.parse(mark.at) >= lastBar ? mark : null;
+    if (newer && Date.parse(newer.at) > lastBar) since.push({ t: Date.parse(newer.at) - 300_000, o: newer.price, h: newer.price, l: newer.price, c: newer.price });
+    else if (newer) since[since.length - 1] = { ...since[since.length - 1], c: newer.price };
     if (end?.price != null) since.push({ t: Date.parse(end.at), o: end.price, h: end.price, l: end.price, c: end.price });
     const last = since[since.length - 1];
     // The candle the alert came in also holds prices from before it, so its extremes prove nothing.
@@ -235,7 +266,7 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
       low,
       top,
     };
-  }, [bars, t, live]);
+  }, [bars, t, live, mark]);
   // Targets are hit by what the contract traded at, or when the trader says they sold there.
   const best = Math.max(view?.top ?? 0, ...t.steps.flatMap((x) => (x.kind !== "open" && x.price != null ? [x.price] : [])));
 
@@ -291,11 +322,24 @@ function PriceChart({ trade: t, now }: { trade: Trade; now: number }) {
 /** The trader's targets as a bar that fills up. */
 function Targets({ trade: t, best }: { trade: Trade; best: number }) {
   const targets = t.targets.filter((v) => !t.entry || v > t.entry);
+  // A target reached while the page is open glows for a while.
+  const hits = targets.filter((v) => best >= v).length;
+  const before = useRef<number | null>(null);
+  const [glow, setGlow] = useState(-1);
+  useEffect(() => {
+    // The chart loads after the page: its first answer is history, not news.
+    const news = before.current != null && best > 0 && hits > before.current;
+    if (best > 0) before.current = hits;
+    if (!news) return;
+    setGlow(hits - 1);
+    const timer = setTimeout(() => setGlow(-1), 20_000);
+    return () => clearTimeout(timer);
+  }, [hits, best]);
   if (!targets.length) return null;
   return (
     <ol className={s.ladder} aria-label="Targets" style={{ gridTemplateColumns: `repeat(${targets.length}, minmax(0, 1fr))` }}>
-      {targets.map((v) => (
-        <li key={v} data-hit={best >= v || undefined}>
+      {targets.map((v, i) => (
+        <li key={v} data-hit={best >= v || undefined} data-glow={glow === i || undefined}>
           {money(v)}
           {best >= v ? " hit" : t.entry ? <small> {pct(gain(v, t.entry))}</small> : null}
         </li>

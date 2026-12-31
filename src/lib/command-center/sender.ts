@@ -2,6 +2,7 @@ import { dbQuery } from "@/lib/db";
 import { toStored } from "@/lib/discord-index/ingest";
 import { ensureDiscordTables, upsertDiscordMessages } from "@/lib/discord-index/store";
 import { canSendTo, findCommandChannel } from "./channels";
+import { faceByName, faceUrl } from "./faces";
 import { claimNext, ensureOutbox, failStale, finishMessage, type OutboxRow } from "./outbox";
 import { isLeading, touchChannel } from "./lane";
 import { botBody, webhookBody } from "./outgoing";
@@ -55,7 +56,8 @@ async function hookFor(channelId: string): Promise<Hook | null> {
 async function post(m: OutboxRow): Promise<Posted> {
   const hook = await hookFor(m.channel_id);
   if (hook) {
-    const r = await call<Posted>("POST", `/webhooks/${hook.id}/${hook.token}?wait=true`, webhookBody(m.author_name, m.content));
+    const face = faceByName(m.author_name);
+    const r = await call<Posted>("POST", `/webhooks/${hook.id}/${hook.token}?wait=true`, webhookBody(m.author_name, m.content, face && faceUrl(face, 256)));
     if (r.body) return r.body;
     // Deleted in Discord's settings: forget it and use the bot this once.
     if (r.status !== 404) throw new Error(`webhook ${r.status}`);

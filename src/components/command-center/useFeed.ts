@@ -8,7 +8,7 @@ import type { Head } from "@/lib/command-center/snapshot";
 import type { TapKind, Taps } from "@/lib/command-center/taps";
 import type { Trade } from "@/lib/command-center/trades";
 
-export type Feed = { v: string; at: string; trades: Trade[]; marks: Record<string, Mark>; heads: Record<string, Head>; messages: Record<string, CommandMessage[]>; about: { id: string; messages: AboutMessage[] } | null; taps: Taps };
+export type Feed = { v: string; at: string; trades: Trade[]; marks: Record<string, Mark>; heads: Record<string, Head>; messages: Record<string, CommandMessage[]>; about: { id: string; messages: AboutMessage[] } | null; taps: Taps; faces: Record<string, string> };
 const POLL_MS = 4_000;
 /** With the live connection up, polling only confirms that the worker is still there. */
 const POLL_LIVE_MS = 20_000;

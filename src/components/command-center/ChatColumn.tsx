@@ -4,11 +4,12 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import type { AboutMessage } from "@/lib/command-center/about";
 import { COMMAND_CHANNELS, canSendTo, findCommandChannel, type ChannelGroup } from "@/lib/command-center/channels";
 import type { CommandMessage } from "@/lib/command-center/messages";
+import { endDay, score } from "@/lib/command-center/day";
 import type { TradeEvent } from "@/lib/command-center/parse-alert";
 import type { Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
-import { VERB, contract, dayTitle, etDay, etTime, expiryLabel, money, pct, sign, today } from "./format";
+import { VERB, contract, dayTitle, etDay, etTime, expiryLabel, money, pct, sign } from "./format";
 import type { TapState } from "./useFeed";
 import s from "./CommandCenter.module.css";
 
@@ -97,7 +98,7 @@ function Thread({ label, messages, channelId, failed, now, empty, target, trades
             <Fragment key={m.id}>
               {newDay && <h3 className={s.day}>{dayTitle(m.at, now)}</h3>}
               <article className={s.msg} data-id={m.id} data-joined={joined || undefined} data-found={found === m.id || undefined}>
-                {joined ? <span /> : <Avatar name={m.author} />}
+                {joined ? <span /> : <Avatar name={m.author} of={m.who} size={36} />}
                 <div>
                   {!joined && (
                     <div className={s.msgHead}>
@@ -257,8 +258,8 @@ const isRecap = (m: CommandMessage) => /\bdaily recap\b/i.test(m.text.slice(0, 8
  */
 function Recap({ message: m, channelId, trades }: { message: CommandMessage; channelId: string; trades: Trade[] }) {
   const day = etDay(m.at);
-  const mine = trades.filter((t) => t.channel_id === channelId && (t.status === "open" ? etDay(t.openedAt) : etDay(t.updatedAt)) === day);
-  const { won, lost } = today(mine, Date.parse(m.at));
+  const mine = trades.filter((t) => t.channel_id === channelId && (t.status === "open" ? etDay(t.openedAt) : endDay(t)) === day);
+  const { won, lost } = score(mine, day);
   if (!mine.length)
     return (
       <p>

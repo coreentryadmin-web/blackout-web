@@ -17,11 +17,13 @@ const BACKFILL_PAGES_PER_CYCLE = 5;
 const NEW_PAGES_PER_CYCLE = 10;
 const DEFAULT_GUILD_ID = "1504001263795306587";
 
-type RawAuthor = { id: string; username: string; global_name?: string | null; bot?: boolean };
+type RawAuthor = { id: string; username: string; global_name?: string | null; bot?: boolean; avatar?: string | null };
 export type RawMessage = {
   id: string;
   channel_id: string;
   author: RawAuthor;
+  /** Set when a webhook posted it: many names can share one author id. */
+  webhook_id?: string;
   content: string;
   timestamp: string;
   edited_timestamp: string | null;
