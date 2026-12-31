@@ -38,7 +38,8 @@ import { evaluateLedgerRowExit, playRailsFromRow } from "./exit-sync";
 import { condorLegRoles, condorNetDebitToCloseExec, condorNetMarkPerShare, type CondorLegRoleOcc } from "./condor";
 import { etNowParts, todayEt } from "@/features/nighthawk/lib/session";
 import { isEtCashRth } from "@/lib/et-market-hours";
-import { fetchOptionsUnifiedSnapshot, type OptionSnapshot } from "@/lib/providers/options-snapshot";
+import { fetchLiveOptionsSnapshot } from "@/lib/providers/live-prices";
+import type { OptionSnapshot } from "@/lib/providers/options-snapshot";
 import { roundFloats, type RoundFloatsKeyDp } from "@/lib/round-floats";
 import { getLiveOptionMark, subscribeContracts, unsubscribeContracts } from "@/lib/ws/options-socket";
 import { isWsUpdatedAtFresh } from "@/lib/ws/timestamp-freshness";
@@ -94,6 +95,10 @@ const LATCH_MAX_MARK_AGE_MS = 30_000;
 
 /** Shared payload memo so N SSE subscribers share ONE build per ~tick. */
 const PAYLOAD_MEMO_MS = 900;
+
+/** How long one UW answer is reused for an open play's contract, and for one we only watch. */
+const OPEN_QUOTE_TTL_MS = 8_000;
+const WATCH_QUOTE_TTL_MS = 60_000;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -566,7 +571,7 @@ export async function runZeroDteMarkTick(deps?: {
   swingPlays?: ActiveZeroDtePlay[];
   setupQuotes?: ZeroDteSetupQuote[];
   rowsByKey?: Map<string, ZeroDteSetupLogRow>;
-  fetchSnapshots?: typeof fetchOptionsUnifiedSnapshot;
+  fetchSnapshots?: typeof fetchLiveOptionsSnapshot;
   readWsMark?: typeof getLiveOptionMark;
   evaluateExit?: typeof evaluateLedgerRowExit;
   persist?: typeof updateZeroDteLiveState;
@@ -638,13 +643,26 @@ export async function runZeroDteMarkTick(deps?: {
     );
 
     if (misses.length > 0) {
-      const fetchSnaps = deps?.fetchSnapshots ?? fetchOptionsUnifiedSnapshot;
+      // Open plays are asked about often, watch-only ones rarely: every request here comes out of the
+      // same small UW allowance that finds plays in the first place.
+      const open = new Set(entered.flatMap((p) => activePlayQuoteOccs(p)));
+      const fetchSnaps =
+        deps?.fetchSnapshots ??
+        (async (list: string[]) => {
+          const ask = (occs: string[], ttlMs: number) =>
+            occs.length ? fetchLiveOptionsSnapshot(occs, { ttlMs, stock: false, liveOnly: true }) : new Map<string, OptionSnapshot>();
+          const [a, b] = await Promise.all([
+            ask(list.filter((o) => open.has(o)), OPEN_QUOTE_TTL_MS),
+            ask(list.filter((o) => !open.has(o)), WATCH_QUOTE_TTL_MS),
+          ]);
+          return new Map([...a, ...b]);
+        });
       try {
         const snaps = await fetchSnaps(misses);
         const asOf = Date.now();
         for (const occ of misses) {
           const snap = snaps.get(occ);
-          if (snap) putZeroDteLiveMark(markFromSnapshot(occ, snap, asOf));
+          if (snap) putZeroDteLiveMark(markFromSnapshot(occ, snap, snap.observedAtMs ?? asOf));
         }
       } catch {
         /* best-effort: existing store entries simply age into staleness */

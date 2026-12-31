@@ -69,7 +69,7 @@ import { createDossierBuildCache, fetchTickerDossier } from "@/features/nighthaw
 import { etNowParts, nextTradingDayEt, todayEt } from "@/features/nighthawk/lib/session";
 import { fetchAggBars } from "@/lib/providers/polygon-largo";
 import { macroEventsOnDateLive } from "@/lib/providers/macro-events";
-import { fetchOptionsUnifiedSnapshot } from "@/lib/providers/options-snapshot";
+import { fetchLiveMinuteBars, fetchLiveOptionsSnapshot } from "@/lib/providers/live-prices";
 import { requireHealthySourceEnabled } from "@/lib/ws/source-health";
 import { getFlowSourceHealthState } from "@/lib/ws/uw-socket";
 import { withServerCache } from "@/lib/server-cache";
@@ -887,7 +887,7 @@ const TICKER_INTRADAY_FETCH_TIMEOUT_MS = 2_500;
  *  that has nothing to do with whether the tape is actually readable. */
 export const SPY_BIAS_FETCH_TIMEOUT_MS = 6_000;
 
-/** Cached (3-min) intraday read from a name's own minute bars. `timeoutMs` lets the
+/** Cached (2-min) intraday read from a name's own minute bars. `timeoutMs` lets the
  *  SPY-bias caller (attachIntradayEdge) opt into a longer budget than the default
  *  per-ticker one — see SPY_BIAS_FETCH_TIMEOUT_MS's doc for why the two must differ. */
 export async function intradayReadFor(
@@ -896,9 +896,12 @@ export async function intradayReadFor(
   timeoutMs: number = TICKER_INTRADAY_FETCH_TIMEOUT_MS
 ): Promise<IntradayRead | null> {
   return within(
-    withServerCache<IntradayRead>(`zerodte:intraday:${ticker}:${today}`, 3 * 60 * 1000, async () => {
+    withServerCache<IntradayRead>(`zerodte:intraday:v2:${ticker}:${today}`, 2 * 60 * 1000, async () => {
       // Index roots (SPXW/SPX/NDX…) only price under Polygon's I: namespace —
       // unmapped they return zero bars and the read silently degrades to nulls.
+      // Massive's bars run 15 minutes late on our plan, which G-1 rightly calls unreadable.
+      const live = await fetchLiveMinuteBars(ticker);
+      if (live.length) return computeIntradayRead(live);
       const bars = await fetchAggBars(polygonSpotTicker(ticker), 1, "minute", today, today, "1000");
       return computeIntradayRead(
         bars
@@ -1484,7 +1487,7 @@ async function attachContractPlans(
   }
   if (occOf.size === 0) return;
   const snaps = await within(
-    fetchOptionsUnifiedSnapshot(Array.from(occOf.values())).catch(
+    fetchLiveOptionsSnapshot(Array.from(occOf.values())).catch(
       () => new Map<string, import("@/lib/providers/options-snapshot").OptionSnapshot>()
     ),
     5_000 // raised 2.5s→5s — batch snapshot misses were dropping otherwise-committable plans
@@ -1664,7 +1667,7 @@ async function applyLiquidStrikeFallback(
   if (altOccs.size === 0) return;
 
   const altSnaps = await within(
-    fetchOptionsUnifiedSnapshot([...altOccs]).catch(
+    fetchLiveOptionsSnapshot([...altOccs]).catch(
       () => new Map<string, import("@/lib/providers/options-snapshot").OptionSnapshot>()
     ),
     5_000
@@ -2766,7 +2769,8 @@ export async function syncLedgerLiveState(rows: ZeroDteSetupLogRow[]): Promise<Z
   const occs = Array.from(new Set([...directionalOccs, ...condorOccs]));
   const snaps = occs.length
     ? await within(
-        fetchOptionsUnifiedSnapshot(occs).catch(
+        // An open play is never marked, or closed, on a price that is 15 minutes old.
+        fetchLiveOptionsSnapshot(occs, { stock: false, liveOnly: true }).catch(
           () => new Map<string, import("@/lib/providers/options-snapshot").OptionSnapshot>()
         ),
         2_500

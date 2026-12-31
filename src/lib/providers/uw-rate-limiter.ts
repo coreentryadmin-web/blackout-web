@@ -561,9 +561,9 @@ function maybeFlushRateLimitSummary(now: number): void {
 }
 
 /** Stable cache/dedup key for a UW GET. */
-export function buildUwRequestKey(path: string, params: Record<string, string | number> = {}): string {
+export function buildUwRequestKey(path: string, params: Record<string, string | number | string[]> = {}): string {
   const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) qs.set(k, String(v)); // a list joins with commas
   const sorted = Array.from(qs.entries()).sort(([a], [b]) => a.localeCompare(b));
   const q = new URLSearchParams(sorted).toString();
   return q ? `${path}?${q}` : path;
