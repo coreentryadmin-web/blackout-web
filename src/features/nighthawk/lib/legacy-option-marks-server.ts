@@ -2,7 +2,8 @@
  * Server-side option mark fetch for Legacy live-sync and EOD grading.
  * Mirrors /api/market/nighthawk/legacy-marks (WS-first, REST snapshot fallback).
  */
-import { fetchOptionsUnifiedSnapshot, type OptionSnapshot } from "@/lib/providers/options-snapshot";
+import { fetchLiveOptionsSnapshot } from "@/lib/providers/live-prices";
+import type { OptionSnapshot } from "@/lib/providers/options-snapshot";
 import { getLiveOptionMarkSync } from "@/lib/ws/options-socket";
 import { ensureDataSockets } from "@/lib/ws/init-data-sockets";
 import { LEGACY_QUOTE_STALE_MS } from "@/lib/zerodte/marks-math";
@@ -46,7 +47,7 @@ export async function fetchLegacyOptionMarksServer(
 
   let snaps = new Map<string, OptionSnapshot>();
   try {
-    snaps = await fetchOptionsUnifiedSnapshot(unique.map(legacyOccForSnapshot));
+    snaps = await fetchLiveOptionsSnapshot(unique.map(legacyOccForSnapshot), { stock: false });
   } catch {
     snaps = new Map();
   }

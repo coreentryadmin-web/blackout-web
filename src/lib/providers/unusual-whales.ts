@@ -154,11 +154,14 @@ function writeUwCache(key: string, path: string, data: unknown): void {
   uwResponseCache.set(key, { data, fetchedAt: Date.now(), ttlMs });
 }
 
+/** A list is sent as the same key repeated, which is how UW takes `option_symbol[]`. */
+type UwParams = Record<string, string | number | string[]>;
+
 let uwCorrelationSeq = 0;
 
 async function uwGet<T>(
   path: string,
-  params: Record<string, string | number> = {},
+  params: UwParams = {},
   signal?: AbortSignal
 ): Promise<T> {
   if (!uwConfigured()) throw new Error("UW_API_KEY not set");
@@ -166,7 +169,10 @@ async function uwGet<T>(
   if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new DOMException("Aborted", "AbortError");
 
   const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) qs.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) {
+    if (Array.isArray(v)) for (const x of v) qs.append(k, x);
+    else qs.set(k, String(v));
+  }
 
   const url = `${BASE}${path}${qs.size ? `?${qs}` : ""}`;
   const requestKey = buildUwRequestKey(path, params);
@@ -377,7 +383,7 @@ const rowToFlow = parseUwFlowAlert;
 
 async function uwGetSafe<T>(
   path: string,
-  params: Record<string, string | number> = {},
+  params: UwParams = {},
   retries = 2,
   signal?: AbortSignal
 ): Promise<T | null> {
@@ -2209,6 +2215,12 @@ export async function fetchUwOptionContracts(
   if (opts?.option_type) params.option_type = opts.option_type;
   const data = await uwGetSafe<unknown>(`/api/stock/${safeTicker(ticker)}/option-contracts`, params);
   return extractRows(data);
+}
+
+/** Live NBBO for exactly these contracts of one ticker (bare OCC symbols, no "O:"). */
+export async function fetchUwOptionQuotes(ticker: string, symbols: string[]) {
+  const data = await uwGetSafe<unknown>(`/api/stock/${sym(ticker)}/option-contracts`, { "option_symbol[]": symbols, limit: 500 }, 0);
+  return extractRows(data).filter((x) => typeof x.option_symbol === "string");
 }
 
 /** Recent ticker flow prints — complements flow-alerts for per-ticker tape. */

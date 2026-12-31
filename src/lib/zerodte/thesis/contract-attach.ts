@@ -1,7 +1,7 @@
 import type { EnrichedZeroDteSetup } from "../board";
 import { deriveContractHorizon, gradingPolicyForHorizon } from "../board";
 import { buildOcc } from "@/lib/ws/options-socket";
-import { fetchOptionsUnifiedSnapshot } from "@/lib/providers/options-snapshot";
+import { fetchLiveOptionsSnapshot } from "@/lib/providers/live-prices";
 import { nextTradingDayEt, todayEt } from "@/features/nighthawk/lib/session";
 import {
   chainRowsToCandidates,
@@ -86,7 +86,7 @@ export async function attachThesisContractPlans(setups: EnrichedZeroDteSetup[]):
   if (occMeta.length === 0) return;
 
   const snaps = await within(
-    fetchOptionsUnifiedSnapshot(occMeta.map((m) => m.occ)).catch(() => new Map()),
+    fetchLiveOptionsSnapshot(occMeta.map((m) => m.occ)).catch(() => new Map()),
     6_000
   );
   if (!snaps) return;
