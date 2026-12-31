@@ -5,6 +5,7 @@ import { CLOSE_MIN, OPEN_MIN, etMinutes } from "./bars";
 import { COMMAND_CHANNELS, type CommandChannel } from "./channels";
 import { redisSubscribe } from "@/lib/redis-pubsub";
 import { notify } from "./alerts";
+import { seeFaces } from "./faces";
 import { startGateway, type Gateway } from "./gateway";
 import { holdLease } from "./lease";
 import { fetchMarks, type Mark } from "./marks";
@@ -58,11 +59,12 @@ async function channelName(c: CommandChannel): Promise<string> {
 }
 
 async function save(c: CommandChannel, msgs: RawMessage[]): Promise<number> {
+  const faces = seeFaces(msgs) ? 1 : 0;
   const changed = msgs.filter((m) => {
     const s = seen.get(m.id);
     return !s || s.print !== print(m) || s.linkUntil - Date.now() < LINK_MARGIN_MS;
   });
-  if (!changed.length) return 0;
+  if (!changed.length) return faces;
   const name = await channelName(c);
   await upsertDiscordMessages(changed.map((m) => toStored(m, name, guildId())));
   for (const m of changed) remember(m);

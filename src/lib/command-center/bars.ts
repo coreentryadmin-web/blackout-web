@@ -9,14 +9,16 @@ export function etMinutes(ms: number): number {
 }
 export const OPEN_MIN = 9 * 60 + 30;
 export const CLOSE_MIN = 16 * 60;
+/** Index and big-ETF options (SPX, NDX, SPY, QQQ) keep trading for a quarter of an hour after stocks. */
+export const OPTIONS_CLOSE_MIN = CLOSE_MIN + 15;
 
-/** Regular-hours minute bars → 5-minute candles. */
+/** Regular-hours option bars → 5-minute candles. */
 export function toFiveMinute(bars: (Omit<ChartBar, "t"> & { t?: number })[]): ChartBar[] {
   const out: ChartBar[] = [];
   for (const b of bars) {
     if (b.t == null || !Number.isFinite(b.t)) continue;
     const m = etMinutes(b.t);
-    if (m < OPEN_MIN || m >= CLOSE_MIN || ![b.o, b.h, b.l, b.c].every(Number.isFinite)) continue;
+    if (m < OPEN_MIN || m >= OPTIONS_CLOSE_MIN || ![b.o, b.h, b.l, b.c].every(Number.isFinite)) continue;
     const t = Math.floor(b.t / 300_000) * 300_000;
     const last = out[out.length - 1];
     if (last && last.t === t) {

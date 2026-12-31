@@ -18,5 +18,5 @@ export function cleanName(v: unknown): string | null {
 
 /** No message from the site may ping @everyone, a role or a member, whatever its text says. */
 const NO_PINGS = { parse: [] as string[] };
-export const webhookBody = (name: string, content: string) => ({ username: name, content, allowed_mentions: NO_PINGS });
+export const webhookBody = (name: string, content: string, avatar?: string | null) => ({ username: name, ...(avatar && { avatar_url: avatar }), content, allowed_mentions: NO_PINGS });
 export const botBody = (name: string, content: string) => ({ content: `**${name}:** ${content}`, allowed_mentions: NO_PINGS });

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth-server";
 import { isAdminUser } from "@/lib/admin-access";
 import { PageShell } from "@/components/ui/PageShell";
+import styles from "@/components/command-center/CommandCenter.module.css";
 import { CommandCenterClient } from "@/components/command-center/CommandCenterClient";
 import { noindexPageMetadata } from "@/lib/page-metadata";
 
@@ -24,7 +25,7 @@ export default async function CommandCenterPage() {
   const { userId, sessionClaims } = await auth();
   if (!userId || !(await isAdminUser(userId, sessionClaims as Record<string, unknown> | null))) redirect("/");
   return (
-    <PageShell backdrop={false} fullBleed className={archivo.variable} contentClassName="!py-0">
+    <PageShell backdrop={false} fullBleed className={`${archivo.variable} ${styles.page}`} contentClassName="!py-0">
       <CommandCenterClient />
     </PageShell>
   );

@@ -47,10 +47,9 @@ export function change(t: Trade, mark: Mark | undefined): number | null {
   if (mark && t.entry) return gain(mark.price, t.entry);
   return t.steps.filter((x) => x.pct != null).at(-1)?.pct ?? null;
 }
-/** Wins and losses on trades that ended today. */
-export function today(trades: Trade[], now: number): { won: number; lost: number } {
-  const d = etDay(now);
-  const done = trades.filter((t) => t.status === "closed" && etDay(t.updatedAt) === d);
-  const won = done.filter((t) => (t.pct != null ? t.pct > 0 : t.outcome === "win")).length;
-  return { won, lost: done.filter((t) => (t.pct != null ? t.pct < 0 : t.outcome === "loss")).length };
+/** "today", "yesterday" or "Dec 30", for a day like 2026-12-30. */
+export function dayWord(day: string, now: number): string {
+  if (day === etDay(now)) return "today";
+  return day === etDay(now - 86_400_000) ? "yesterday" : etShort(`${day}T17:00:00Z`);
 }
+export const longDay = (day: string) => LONG.format(new Date(`${day}T17:00:00Z`));

@@ -1,4 +1,15 @@
+.page {
+  --sky: linear-gradient(180deg, #5c4a1c 0%, #3b3015 90px, #1f1a0d 170px, #0b0a07 240px);
+
+  background: var(--sky) no-repeat #0b0a07;
+}
+@media (min-width: 1101px) {
+  .page {
+    --nav-offset: 62px;
+  }
+}
 .root {
+  --zoom: 1;
   --mustard: #dcb95a;
   --glass: rgba(207, 167, 62, 0.2);
   --glass-soft: rgba(207, 167, 62, 0.09);
@@ -15,12 +26,12 @@
   --down: #e39a7b;
 
   display: grid;
-  grid-template: "bar bar" auto "strip strip" auto "board deck" minmax(0, 1fr) / minmax(420px, 1fr) auto;
-  height: calc(100svh - var(--nav-offset));
+  grid-template: "bar bar bar" auto "traders board deck" minmax(0, 1fr) / 268px minmax(420px, 1fr) auto;
+  height: calc((100svh - var(--nav-offset)) / var(--zoom));
   min-height: 540px;
   overflow: hidden;
-  background: var(--ink);
   color: var(--text);
+  zoom: var(--zoom);
   font-family: var(--font-archivo), "Helvetica Neue", sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -53,7 +64,7 @@
 }
 .board,
 .messages,
-.strip,
+.traders,
 .deck {
   scrollbar-color: #4a4327 transparent;
   scrollbar-width: thin;
@@ -76,11 +87,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 4px;
+  object-fit: cover;
   color: #fff;
-  font-size: 15px;
   font-weight: 800;
 }
 .root .link {
@@ -100,13 +108,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 28px;
-  padding: 8px 18px;
+  padding: 4px 22px 0;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(90deg, #2c2512 0%, #15120a 45%, var(--ink) 80%);
 }
 .bar h1 {
-  color: var(--mustard);
-  font-size: 22px;
+  color: var(--up);
+  font-size: 27px;
   font-weight: 900;
   font-stretch: 125%;
   line-height: 1.2;
@@ -115,7 +122,8 @@
   margin: 0;
 }
 .clock {
-  color: var(--soft);
+  color: var(--note);
+  font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
 .clock strong {
@@ -129,10 +137,10 @@
 .root .sound {
   min-height: 40px;
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 4px;
   background: none;
-  color: var(--soft);
+  color: var(--note);
   font-weight: 600;
 }
 .root .sound[aria-pressed="true"] {
@@ -145,65 +153,151 @@
   flex: 1 1 0;
 }
 
-/* traders */
-.strip {
+/* the day as one line */
+.dayLine {
   display: flex;
-  grid-area: strip;
-  gap: 1px;
-  min-width: 0;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  background: var(--line);
+  flex: 1 0 100%;
+  align-items: flex-end;
+  gap: 14px;
+  padding-bottom: 9px;
+  color: var(--note);
+  font-size: 14px;
+  line-height: 1;
 }
-.root .strip button {
+.dayLine > div {
+  position: relative;
+  flex: 1 1 auto;
+  height: 26px;
+  border-bottom: 3px solid rgba(246, 242, 227, 0.2);
+}
+.dayLine i {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  height: 3px;
+  background: var(--mustard);
+}
+.dayLine b,
+.dayLine em {
+  position: absolute;
+  bottom: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.dayLine b[data-kind="buy"] {
+  width: 3px;
+  height: 20px;
+  margin-left: -1px;
+  border-radius: 0;
+  background: var(--up);
+}
+.dayLine b[data-kind="won"] {
+  background: var(--text);
+}
+.dayLine b[data-kind="lost"] {
+  background: var(--down);
+}
+.dayLine em {
+  bottom: -8px;
+  background: var(--up);
+  animation: live 1.8s ease-out infinite;
+}
+.dayKey {
+  display: flex;
+  gap: 14px;
+}
+.dayKey span::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--text);
+  content: "";
+}
+.dayKey [data-kind="buy"]::before {
+  width: 3px;
+  height: 12px;
+  border-radius: 0;
+  background: var(--up);
+  vertical-align: -1px;
+}
+.dayKey [data-kind="lost"]::before {
+  background: var(--down);
+}
+
+/* traders */
+.traders {
+  grid-area: traders;
+  min-width: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.traders ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.root .traders button {
   border: 0;
   background: none;
   text-align: left;
 }
-.root .strip .stripAll {
-  flex: none;
-  padding: 0 18px;
-  background: var(--panel);
-  font-weight: 700;
-}
-.stripItem {
+.trader {
   display: flex;
-  flex: 1 0 auto;
   align-items: center;
-  min-width: 216px;
-  background: var(--panel);
+  border-bottom: 1px solid var(--line);
 }
-.stripItem > button:first-child {
+.trader > button:first-child {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
   min-width: 0;
-  min-height: 60px;
-  padding: 6px 4px 6px 12px;
+  min-height: 82px;
+  padding: 10px 0 10px 16px;
 }
-.root .strip .stripAll:hover,
-.stripItem:hover {
+.trader[data-small] > button:first-child {
+  min-height: 52px;
+  padding-block: 6px;
+}
+.trader:hover,
+.root .quiet button:hover,
+.root .ended button:hover {
   background: #1d190f;
 }
-.root .strip .stripAll[aria-pressed="true"],
-.stripItem[data-on] {
+.trader[data-on] {
   background: #37301a;
-  color: var(--glass-text);
 }
-.stripText {
+.traderText {
   min-width: 0;
-  line-height: 1.25;
+  line-height: 1.3;
 }
-.stripText > * {
+.traderText > * {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stripText span {
-  color: var(--soft);
+.traderText strong {
+  font-size: 18px;
+}
+.trader[data-small] strong {
+  font-size: 15px;
+}
+.traderText span {
+  color: var(--note);
   font-size: 14px;
 }
-.root .strip .bell {
+.traderText [data-in] {
+  color: var(--up);
+  font-weight: 700;
+}
+.root .traders .bell {
   display: grid;
   flex: none;
   place-items: center;
@@ -218,11 +312,237 @@
   stroke-linejoin: round;
   stroke-width: 1.6;
 }
-.root .strip .bell[aria-pressed="true"] {
+.root .traders .bell[aria-pressed="true"] {
   color: var(--mustard);
 }
 .bell[aria-pressed="true"] path {
   fill: currentcolor;
+}
+.quiet button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  color: var(--soft);
+  font-weight: 600;
+}
+.quiet span:last-child {
+  color: var(--mustard);
+}
+.ended {
+  padding: 18px 0 24px;
+  border-top: 1px solid var(--line);
+}
+.root .ended h2 {
+  padding: 0 16px 6px;
+  font-size: 18px;
+  font-weight: 900;
+  font-stretch: 125%;
+}
+.ended button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 16px;
+}
+.root .ended button[aria-pressed="true"] {
+  background: #37301a;
+}
+.ended strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ended strong:last-child {
+  margin-left: auto;
+  font-size: 16px;
+}
+
+/* after the close */
+.dayHero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 40px;
+  padding: 26px 24px 28px;
+  background: radial-gradient(85% 130% at 30% 0%, #57461a 0%, #2a220f 48%, var(--ink) 92%);
+}
+.dayHero p {
+  margin: 0 0 4px;
+  color: var(--up);
+  font-size: 17px;
+  font-weight: 700;
+}
+.root .dayHero h2 {
+  font-size: clamp(38px, 9.4cqi, 128px);
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+.root .dayHero button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.dayHero button span > * {
+  display: block;
+}
+.dayHero small {
+  color: var(--note);
+  font-size: 16px;
+}
+.dayHero button strong {
+  font-size: 32px;
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  white-space: nowrap;
+}
+.dayTrades {
+  padding: 20px 24px 6px;
+  border-top: 1px solid var(--line);
+}
+.dayTrades header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-bottom: 12px;
+}
+.dayTrades h2 {
+  font-size: 22px;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+.root .dayTrades header button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--mustard);
+  color: #0b0a07;
+  font-size: 16px;
+  font-weight: 800;
+}
+.dayScroll {
+  overflow-x: auto;
+}
+.hours,
+.dayRow {
+  min-width: 700px;
+}
+.hours {
+  position: relative;
+  box-sizing: border-box;
+  height: 22px;
+  margin-left: 180px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.hours span:first-child {
+  transform: none;
+}
+.hours span:last-child {
+  transform: translateX(-100%);
+}
+.dayRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.dayWho {
+  flex: none;
+  width: 108px;
+  line-height: 1.3;
+}
+.dayWho > * {
+  display: block;
+}
+.dayWho strong {
+  font-size: 17px;
+}
+.dayWho span {
+  color: var(--soft);
+  font-size: 14px;
+}
+.lanes {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 5px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 15.3846%);
+}
+.lanes > div {
+  position: relative;
+  height: 34px;
+}
+.root .dayBar {
+  position: absolute;
+  top: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--soft);
+  text-align: left;
+}
+.dayBar span {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  margin-left: 6px;
+  padding: 0 5px;
+  background: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 34px;
+  white-space: nowrap;
+}
+.dayBar[data-wide] span {
+  left: 0;
+  background: none;
+  color: #0b0a07;
+}
+.root .dayBar[data-kind="won"] {
+  background: var(--mustard);
+  color: var(--up);
+}
+.root .dayBar[data-kind="lost"] {
+  background: var(--down);
+  color: var(--down);
+}
+.root .dayBar[data-kind="open"] {
+  border: 2px dashed #a8955a;
+  background: none;
+  color: var(--up);
+}
+.dayBar[data-kind="open"] span {
+  line-height: 30px;
+}
+.root .dayBar[data-kind="open"][data-wide] span {
+  color: var(--up);
+}
+.root .dayBar:hover {
+  filter: brightness(1.15);
 }
 
 /* trades */
@@ -230,6 +550,7 @@
   grid-area: board;
   min-width: 0;
   overflow-y: auto;
+  background: var(--ink);
   container: board / inline-size;
 }
 .boardHead {
@@ -287,7 +608,7 @@
 }
 .root .openRow {
   display: grid;
-  grid-template-columns: 32px minmax(172px, 1fr) minmax(0, 1fr) 124px 78px;
+  grid-template-columns: 40px minmax(172px, 1fr) minmax(0, 1fr) 124px 78px;
   align-items: center;
   gap: 14px;
   min-height: 62px;
@@ -426,7 +747,7 @@
   gap: 18px;
   padding: 22px 22px 12px;
   border-bottom: 1px solid var(--line);
-  background: radial-gradient(85% 130% at 30% 0%, #443816 0%, #211b0d 48%, var(--ink) 88%);
+  background: radial-gradient(85% 130% at 30% 0%, #57461a 0%, #2a220f 48%, var(--ink) 92%);
   container: stage / inline-size;
 }
 .stage::before {
@@ -634,7 +955,40 @@
   gap: 10px 32px;
 }
 .stageLeft {
+  flex: 1 1 auto;
   min-width: 0;
+}
+.stageFace {
+  display: none;
+}
+@container stage (min-width: 1000px) {
+  .stageFace {
+    display: block;
+    align-self: center;
+  }
+  .stageSmall {
+    display: none;
+  }
+}
+.tick {
+  display: inline-block;
+}
+.tick[data-move] {
+  animation: tick 1.6s ease-out;
+}
+@keyframes tick {
+  from {
+    color: #fff;
+    text-shadow: 0 0 26px rgba(240, 205, 104, 0.9);
+  }
+}
+.ladder [data-glow]::before {
+  animation: glow 1.6s ease-in-out infinite;
+}
+@keyframes glow {
+  50% {
+    box-shadow: 0 0 22px 3px rgba(240, 205, 104, 0.8);
+  }
 }
 .stageWho {
   display: flex;
@@ -820,11 +1174,11 @@
 
 /* chat columns */
 .deck {
-  --w: clamp(340px, 17vw, 500px);
+  --w: clamp(340px, 12vw, 440px);
 
   display: flex;
   grid-area: deck;
-  max-width: calc(100vw - 420px);
+  max-width: calc(100vw / var(--zoom) - 700px);
   overflow-x: auto;
 }
 .column {
@@ -960,7 +1314,7 @@
 .msg {
   position: relative;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-columns: 36px minmax(0, 1fr);
   gap: 0 10px;
   padding: 9px 10px 2px;
   border-radius: 4px;
@@ -1264,7 +1618,7 @@
 
 @media (max-width: 1100px) {
   .root {
-    grid-template: "bar" auto "strip" auto "tabs" auto "board" minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: "bar" auto "traders" auto "tabs" auto "board" minmax(0, 1fr) / minmax(0, 1fr);
   }
   .bar {
     padding: 8px 14px;
@@ -1272,8 +1626,33 @@
   .bar h1 {
     font-size: 19px;
   }
-  .strip {
+  .traders {
+    overflow: auto hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
     scrollbar-width: none;
+  }
+  .traders ul {
+    display: flex;
+  }
+  .trader {
+    flex: none;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .trader > button:first-child {
+    min-height: 74px;
+    padding: 8px 0 8px 12px;
+  }
+  .quiet {
+    flex: none;
+  }
+  .quiet button {
+    gap: 14px;
+    height: 100%;
+  }
+  .ended {
+    display: none;
   }
   .tabs {
     display: grid;
@@ -1304,13 +1683,30 @@
   }
   .root[data-tab="alerts"] .deck,
   .root[data-tab="chat"] .board,
-  .root[data-tab="chat"] .strip {
+  .root[data-tab="chat"] .traders {
     display: none;
   }
 }
 @media (max-width: 640px) {
   .bar {
     column-gap: 12px;
+  }
+  .dayKey {
+    display: none;
+  }
+  .dayHero,
+  .dayTrades {
+    padding-inline: 14px;
+  }
+  .dayWho {
+    display: none;
+  }
+  .hours,
+  .dayRow {
+    min-width: 580px;
+  }
+  .hours {
+    margin-left: 60px;
   }
   .clock,
   .late {
@@ -1345,7 +1741,7 @@
     padding: 12px 8px 32px;
   }
   .root .openRow {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
   }
   .openRow .spark,
   .openRow .rowPrice,
@@ -1359,7 +1755,21 @@
   }
   .root .arrived,
   .stage[data-new] .stageHead,
+  .tick[data-move],
+  .ladder [data-glow]::before,
+  .dayLine em,
   .head[data-live] {
     animation: none;
+  }
+}
+/* big monitors: everything larger, not only further apart */
+@media (min-width: 1900px) {
+  .root {
+    --zoom: 1.12;
+  }
+}
+@media (min-width: 2500px) {
+  .root {
+    --zoom: 1.28;
   }
 }

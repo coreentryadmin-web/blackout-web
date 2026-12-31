@@ -26,7 +26,7 @@ export function OpenRow({ trade: t, mark, now, on, onPick }: Props) {
   const c = change(t, mark);
   return (
     <button type="button" className={s.openRow} aria-pressed={on} onClick={onPick}>
-      <Avatar name={t.trader} />
+      <Avatar name={t.trader} of={t.channel_id} size={40} />
       <span className={s.rowName}>
         <strong>
           {contract(t)} <small>{expiryLabel(t.expiry, now)}</small>
@@ -57,7 +57,7 @@ export function ResultRow({ trade: t, now, on, onPick }: Props) {
   const how = t.status === "silent" ? "No close posted" : end?.kind === "expired" ? "Expired" : null;
   return (
     <button type="button" className={s.resultMain} aria-pressed={on} onClick={onPick}>
-      <Avatar name={t.trader} />
+      <Avatar name={t.trader} of={t.channel_id} size={40} />
       <span className={s.resultText}>
         <span className={s.resultName}>
           {contract(t)} <small>{expiryLabel(t.expiry, now)}</small>
