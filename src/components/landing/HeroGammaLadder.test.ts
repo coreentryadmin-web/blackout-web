@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ladderRows } from "./HeroGammaLadder";
 
 test("ladderRows sorts levels high to low and skips missing ones", () => {
