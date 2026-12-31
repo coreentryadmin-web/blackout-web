@@ -326,3 +326,18 @@ test("flip sign safety: unsigned day-volume must not move the zero-crossing (swe
   assert.ok(Math.abs(oi.get(390) ?? 0) < (oi.get(400) ?? 0));
   assert.ok(Math.abs(vol.get(390) ?? 0) > (vol.get(400) ?? 0));
 });
+
+test("the heatmap asks for each day's New York offset once, not once per contract and column", (t) => {
+  let made = 0;
+  const Real = Intl.DateTimeFormat;
+  t.mock.method(Intl, "DateTimeFormat", function (...a: ConstructorParameters<typeof Real>) {
+    made++;
+    return new Real(...a);
+  });
+  const contracts = ["2031-03-03", "2031-03-10"].flatMap((expiry) =>
+    Array.from({ length: 100 }, (_, i) => ({ strike: 100 + i, expiry, openInterest: 10 + i, iv: 0.3, type: i % 2 ? ("call" as const) : ("put" as const) }))
+  );
+  const spots = Array.from({ length: 40 }, (_, i) => ({ time: 1_000 + i * 300, spot: 150 + i / 10 }));
+  assert.equal(reconstructGexHeatmapGrid(contracts, spots, "2031-03-03").times.length, 40);
+  assert.ok(made <= 2, `${made} formatters built`);
+});

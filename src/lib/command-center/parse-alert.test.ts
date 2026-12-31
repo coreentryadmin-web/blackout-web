@@ -61,6 +61,19 @@ test("Trade Monkey: open as posted, finished once the same message is edited", (
   assert.deepEqual([done.status, done.pct, done.updatedAt, done.steps[1].price], ["closed", 187, "2026-12-30T15:38:00Z", 3.3]);
 });
 
+test("Trade Monkey: a post rewritten to OPEN with the parts sold so far, then closed", () => {
+  const c = ch("trade-monkey");
+  const now = Date.parse("2026-12-31T15:30:00Z");
+  const p = (text: string) => buildTrades([post("2026-12-31T14:23:00Z", text, "Trade monkey", "2026-12-31T14:45:00Z")], c, now);
+  const sold = "`SIZE` 3x\n`TRIM1` $6.00 +135.3% · 1x\n`TRIM2` $6.20 +143.1% · 1x\n";
+  const [t, ...rest] = p(`🟢 OPEN · SPX 7230P 2026-12-31 — \`ENTRY\` $2.55 · 3x\n${sold}Remaining: 1\nRealized gross P/L: $710.00 (+92.8%)`);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([t.status, t.entry, t.qty, t.openedAt], ["open", 2.55, 3, "2026-12-31T14:23:00Z"]);
+  assert.deepEqual(t.steps.map((s) => [s.kind, s.price, s.qty, s.pct]), [["open", 2.55, 3, null], ["trim", 6, 1, 135.3], ["trim", 6.2, 1, 143.1]]);
+  const [done] = p(`🟢 CLOSED · SPX 7230P 2026-12-31 — \`ENTRY\` $2.55 · 3x\n${sold}\`EXIT\` $2.55\nP/L: +92.8%`);
+  assert.deepEqual([done.status, done.pct, done.steps.at(-1)!.qty], ["closed", 92.8, 1]);
+});
+
 test("Swift: buy with fields, averaging down, trims, final result", () => {
   const c = ch("swiftx");
   const [buy] = buildTrades([post("2026-12-30T18:40:00Z", "<@&1>\n🟢 BUY — QQQ 672C · Dec 31 — Entered **QQQ Dec31 '26 672 Call**\n[Open Live Dashboard →](https://x.co)\nEntry: `$2.025`\nContracts: `10`\nCost: `$2,025`\nTrim Targets: ```25% $2.531```\nWhy: 4H up, 1H and D mixed; 10m left the cloud down · Trend", "Swift Alerts")], c, NOW);

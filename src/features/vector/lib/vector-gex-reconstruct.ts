@@ -60,7 +60,18 @@ export type SpotSample = { time: number; spot: number };
  * exists to avoid (same reasoning `gex-depth.ts` gives for duplicating `normCdf` rather than
  * importing it from `polygon-options-gex.ts`).
  */
+const offsets = new Map<string, number>();
 function etUtcOffsetHours(dateYmd: string): number {
+  // Building an Intl formatter costs tens of microseconds, and the heatmap asks once per contract
+  // per time column. Uncached, one busy chain held the worker's only thread for 20 s and more.
+  const known = offsets.get(dateYmd);
+  if (known != null) return known;
+  const hours = readEtUtcOffsetHours(dateYmd);
+  if (offsets.size > 2_000) offsets.clear();
+  offsets.set(dateYmd, hours);
+  return hours;
+}
+function readEtUtcOffsetHours(dateYmd: string): number {
   const noonUtc = new Date(`${dateYmd}T12:00:00.000Z`);
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
@@ -133,10 +144,16 @@ export function gexLadderAtSpot(
   const ladder = new Map<number, number>();
   if (!(spot > 0)) return ladder;
   const volAdj = opts?.volumeAdjusted === true;
+  // A chain has thousands of contracts but only a few expiries.
+  const years = new Map<string, number>();
   for (const c of contracts) {
     const positioning = c.openInterest + (volAdj ? Math.max(0, c.dayVolume ?? 0) : 0);
     if (!(positioning > 0) || !(c.iv > 0)) continue;
-    const t = yearsToExpiry(c.expiry, sessionYmd);
+    let t = years.get(c.expiry);
+    if (t == null) {
+      t = yearsToExpiry(c.expiry, sessionYmd);
+      years.set(c.expiry, t);
+    }
     const g = gammaPerShare(spot, c.strike, t, c.iv);
     if (g <= 0) continue;
     const gex = (c.type === "call" ? 1 : -1) * g * positioning * 100 * spot * spot * 0.01;

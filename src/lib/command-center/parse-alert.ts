@@ -5,7 +5,8 @@ import type { CommandChannel } from "./channels";
  * ones really used in the server (see parse-alert.test.ts for the posts they were taken from):
  *   typed by hand      "Bto 10 spy 740c 12/28 @ 0.47"
  *   BlackOut Alert Bot "SPY 740C 12/28 — Opened 10 SPY 740C 12/28 @ $0.47"
- *   Trade Monkey       "🟢 ENTRY · MU 700P 2026-12-30 — ENTRY $1.15 · 5x", later EDITED to CLOSED
+ *   Trade Monkey       "🟢 ENTRY · MU 700P 2026-12-30 — ENTRY $1.15 · 5x", later EDITED to CLOSED,
+ *                      or to "OPEN · …" with a "TRIM1 $6.00 +135.3% · 1x" line per part sold
  *   Swift Alerts       "🟢 BUY — QQQ 672C · Dec 31 — Entered …", then TRIM, AVERAGING DOWN, EXPIRED
  *   spy.exe            "SPX 7100P@ 1.10", then bare prices as it runs
  * Anything else is a normal message. Never guess: a wrong trade is worse than no trade.
@@ -82,7 +83,8 @@ const re = (s: string, f = "i") => new RegExp(s, f);
 const MANUAL = re(`^\\s*(bto|stc)\\s+(?:(\\d{1,4})\\s*x?\\s+)?${CONTRACT}(?:(?:\\s*(?:@|at)\\s*|\\s+)${PRICE})?`);
 const BOT = re(`\\b(opened|partially closed|closed)\\s+(\\d{1,4})\\s+${CONTRACT}\\s*@\\s*${PRICE}`);
 const BOT_EXPIRED = re(`${CONTRACT}\\s*\\|\\s*(?:long|short)\\s*\\|\\s*qty\\s+(\\d{1,4})\\s*\\|\\s*avg entry\\s*${PRICE}`);
-const MONKEY = re(`\\b(entry|closed|close|trim\\w*|partial\\w*|stop\\w*|expired)\\s*·\\s*${CONTRACT}\\s*—`);
+const MONKEY = re(`\\b(entry|open|closed|close|trim\\w*|partial\\w*|stop\\w*|expired)\\s*·\\s*${CONTRACT}\\s*—`);
+const MONKEY_TRIM = re(`(?:^|\\n)\\s*trim\\s*\\d*\\s*${PRICE}(?:\\s*([+-]?\\d[\\d,]*(?:\\.\\d+)?)\\s*%)?(?:\\s*·\\s*(\\d{1,4})\\s*x)?`, "gi");
 const SWIFT = re(`^[^A-Za-z0-9]*([+\\-−A-Z0-9% ·]+?)\\s*—\\s*${CONTRACT}(?:\\s*—|\\s*$)`, "im");
 const BARE = re(`^\\s*${CONTRACT}\\s*@\\s*${PRICE}(?:\\s*-\\s*${PRICE})?`);
 const BARE_PRICE = /^\s*(\d{0,3}\.\d{1,2})\s*(?:@\w+)?\s*$/;
@@ -133,12 +135,16 @@ export function parsePost(p: Post, channel: CommandChannel): TradeEvent[] {
     const e = t.match(re(`entry\\s*${PRICE}(?:\\s*·\\s*(\\d{1,4})\\s*x)?`));
     const open: TradeEvent = { kind: "open", ...c, price: n(e?.[1]), qty: n(e?.[2]), note: noteOf(t), at };
     const word = monkey[1].toLowerCase();
-    if (word === "entry") return [open];
     // One message is edited through the trade's whole life, so it holds both ends.
     const end = p.edited_at ?? at;
+    const trims = [...t.matchAll(MONKEY_TRIM)].map((m): TradeEvent => ({ kind: "trim", ...c, price: n(m[1]), pct: n(m[2]), qty: n(m[3]), at: end }));
+    if (word === "entry" || word === "open") return [open, ...trims];
     const price = n(t.match(re(`exit\\s*${PRICE}`))?.[1]);
     const kind = /^(trim|partial)/.test(word) ? "trim" : word === "expired" ? "expired" : "close";
-    return [open, { kind, ...c, price, pct: pctField(t), at: end }];
+    if (kind === "trim" && trims.length) return [open, ...trims];
+    // What was left when the trade ended, so the result weighs every sale.
+    const left = trims.length && open.qty != null ? open.qty - trims.reduce((a, x) => a + (x.qty ?? 0), 0) : null;
+    return [open, ...trims, { kind, ...c, price, qty: left != null && left > 0 ? left : null, pct: pctField(t), at: end }];
   }
 
   const swift = t.match(SWIFT);
