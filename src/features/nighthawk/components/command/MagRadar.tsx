@@ -11,8 +11,8 @@ const NEUTRAL = "#cbd5e1";
 type Blip = { t: RadarTicker; ang: number; lit: number; fire: number };
 
 /**
- * Canvas radar for the Mag 7 + SPX. Distance from the center is how much options flow a
- * name has seen (outer ring = heaviest); color is the flow bias. Names with a live
+ * Canvas radar for the Mag 7 + SPX. Distance from the center is how fast options money
+ * is hitting a name (outer ring = fastest); color is the flow bias. Names with a live
  * Night Hawk play glow orange, and each new print sends a ripple out from its name.
  */
 export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; live: Set<string>; latest: RadarSignal | null }) {
@@ -141,7 +141,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         if (d < 0) d += 6.283;
         if (d < 0.05) b.lit = 1;
         b.lit *= 0.985;
-        const radius = 0.28 + b.t.heat * 0.64;
+        const radius = 0.34 + b.t.heat * 0.58;
         const px = cx + Math.cos(b.ang) * Rr * radius;
         const py = cy + Math.sin(b.ang) * Rr * radius;
         if (b.fire > 0.98) st.ripples.push({ x: px, y: py, k: 0, c: b.t.bias === "bear" ? DN : UP });

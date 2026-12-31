@@ -24,7 +24,9 @@ export type RadarTicker = {
   premium: number;
   prints: number;
   bias: "bull" | "bear" | "neutral";
-  /** 0–1 activity score relative to the busiest name on the radar. */
+  /** Dollars of flow an hour, over its latest prints of the day. */
+  pace: number;
+  /** 0–1: how fast money is hitting this name next to the fastest one on the radar. */
   heat: number;
   last_print_at: string | null;
 };
@@ -38,6 +40,8 @@ export type RadarSignal = {
   zero_dte: boolean;
   premium: number;
   bias: "bull" | "bear";
+  /** How many prints of this contract the row adds up. */
+  prints: number;
   at: string;
 };
 
@@ -65,6 +69,19 @@ export function signalKind(rule: string | undefined): RadarSignal["kind"] {
   return "FLOW";
 }
 
+/**
+ * We read the same number of prints for every name, so adding them up says nothing: a name that
+ * took all day to print them looks as busy as one that did it in five minutes. Their pace does.
+ */
+function paceOf(rows: RadarFlowRow[]): number {
+  const at = rows.map((r) => ({ ms: Date.parse(printAt(r)), usd: r.premium || 0 })).filter((r) => Number.isFinite(r.ms));
+  if (!at.length) return 0;
+  const end = Math.max(...at.map((r) => r.ms));
+  const today = at.filter((r) => end - r.ms < 7 * 3_600_000);
+  const hours = Math.max(1 / 12, (end - Math.min(...today.map((r) => r.ms))) / 3_600_000);
+  return today.reduce((s, r) => s + r.usd, 0) / hours;
+}
+
 /** Per-name radar read. `heat` is filled in relative to the other names by `withHeat`. */
 export function buildRadarTicker(
   ticker: string,
@@ -86,24 +103,32 @@ export function buildRadarTicker(
     premium,
     prints: rows.length,
     bias,
+    pace: paceOf(rows),
     heat: 0,
     last_print_at: last,
   };
 }
 
-/** Scale each name's activity against the busiest one (log scale, so one whale doesn't flatten the rest). */
+/** Scale each name's pace against the fastest one (square root, so one name can't flatten the rest). */
 export function withHeat(tickers: RadarTicker[]): RadarTicker[] {
-  const max = Math.max(1, ...tickers.map((t) => t.premium));
-  return tickers.map((t) => ({ ...t, heat: t.premium > 0 ? Math.max(0.05, Math.log10(1 + t.premium) / Math.log10(1 + max)) : 0 }));
+  const max = Math.max(1, ...tickers.map((t) => t.pace));
+  return tickers.map((t) => ({ ...t, heat: t.pace > 0 ? Math.max(0.05, Math.sqrt(t.pace / max)) : 0 }));
 }
 
-/** Newest prints across all names, labelled for the signal feed. */
+/** The latest contracts across all names, one row each however many times it was hit. */
 export function buildSignals(rows: (RadarFlowRow & { radar: string })[], limit: number): RadarSignal[] {
-  return rows
-    .filter((r) => printAt(r) && r.premium > 0)
-    .sort((a, b) => printAt(b).localeCompare(printAt(a)))
-    .slice(0, limit)
-    .map((r) => ({
+  const by = new Map<string, RadarSignal>();
+  for (const r of rows.filter((x) => printAt(x) && x.premium > 0).sort((a, b) => printAt(b).localeCompare(printAt(a)))) {
+    const key = [r.radar, r.strike, r.expiry, r.option_type, isBull(r)].join();
+    const seen = by.get(key);
+    // Newest first, so a contract keeps the time of its latest hit and adds up the last half hour.
+    if (seen) {
+      if (Date.parse(seen.at) - Date.parse(printAt(r)) > 30 * 60_000) continue;
+      seen.premium += r.premium;
+      seen.prints += 1;
+      continue;
+    }
+    by.set(key, {
       ticker: r.radar,
       kind: signalKind(r.alert_rule),
       side: r.option_type.toLowerCase().startsWith("c") ? "C" : "P",
@@ -112,8 +137,11 @@ export function buildSignals(rows: (RadarFlowRow & { radar: string })[], limit: 
       zero_dte: r.dte === 0,
       premium: r.premium,
       bias: isBull(r) ? "bull" : "bear",
+      prints: 1,
       at: printAt(r),
-    }));
+    });
+  }
+  return [...by.values()].slice(0, limit);
 }
 
 /** Evenly sample up to `n` closes from minute bars. */

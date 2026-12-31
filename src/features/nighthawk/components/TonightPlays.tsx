@@ -1,10 +1,12 @@
 "use client";
-// "Tonight's Plays" — the evening edition, pinned at the top of Night Hawk on every tab so members
-// never have to find it behind a toggle. Reads the same /api/market/nighthawk/edition payload the
+// The evening edition, pinned at the top of Night Hawk on every tab so members never have to find it
+// behind a toggle: "Tonight's plays" until the day they are for, "Today's plays" once it comes. Reads the same /api/market/nighthawk/edition payload the
 // Evening tab renders; shows nothing until an edition with plays exists.
 import { useState } from "react";
 import useSWR from "swr";
 import { fetchNightHawkEdition } from "@/lib/api";
+import { useLegacyOptionMarks } from "@/features/nighthawk/command-deck/use-legacy-option-marks";
+import { publishedAtRef, resolveLegacyPlayOcc } from "@/features/nighthawk/lib/legacy-play-contract";
 import type { NightHawkEdition, PlaybookPlay } from "@/features/nighthawk/lib/types";
 
 function dayLabel(ymd: string | null | undefined): string {
@@ -13,12 +15,11 @@ function dayLabel(ymd: string | null | undefined): string {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-function clip(text: string | null | undefined, n = 140): string {
-  const t = (text ?? "").replace(/\s+/g, " ").trim();
-  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
-}
+const dollars = (n: number) => `$${n.toFixed(2)}`;
 
-function PlayCard({ p }: { p: PlaybookPlay }) {
+function PlayCard({ p, now }: { p: PlaybookPlay; now: number | null }) {
+  const then = p.entry_premium ?? null;
+  const change = then && now ? Math.round((now / then - 1) * 100) : null;
   const long = String(p.direction).toUpperCase().startsWith("L");
   return (
     <article className={`ntp-card ${long ? "ntp-card--long" : "ntp-card--short"}`}>
@@ -28,9 +29,14 @@ function PlayCard({ p }: { p: PlaybookPlay }) {
         {p.conviction ? <span className="ntp-pill ntp-pill--grade">Grade {p.conviction}</span> : null}
       </header>
       {p.options_play ? <p className="ntp-card__contract">{p.options_play.replace(/,\s*entry prem.*$/i, "")}</p> : null}
-      <dl className="ntp-card__levels">
+      {change != null && then && now ? (
+        <p className="ntp-card__now">
+          Option was {dollars(then)}, now {dollars(now)} <b className={change >= 0 ? "ntp-up" : "ntp-dn"}>{change >= 0 ? "+" : ""}{change}%</b>
+        </p>
+      ) : null}
+      <dl className="ntp-card__levels" aria-label={`${p.ticker} share price levels`}>
         <div>
-          <dt>Entry</dt>
+          <dt>Shares: entry</dt>
           <dd>{p.entry_range || "—"}</dd>
         </div>
         <div>
@@ -42,7 +48,7 @@ function PlayCard({ p }: { p: PlaybookPlay }) {
           <dd>{p.stop ? `$${String(p.stop).replace(/^\$/, "")}` : "—"}</dd>
         </div>
       </dl>
-      {p.thesis ? <p className="ntp-card__why">{clip(p.thesis)}</p> : null}
+      {p.thesis ? <p className="ntp-card__why">{p.thesis}</p> : null}
     </article>
   );
 }
@@ -51,15 +57,21 @@ export function TonightPlays({ onOpenFull }: { onOpenFull?: () => void }) {
   const [open, setOpen] = useState(true);
   const { data } = useSWR<NightHawkEdition>("nighthawk-edition", () => fetchNightHawkEdition(), { refreshInterval: 120_000 });
   const plays = (data?.plays ?? []).filter((p) => !(p as { pulled?: boolean }).pulled).slice(0, 5);
+  const day = data?.served_for ?? data?.edition_for ?? null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  // Before the day they are for, there is nothing to follow yet.
+  const started = day != null && day <= today;
+  const occs = plays.map((p) => resolveLegacyPlayOcc(p.ticker, p.options_play, publishedAtRef(data?.published_at)));
+  const marks = useLegacyOptionMarks(occs.filter((o): o is string => o != null), open && day === today);
   if (!data?.available || plays.length === 0) return null;
-  const forDay = dayLabel(data.served_for ?? data.edition_for);
+  const title = !started ? "Tonight's plays" : day === today ? "Today's plays" : "Last plays";
   return (
-    <section className="ntp" aria-label="Tonight's Night Hawk plays">
+    <section className="ntp" aria-label="Night Hawk evening plays">
       <div className="ntp__bar">
         <button type="button" className="ntp__toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <span className="ntp__title">🦅 Tonight&apos;s Plays</span>
+          <span className="ntp__title">{title}</span>
           <span className="ntp__sub">
-            {plays.length} play{plays.length === 1 ? "" : "s"} for {forDay}
+            {plays.length} for {dayLabel(day)}{started ? ", picked the night before" : ""}
           </span>
           <span className="ntp__chev" aria-hidden>
             {open ? "▾" : "▸"}
@@ -73,8 +85,8 @@ export function TonightPlays({ onOpenFull }: { onOpenFull?: () => void }) {
       </div>
       {open ? (
         <div className="ntp__grid">
-          {plays.map((p) => (
-            <PlayCard key={`${p.ticker}-${p.rank}`} p={p} />
+          {plays.map((p, i) => (
+            <PlayCard key={`${p.ticker}-${p.rank}`} p={p} now={marks.get(occs[i] ?? "")?.mark ?? null} />
           ))}
         </div>
       ) : null}

@@ -25,6 +25,21 @@ test("heat is relative to the busiest name", () => {
   assert.equal(c.heat, 0);
 });
 
+test("heat follows how fast the money came, not how much of it we read", () => {
+  const spaced = (ticker: string, minutes: number) =>
+    buildRadarTicker(ticker, null, [0, 1, 2, 3].map((i) => row({ alerted_at: new Date(Date.parse("2026-12-18T20:00:00Z") - i * minutes * 60_000).toISOString() })), []);
+  const [fast, slow] = withHeat([spaced("FAST", 2), spaced("SLOW", 60)]);
+  assert.equal(fast.premium, slow.premium);
+  assert.equal(fast.heat, 1);
+  assert.ok(slow.heat < 0.4, String(slow.heat));
+});
+
+test("a contract hit again and again is one row that adds up", () => {
+  const hit = (at: string) => ({ ...row({ alerted_at: at, strike: 7250 }), radar: "SPX" });
+  const s = buildSignals([hit("2026-12-18T20:00:00Z"), hit("2026-12-18T20:05:00Z"), hit("2026-12-18T15:00:00Z")], 10);
+  assert.deepEqual(s.map((x) => [x.prints, x.premium, x.at]), [[2, 2_000_000, "2026-12-18T20:05:00Z"]]);
+});
+
 test("signals are newest first and labelled", () => {
   const s = buildSignals(
     [
