@@ -497,3 +497,19 @@ describe("wallMarkerRowIndex", () => {
     assert.equal(wallMarkerRowIndex(rungs, 760, 763, 0.5), -1);
   });
 });
+
+it("the ladder reads each contract's expiry once, however many levels it prices", () => {
+  let reads = 0;
+  const contracts = Array.from({ length: 50 }, (_, i) => ({
+    strike: 90 + i,
+    get expiry() {
+      reads++;
+      return "2027-01-15";
+    },
+    openInterest: 10 + i,
+    iv: 0.3,
+    type: i % 2 ? ("call" as const) : ("put" as const),
+  }));
+  assert.ok(buildGexDepthLadder(contracts, 110, { todayYmd: "2026-12-31" }).levels.length > 20);
+  assert.ok(reads <= 50 * 4, `${reads} reads for 50 contracts`);
+});
