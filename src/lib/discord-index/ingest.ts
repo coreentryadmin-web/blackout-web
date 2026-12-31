@@ -27,6 +27,9 @@ export type RawMessage = {
   edited_timestamp: string | null;
   attachments?: { url: string; filename: string; content_type?: string }[];
   embeds?: { title?: string; description?: string; fields?: { name: string; value: string }[] }[];
+  reactions?: { count: number; emoji: { id: string | null; name: string | null } }[];
+  /** The post this one replies to. Null when that post was deleted. */
+  referenced_message?: RawMessage | null;
 };
 type RawChannel = { id: string; name: string; type: number };
 

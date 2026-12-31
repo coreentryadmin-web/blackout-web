@@ -5,10 +5,13 @@ import type { Mark } from "@/lib/command-center/marks";
 import type { AboutMessage } from "@/lib/command-center/about";
 import type { CommandMessage } from "@/lib/command-center/messages";
 import type { Head } from "@/lib/command-center/snapshot";
+import type { TapKind, Taps } from "@/lib/command-center/taps";
 import type { Trade } from "@/lib/command-center/trades";
 
-export type Feed = { v: string; at: string; trades: Trade[]; marks: Record<string, Mark>; heads: Record<string, Head>; messages: Record<string, CommandMessage[]>; about: { id: string; messages: AboutMessage[] } | null };
+export type Feed = { v: string; at: string; trades: Trade[]; marks: Record<string, Mark>; heads: Record<string, Head>; messages: Record<string, CommandMessage[]>; about: { id: string; messages: AboutMessage[] } | null; taps: Taps };
 const POLL_MS = 4_000;
+/** With the live connection up, polling only confirms that the worker is still there. */
+const POLL_LIVE_MS = 20_000;
 
 /** Polls the feed. `v` is sent back only while the same channels are open, so a new column always loads. */
 export function useFeed(channels: string[], about: string | null) {
@@ -38,16 +41,31 @@ export function useFeed(channels: string[], about: string | null) {
     }
   }, [key]);
 
+  const ask = useRef(load);
+  useEffect(() => {
+    ask.current = load;
+  }, [load]);
+
+  // The server says "something is new" and the page fetches it. The browser reconnects by itself.
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const es = new EventSource("/api/command-center/stream");
+    es.addEventListener("open", () => setLive(true));
+    es.addEventListener("news", () => void ask.current());
+    es.onerror = () => setLive(false);
+    return () => es.close();
+  }, []);
+
   useEffect(() => {
     void load();
     // Keeps polling in a background tab: that is when the alert sound matters most.
-    const t = setInterval(load, POLL_MS);
+    const t = setInterval(load, live ? POLL_LIVE_MS : POLL_MS);
     document.addEventListener("visibilitychange", load);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [load]);
+  }, [load, live]);
 
   return { feed, failed, reload: load };
 }
@@ -90,3 +108,44 @@ export function useStored<T>(name: string, initial: () => T, valid: (v: unknown)
   );
   return [value, save, ready] as const;
 }
+
+/** The member's own taps, shown at once and sent in the background. */
+export function useTaps(feed: Feed | null) {
+  const [mine, setMine] = useState<Record<TapKind, Record<string, boolean>>>({ in: {}, out: {}, like: {} });
+  /** Taps the counts from the server don't include yet. */
+  const [ahead, setAhead] = useState<Record<string, number>>({});
+  useEffect(() => {
+    fetch("/api/command-center/taps")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: Record<TapKind, string[]> | null) => {
+        const flags = (ids: string[]) => Object.fromEntries(ids.map((x) => [x, true]));
+        if (j) setMine({ in: flags(j.in), out: flags(j.out), like: flags(j.like) });
+      })
+      .catch(() => {});
+  }, []);
+  const counts = feed?.taps;
+  useEffect(() => setAhead({}), [counts]);
+
+  const toggle = useCallback(
+    async (kind: TapKind, target: string) => {
+      const on = !mine[kind][target];
+      const set = (v: boolean, by: number) => {
+        setMine((m) => ({ ...m, [kind]: { ...m[kind], [target]: v } }));
+        setAhead((a) => ({ ...a, [`${kind}:${target}`]: (a[`${kind}:${target}`] ?? 0) + by }));
+      };
+      set(on, on ? 1 : -1);
+      const ok = await fetch("/api/command-center/taps", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, target, on }) })
+        .then((r) => r.ok)
+        .catch(() => false);
+      if (!ok) set(!on, on ? -1 : 1);
+    },
+    [mine]
+  );
+  const is = useCallback((kind: TapKind, target: string) => !!mine[kind][target], [mine]);
+  return {
+    toggle,
+    is,
+    count: (kind: TapKind, target: string) => Math.max(0, (counts?.[kind][target] ?? 0) + (ahead[`${kind}:${target}`] ?? 0)),
+  };
+}
+export type TapState = ReturnType<typeof useTaps>;

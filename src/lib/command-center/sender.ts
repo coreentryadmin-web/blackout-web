@@ -3,12 +3,12 @@ import { toStored } from "@/lib/discord-index/ingest";
 import { ensureDiscordTables, upsertDiscordMessages } from "@/lib/discord-index/store";
 import { canSendTo, findCommandChannel } from "./channels";
 import { claimNext, ensureOutbox, failStale, finishMessage, type OutboxRow } from "./outbox";
-import { nudgeLane } from "./lane";
+import { isLeading, touchChannel } from "./lane";
 import { botBody, webhookBody } from "./outgoing";
 
 const API = "https://discord.com/api/v10";
 const GUILD = process.env.DISCORD_GUILD_ID?.trim() || "1504001263795306587";
-const POLL_MS = 1_500;
+const POLL_MS = 1_000;
 const HOOK_NAME = "BLACKOUT website";
 
 type Posted = Parameters<typeof toStored>[0];
@@ -82,7 +82,7 @@ async function drain(): Promise<void> {
       // Store before "sent", so the message never blinks out between the two lists on the page.
       await saveNow(msg).catch((e) => console.warn("[command-center] sent but not stored yet:", e instanceof Error ? e.message : e));
       await finishMessage(m.id, { discordId: msg.id });
-      nudgeLane();
+      touchChannel(m.channel_id);
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       console.warn(`[command-center] send failed in ${m.channel_id}: ${error}`);
@@ -94,14 +94,14 @@ async function drain(): Promise<void> {
 let started = false;
 let busy = false;
 
-/** Ingest worker only. No-op without DISCORD_BOT_TOKEN. */
+/** Works only while this process leads (lane.ts). No-op without DISCORD_BOT_TOKEN. */
 export function ensureCommandCenterSender(): void {
   if (started || !process.env.DISCORD_BOT_TOKEN?.trim()) return;
   started = true;
   console.log("[command-center] sender started");
   let ticks = 0;
   const tick = async () => {
-    if (busy) return;
+    if (busy || !isLeading()) return;
     busy = true;
     try {
       await ensureOutbox();

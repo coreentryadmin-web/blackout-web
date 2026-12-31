@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { COMMAND_CHANNELS } from "./channels";
-import { plainText, toMessages, type StoredPost } from "./messages";
+import { plainText, quoteFor, toMessages, type StoredPost } from "./messages";
 
 const ch = (n: string) => COMMAND_CHANNELS.find((c) => c.name === n)!;
 let i = 0;
@@ -31,4 +31,13 @@ test("bot cards show their note, images are kept, chat is untouched", () => {
   assert.deepEqual([b.images.length, b.files], [1, 1]);
   const [c] = toMessages([p("Mara", "BTO 1 SPY 700C @ 1", "2026-12-19T14:20:00Z")], ch("market-talk"));
   assert.deepEqual([c.trades.length, c.text], [0, "BTO 1 SPY 700C @ 1"]);
+});
+
+test("replies and reactions: Discord's own, and quotes written on the site", () => {
+  const own = p("Kit", "yes", "2026-12-30T15:00:00Z");
+  const site = p("Chief", `${quoteFor("Kit", "Are you\nholding?")}Until the close`, "2026-12-30T15:01:00Z");
+  const extras = new Map([[own.id, { reactions: [{ name: "🔥", id: null, count: 3 }], re: { author: "Mara", text: "**holding?**" } }]]);
+  const [a, b] = toMessages([own, site], ch("market-talk"), extras);
+  assert.deepEqual([a.re, a.reactions?.[0].count], [{ author: "Mara", text: "holding?" }, 3]);
+  assert.deepEqual([b.re, b.text], [{ author: "Kit", text: "Are you holding?" }, "Until the close"]);
 });

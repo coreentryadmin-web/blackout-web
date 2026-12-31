@@ -20,5 +20,5 @@ export async function GET(req: NextRequest) {
   const messages = Object.fromEntries(ids.map((id) => [id, s.messages[id] ?? []]));
   const trade = s.trades.find((t) => t.id === q.get("about"));
   const about = trade ? { id: trade.id, messages: aboutTrade(trade, s.messages) } : null;
-  return NextResponse.json({ v: s.v, at: s.at, about, trades: s.trades, marks: s.marks, heads: s.heads, messages }, { headers: NO_STORE_HEADERS });
+  return NextResponse.json({ v: s.v, at: s.at, about, trades: s.trades, marks: s.marks, heads: s.heads, taps: s.taps, messages }, { headers: NO_STORE_HEADERS });
 }

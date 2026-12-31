@@ -30,6 +30,9 @@ export type Trade = {
 
 type Working = Trade & { sold: number; left: number | null; cost: number; bought: number };
 
+/** The latest time any of it was sold, or it expired. Null while the trader still holds everything. */
+export const lastSale = (t: Pick<Trade, "steps">): TradeStep | null => t.steps.filter((s) => s.kind === "trim" || s.kind === "close" || s.kind === "expired").at(-1) ?? null;
+
 const ECHO_MS = 10 * 60_000;
 const round1 = (v: number) => Math.round(v * 10) / 10;
 export const contractKey = (e: Pick<TradeEvent, "ticker" | "strike" | "side">) => `${e.ticker}|${e.strike}|${e.side}`;

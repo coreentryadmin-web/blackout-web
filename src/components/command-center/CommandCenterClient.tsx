@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COMMAND_CHANNELS, TRADERS, findCommandChannel } from "@/lib/command-center/channels";
 import { CLOSE_MIN, OPEN_MIN, etMinutes } from "@/lib/command-center/bars";
-import type { Trade } from "@/lib/command-center/trades";
+import { lastSale, type Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
 import { ChatColumn, TradeRoom } from "./ChatColumn";
 import { Stage } from "./Stage";
 import { OpenRow, ResultRow } from "./TradeCard";
 import { ago, change, contract, etTime, today } from "./format";
-import { useFeed, useNow, useStored } from "./useFeed";
+import { PhoneAlerts } from "./PhoneAlerts";
+import { useFeed, useNow, useStored, useTaps } from "./useFeed";
 import s from "./CommandCenter.module.css";
 
 const id = (name: string) => COMMAND_CHANNELS.find((c) => c.name === name)!.id;
@@ -19,9 +20,9 @@ const isSeen = (v: unknown): v is Record<string, string> => v != null && typeof 
 const isMuted = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isFlag = (v: unknown): v is boolean => typeof v === "boolean";
 
-/** Two short rising notes, drawn in code so there is no file to load at the wrong moment. */
-function chime(ctx: AudioContext) {
-  [660, 990].forEach((f, i) => {
+/** Two short notes, rising for a buy and falling for a sale, drawn in code so there is no file to load at the wrong moment. */
+function chime(ctx: AudioContext, sale = false) {
+  (sale ? [880, 587] : [660, 990]).forEach((f, i) => {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     const t = ctx.currentTime + i * 0.13;
@@ -68,14 +69,16 @@ function Deck() {
   const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
   const [room, setRoom] = useState<"trade" | "chat">("trade");
   const [who, setWho] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  // A notification links straight to its trade.
+  const [picked, setPicked] = useState<string | null>(() => new URLSearchParams(window.location.search).get("trade"));
   const [showGone, setShowGone] = useState(false);
   const [tab, setTab] = useState<"alerts" | "chat">("alerts");
   const [target, setTarget] = useState<{ channel: string; id: string } | null>(null);
-  const [arrived, setArrived] = useState<Trade | null>(null);
+  const [arrived, setArrived] = useState<{ trade: Trade; what: string } | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const { feed, failed, reload } = useFeed(columns, focus);
   const now = useNow(15_000);
+  const taps = useTaps(feed);
   const audio = useRef<AudioContext | null>(null);
   const board = useRef<HTMLElement>(null);
 
@@ -90,16 +93,26 @@ function Deck() {
   const top = () => board.current?.scrollTo({ top: 0 });
 
   // Everything already there on the first load is not news.
-  const known = useRef<Set<string> | null>(null);
+  const known = useRef<Map<string, string> | null>(null);
+  const isIn = taps.is;
   useEffect(() => {
     if (!feed) return;
     const before = known.current;
-    known.current = new Set(trades.map((t) => t.id));
+    known.current = new Map(trades.map((t) => [t.id, lastSale(t)?.at ?? ""]));
     if (!before) return;
-    const fresh = trades.find((t) => !before.has(t.id) && !muted.includes(t.channel_id) && t.status === "open" && Date.now() - Date.parse(t.openedAt) < 15 * 60_000);
+    const recent = (at: string) => Date.now() - Date.parse(at) < 15 * 60_000;
+    const follows = (t: Trade) => !muted.includes(t.channel_id);
+    const mine = (t: Trade) => isIn("in", t.id) && !isIn("out", t.id);
+    // Getting out concerns everyone who follows the trader or is in the trade; selling a part only those who are in.
+    const sale = trades.find((t) => {
+      const at = lastSale(t)?.at;
+      return at && at !== before.get(t.id) && recent(at) && t.status !== "silent" && (mine(t) || (t.status === "closed" && follows(t)));
+    });
+    const buy = trades.find((t) => !before.has(t.id) && follows(t) && t.status === "open" && recent(t.openedAt));
+    const fresh = sale ?? buy;
     if (!fresh) return;
-    if (sound && audio.current) chime(audio.current);
-    setArrived(fresh);
+    if (sound && audio.current) chime(audio.current, !!sale);
+    setArrived({ trade: fresh, what: !sale ? "just alerted" : lastSale(sale)!.kind === "expired" ? "just closed out" : sale.status === "closed" ? "just sold" : "just sold some" });
     // It takes over the page, unless that would pull a half-written message out from under someone.
     const el = document.activeElement;
     if (!(el instanceof HTMLTextAreaElement && el.value.trim())) {
@@ -107,11 +120,11 @@ function Deck() {
       setPicked(fresh.id);
       top();
     }
-  }, [feed, trades, sound, muted]);
+  }, [feed, trades, sound, muted, isIn]);
   useEffect(() => {
     if (!arrived) return;
     const title = document.title;
-    document.title = `${arrived.trader}: ${contract(arrived)}`;
+    document.title = `${arrived.trade.trader} ${arrived.what} ${contract(arrived.trade)}`;
     const t = setTimeout(() => setArrived(null), 30_000);
     return () => {
       clearTimeout(t);
@@ -179,6 +192,8 @@ function Deck() {
           <strong>{etTime(now)} ET</strong> {session(now)}
         </p>
         {(failed || late) && feed && <p className={s.late}>{failed ? "Connection lost." : "Updates have stopped."} Last updated {etTime(feed.at)}.</p>}
+        <span className={s.gap} />
+        <PhoneAlerts muted={muted} />
         <button
           type="button"
           className={s.sound}
@@ -240,12 +255,12 @@ function Deck() {
       </div>
 
       <section className={s.board} ref={board} aria-label="Trades">
-        {arrived && arrived.id !== stageId && (
-          <button type="button" className={s.arrived} onClick={() => { setWho(null); pick(arrived); setArrived(null); }}>
-            <strong>{arrived.trader}</strong> just alerted {contract(arrived)}
+        {arrived && arrived.trade.id !== stageId && (
+          <button type="button" className={s.arrived} onClick={() => { setWho(null); pick(arrived.trade); setArrived(null); }}>
+            <strong>{arrived.trade.trader}</strong> {arrived.what} {contract(arrived.trade)}
           </button>
         )}
-        {stage && <Stage trade={stage} mark={feed?.marks[stage.id]} now={now} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
+        {stage && <Stage trade={stage} mark={feed?.marks[stage.id]} now={now} taps={taps} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
         {!feed && <p className={s.empty}>{failed ? "Alerts couldn't load. Trying again." : "Loading alerts"}</p>}
         {feed && !stage && trader && <p className={s.empty}>No trades written out in the last 45 days. {trader.trader}&apos;s posts are in the chat.</p>}
 
@@ -296,7 +311,7 @@ function Deck() {
             </button>
           </div>
         )}
-        {stage && (wide || room === "trade") && <TradeRoom trade={stage} messages={feed?.about?.id === stage.id ? feed.about.messages : undefined} failed={failed} now={now} onSent={reload} />}
+        {stage && (wide || room === "trade") && <TradeRoom trade={stage} trades={trades} taps={taps} messages={feed?.about?.id === stage.id ? feed.about.messages : undefined} failed={failed} now={now} onSent={reload} />}
         {(wide || room === "chat" || !stage) &&
           shownColumns.map((c, i) => (
             <ChatColumn
@@ -307,6 +322,8 @@ function Deck() {
               failed={failed}
               now={now}
               target={target?.channel === c ? target : null}
+              trades={trades}
+              taps={taps}
               onChange={(to) => setColumns((p) => p.map((x, j) => (j === i ? to : x)))}
               onClose={wide && columns.length > 1 ? () => setColumns((p) => p.filter((x) => x !== c)) : undefined}
               onSent={reload}

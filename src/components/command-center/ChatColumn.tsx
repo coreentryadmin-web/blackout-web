@@ -8,7 +8,8 @@ import type { TradeEvent } from "@/lib/command-center/parse-alert";
 import type { Trade } from "@/lib/command-center/trades";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
-import { VERB, contract, dayTitle, etDay, etTime, expiryLabel, money, pct } from "./format";
+import { VERB, contract, dayTitle, etDay, etTime, expiryLabel, money, pct, sign, today } from "./format";
+import type { TapState } from "./useFeed";
 import s from "./CommandCenter.module.css";
 
 const GROUPS: { key: ChannelGroup; title: string }[] = [
@@ -26,15 +27,21 @@ type ThreadProps = {
   empty: string;
   /** A message to scroll to. A new object each time, so asking twice works. */
   target?: { id: string } | null;
-  children: (toBottom: () => void) => ReactNode;
+  trades: Trade[];
+  taps: TapState;
+  /** Whether answers can be written here. */
+  canReply: boolean;
+  children: (at: { toBottom: () => void; quote: Quote | null; clearQuote: () => void }) => ReactNode;
 };
+type Quote = { author: string; text: string };
 
 /** The scrolling part of any chat. `children` is what sits under it. */
-function Thread({ label, messages, channelId, failed, now, empty, target, children }: ThreadProps) {
+function Thread({ label, messages, channelId, failed, now, empty, target, trades, taps, canReply, children }: ThreadProps) {
   const list = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const [below, setBelow] = useState(false);
   const [found, setFound] = useState<string | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
   const lastId = messages?.at(-1)?.id;
   const loaded = messages != null;
 
@@ -48,6 +55,11 @@ function Thread({ label, messages, channelId, failed, now, empty, target, childr
     if (atBottom.current) toBottom();
     else setBelow(true);
   }, [lastId]);
+
+  // The box below grows when answering; keep the message being answered in view.
+  useLayoutEffect(() => {
+    if (quote && atBottom.current) toBottom();
+  }, [quote]);
 
   useEffect(() => {
     if (!target || !loaded) return;
@@ -80,7 +92,7 @@ function Thread({ label, messages, channelId, failed, now, empty, target, childr
         {messages?.map((m, i) => {
           const prev = messages[i - 1];
           const newDay = !prev || etDay(prev.at) !== etDay(m.at);
-          const joined = !newDay && prev.author === m.author && prev.channelId === m.channelId && Date.parse(m.at) - Date.parse(prev.at) < 5 * 60_000;
+          const joined = !newDay && !m.re && prev.author === m.author && prev.channelId === m.channelId && Date.parse(m.at) - Date.parse(prev.at) < 5 * 60_000;
           return (
             <Fragment key={m.id}>
               {newDay && <h3 className={s.day}>{dayTitle(m.at, now)}</h3>}
@@ -95,10 +107,19 @@ function Thread({ label, messages, channelId, failed, now, empty, target, childr
                     </div>
                   )}
                   {m.trades.length > 0 && <TradeChip events={m.trades} at={m.at} />}
-                  {m.text && (
-                    <p>
-                      <Linked text={m.text} />
-                    </p>
+                  {m.re && (
+                    <blockquote className={s.quote}>
+                      <strong>{m.re.author}</strong> {m.re.text || "a picture"}
+                    </blockquote>
+                  )}
+                  {isRecap(m) ? (
+                    <Recap message={m} channelId={m.channelId ?? channelId} trades={trades} />
+                  ) : (
+                    m.text && (
+                      <p>
+                        <Linked text={m.text} />
+                      </p>
+                    )
                   )}
                   {m.images.map((src) => (
                     <Picture key={src} src={src} author={m.author} href={discord(m.channelId ?? channelId, m.id)} onSize={() => atBottom.current && toBottom()} />
@@ -108,6 +129,7 @@ function Thread({ label, messages, channelId, failed, now, empty, target, childr
                       Open the file in Discord
                     </a>
                   )}
+                  <Actions message={m} taps={taps} onReply={canReply ? () => setQuote({ author: m.author, text: m.text || m.trades.map(contract).join(", ") }) : undefined} />
                 </div>
               </article>
             </Fragment>
@@ -119,7 +141,7 @@ function Thread({ label, messages, channelId, failed, now, empty, target, childr
           New messages
         </button>
       )}
-      {children(toBottom)}
+      {children({ toBottom, quote, clearQuote: () => setQuote(null) })}
     </>
   );
 }
@@ -133,12 +155,14 @@ type ColumnProps = {
   failed: boolean;
   now: number;
   target: { id: string } | null;
+  trades: Trade[];
+  taps: TapState;
   onChange: (id: string) => void;
   onClose?: () => void;
   onSent: () => void;
 };
 
-export function ChatColumn({ channelId, taken, messages, failed, now, target, onChange, onClose, onSent }: ColumnProps) {
+export function ChatColumn({ channelId, taken, messages, failed, now, target, trades, taps, onChange, onClose, onSent }: ColumnProps) {
   const channel = findCommandChannel(channelId)!;
   return (
     <section className={s.column} aria-label={`${channel.name} chat`}>
@@ -165,10 +189,10 @@ export function ChatColumn({ channelId, taken, messages, failed, now, target, on
           </button>
         )}
       </header>
-      <Thread key={channel.id} label={`Messages in ${channel.name}`} messages={messages} channelId={channel.id} failed={failed} now={now} target={target} empty="No messages here yet.">
-        {(toBottom) =>
+      <Thread key={channel.id} label={`Messages in ${channel.name}`} messages={messages} channelId={channel.id} failed={failed} now={now} target={target} trades={trades} taps={taps} canReply={canSendTo(channel)} empty="No messages here yet.">
+        {({ toBottom, quote, clearQuote }) =>
           canSendTo(channel) ? (
-            <Composer key={channel.id} channel={channel} messages={messages} onSent={onSent} onSubmit={toBottom} />
+            <Composer key={channel.id} channel={channel} quote={quote} onQuoteDone={clearQuote} messages={messages} onSent={onSent} onSubmit={toBottom} />
           ) : (
             <a className={s.reply} href={discord(channel.id)} target="_blank" rel="noopener noreferrer">
               Post in Discord
@@ -183,16 +207,97 @@ export function ChatColumn({ channelId, taken, messages, failed, now, target, on
 const TALK = COMMAND_CHANNELS.find((c) => c.name === "market-talk")!;
 
 /** Everything said about one trade, wherever it was said. What you write here goes to market-talk. */
-export function TradeRoom({ trade, messages, failed, now, onSent }: { trade: Trade; messages: AboutMessage[] | undefined; failed: boolean; now: number; onSent: () => void }) {
+type RoomProps = { trade: Trade; trades: Trade[]; taps: TapState; messages: AboutMessage[] | undefined; failed: boolean; now: number; onSent: () => void };
+
+export function TradeRoom({ trade, trades, taps, messages, failed, now, onSent }: RoomProps) {
   return (
     <section className={s.column} aria-label={`Chat about ${contract(trade)}`}>
       <header className={s.columnHead}>
         <h2>About {contract(trade)}</h2>
       </header>
-      <Thread key={trade.id} label={`Messages about ${trade.ticker}`} messages={messages} channelId={TALK.id} failed={failed} now={now} empty={`Nobody has mentioned ${trade.ticker} since this trade opened.`}>
-        {(toBottom) => <Composer key={trade.id} channel={TALK} about={contract(trade)} messages={messages} onSent={onSent} onSubmit={toBottom} />}
+      <Thread key={trade.id} label={`Messages about ${trade.ticker}`} messages={messages} channelId={TALK.id} failed={failed} now={now} trades={trades} taps={taps} canReply empty={`Nobody has mentioned ${trade.ticker} since this trade opened.`}>
+        {({ toBottom, quote, clearQuote }) => <Composer key={trade.id} channel={TALK} quote={quote} onQuoteDone={clearQuote} about={contract(trade)} messages={messages} onSent={onSent} onSubmit={toBottom} />}
       </Thread>
     </section>
+  );
+}
+
+/** Reactions from Discord, the site's own likes, and Reply. */
+function Actions({ message: m, taps, onReply }: { message: CommandMessage; taps: TapState; onReply?: () => void }) {
+  const likes = taps.count("like", m.id);
+  const liked = taps.is("like", m.id);
+  return (
+    <div className={s.actions} data-quiet={(!likes && !liked && !m.reactions?.length) || undefined}>
+      {m.reactions?.map((x) => (
+        <span key={x.id ?? x.name} className={s.reaction} title={`:${x.name}: on Discord`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {x.id ? <img src={`https://cdn.discordapp.com/emojis/${x.id}.webp?size=32`} alt={x.name} width={16} height={16} /> : x.name} {x.count}
+        </span>
+      ))}
+      <button type="button" aria-pressed={liked} aria-label={`Like, ${likes}`} onClick={() => void taps.toggle("like", m.id)}>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+          <path d="M2 7h2.500v7H2zM4.500 7.500 7.500 2c1.200 0 1.800.9 1.600 2L8.700 6.300H13c.9 0 1.500.8 1.300 1.700l-1 4.800c-.1.700-.7 1.200-1.400 1.200H4.500" />
+        </svg>
+        {likes || ""}
+      </button>
+      {onReply && (
+        <button type="button" onClick={onReply}>
+          Reply
+        </button>
+      )}
+    </div>
+  );
+}
+
+const isRecap = (m: CommandMessage) => /\bdaily recap\b/i.test(m.text.slice(0, 80));
+
+/**
+ * A trader's end-of-day post as a card. The numbers are what the trades on this page ended at. Traders'
+ * own recaps often list the best price a trade reached instead, so the original stays one click away.
+ */
+function Recap({ message: m, channelId, trades }: { message: CommandMessage; channelId: string; trades: Trade[] }) {
+  const day = etDay(m.at);
+  const mine = trades.filter((t) => t.channel_id === channelId && (t.status === "open" ? etDay(t.openedAt) : etDay(t.updatedAt)) === day);
+  const { won, lost } = today(mine, Date.parse(m.at));
+  if (!mine.length)
+    return (
+      <p>
+        <Linked text={m.text} />
+      </p>
+    );
+  return (
+    <div className={s.recap}>
+      <div>
+        <strong>{findCommandChannel(channelId)?.trader}&apos;s day</strong>
+        <strong>
+          {won} won, {lost} lost
+        </strong>
+      </div>
+      <ul>
+        {mine.map((t) => {
+          const out = t.steps.filter((x) => (x.kind === "trim" || x.kind === "close") && x.price != null).at(-1);
+          const word = t.status === "open" ? "Still open" : t.pct != null ? pct(t.pct) : t.outcome === "win" ? "Win" : t.outcome === "loss" ? "Loss" : "No result";
+          return (
+            <li key={t.id}>
+              <span>
+                {contract(t)}{" "}
+                <small>
+                  {t.entry != null ? money(t.entry) : ""}
+                  {out ? ` → ${money(out.price!)}` : ""}
+                </small>
+              </span>
+              <strong data-sign={t.status === "open" ? undefined : sign(t.pct ?? (t.outcome === "win" ? 1 : t.outcome === "loss" ? -1 : null))}>{word}</strong>
+            </li>
+          );
+        })}
+      </ul>
+      <details>
+        <summary>Results by sale price. Show the original post</summary>
+        <p>
+          <Linked text={m.text} />
+        </p>
+      </details>
+    </div>
   );
 }
 

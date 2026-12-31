@@ -1052,7 +1052,7 @@ test("deleteUserDataForClerkId: deletes every table keyed by clerk_user_id, and 
   assert.match(body, /DELETE FROM users WHERE clerk_user_id = \$1/);
 
   // Lazily-created tables must go through the SAVEPOINT-safe helper, not a bare try/catch.
-  for (const table of ["push_subscriptions", "helix_alert_rules", "vector_alert_rules"]) {
+  for (const table of ["push_subscriptions", "helix_alert_rules", "vector_alert_rules", "command_center_taps", "command_center_devices"]) {
     assert.match(
       body,
       new RegExp(`deleteFromOptionalTable\\(\\s*client,\\s*"${table}"`),

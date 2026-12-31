@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { dbQuery } from "@/lib/db";
 import { ensureDiscordTables } from "@/lib/discord-index/store";
+import { redisPublish, redisSubscribe } from "@/lib/redis-pubsub";
 import { sharedCacheGet, sharedCacheSet } from "@/lib/shared-cache";
 import { COMMAND_CHANNELS } from "./channels";
 import type { Mark } from "./marks";
-import { toMessages, type CommandMessage, type StoredPost } from "./messages";
+import { toMessages, type CommandMessage, type Extras, type StoredPost } from "./messages";
+import { countTaps, type Taps } from "./taps";
 import { buildTrades, type Trade } from "./trades";
 
 /**
@@ -21,9 +23,13 @@ export type Snapshot = {
   marks: Record<string, Mark>;
   heads: Record<string, Head>;
   messages: Record<string, CommandMessage[]>;
+  taps: Taps;
 };
 
-const KEY = "command-center:snapshot:v2";
+const KEY = "command-center:snapshot:v3";
+/** Redis channels: a new snapshot is out, and "something on the site changed, build one". */
+export const NEWS = "command-center:news";
+export const POKE = "command-center:poke";
 const TTL_SEC = 30 * 60;
 const TRADE_DAYS = 45;
 const MESSAGES = 80;
@@ -40,7 +46,7 @@ const toPost = (r: Row): StoredPost => ({
   edited_at: r.edited ? new Date(r.edited).toISOString() : null,
 });
 
-export async function buildSnapshot(marks: Record<string, Mark>): Promise<Snapshot> {
+export async function buildSnapshot(marks: Record<string, Mark>, extras?: Extras): Promise<Snapshot> {
   await ensureDiscordTables();
   const cols = `m.id, m.channel_id, m.author_name, m.content, m.attachments, m.created_at AS at, m.edited_at AS edited`;
   const recent = await dbQuery<Row>(
@@ -56,6 +62,7 @@ export async function buildSnapshot(marks: Record<string, Mark>): Promise<Snapsh
       ORDER BY m.created_at`,
     [traderIds, TRADE_DAYS]
   );
+  const taps = await countTaps();
   const group = (rows: Row[]) => {
     const g = new Map<string, StoredPost[]>();
     for (const r of rows) g.set(r.channel_id, [...(g.get(r.channel_id) ?? []), toPost(r)]);
@@ -69,7 +76,7 @@ export async function buildSnapshot(marks: Record<string, Mark>): Promise<Snapsh
   const messages: Record<string, CommandMessage[]> = {};
   for (const c of COMMAND_CHANNELS) {
     if (c.trader) trades.push(...buildTrades(posts.get(c.id) ?? [], c));
-    const m = (messages[c.id] = toMessages(chat.get(c.id) ?? [], c));
+    const m = (messages[c.id] = toMessages(chat.get(c.id) ?? [], c, extras));
     const last = m.at(-1);
     if (last) heads[c.id] = { id: last.id, at: last.at, author: last.author, text: last.text.slice(0, 90) };
   }
@@ -80,11 +87,15 @@ export async function buildSnapshot(marks: Record<string, Mark>): Promise<Snapsh
     marks: Object.fromEntries(Object.entries(marks).filter(([id]) => open.has(id))),
     heads,
     messages,
+    taps,
   };
   return { v: createHash("sha1").update(JSON.stringify(body)).digest("hex").slice(0, 16), at: new Date().toISOString(), ...body };
 }
 
-export const publishSnapshot = (s: Snapshot) => sharedCacheSet(KEY, s, TTL_SEC);
+export async function publishSnapshot(s: Snapshot): Promise<void> {
+  await sharedCacheSet(KEY, s, TTL_SEC);
+  await redisPublish(NEWS, s.v);
+}
 
 let local: { at: number; value: Snapshot } | null = null;
 let inflight: Promise<Snapshot | null> | null = null;
@@ -113,4 +124,16 @@ export async function readSnapshot(): Promise<Snapshot | null> {
   const s = await inflight;
   if (s) local = { at: Date.now(), value: s };
   return s ?? local?.value ?? null;
+}
+
+/** Calls back whenever the worker has published. Returns null when Redis can't tell us. */
+export async function onNews(tell: (v: string) => void): Promise<(() => void) | null> {
+  const sub = await redisSubscribe(NEWS, (v) => {
+    // The copy held here is out of date from this moment.
+    if (local && local.value.v !== v) local.at = 0;
+    tell(v);
+  });
+  if (sub.subscribed) return sub.unsubscribe;
+  sub.unsubscribe();
+  return null;
 }
