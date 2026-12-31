@@ -92,6 +92,12 @@
 
   .mkt-nav-inner { padding: 0.9rem 1.5rem; }
 }
+@media (min-width: 1700px) {
+  .mkt-nav-inner { max-width: 1568px; }
+}
+@media (min-width: 2400px) {
+  .mkt-nav-inner { max-width: 1888px; }
+}
 .mkt-wordmark {
   font-size: 1.35rem;
   letter-spacing: 0.06em;
@@ -182,7 +188,7 @@
   }
 }
 .rl [id="modules"],
-.rl [id="protocol"],
+.rl [id="how-it-works"],
 .rl [id="pricing"],
 .rl [id="faq"],
 .rl [id="academy"],

@@ -54,7 +54,6 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
       <div className="atmos-grid" aria-hidden="true" />
       <div className="atmos-scan" aria-hidden="true" />
       <div className="atmos-sweep" aria-hidden="true" />
-      <div className="spine" aria-hidden="true" />
 
       {/* ═══ §1 HERO — ENERGY REACTOR ═══ */}
       <section className="hero">
@@ -117,7 +116,27 @@ export function RedesignHome({ initialGamma, videos = [], discordMembers = DISCO
               </a>
             </div>
           </div>
-          <HeroGammaLadder gamma={initialGamma} />
+          <div className="hero-stage">
+            <figure className="hero-screen">
+              <figcaption>
+                <b>Vector</b>
+                <span className="hs-call">Call walls</span>
+                <span className="hs-put">Put walls</span>
+                <Link href="/vector" prefetch={false}>
+                  Every wall dealers build, minute by minute <span aria-hidden>→</span>
+                </Link>
+              </figcaption>
+              <Image
+                src="/images/marketing/vector-hero.webp"
+                alt="Vector chart of NVDA: price falls through the morning, then holds between a call wall at 200 and a put wall at 195"
+                width={1099}
+                height={660}
+                sizes="(max-width: 1099px) 1px, 900px"
+                loading="lazy"
+              />
+            </figure>
+            <HeroGammaLadder gamma={initialGamma} />
+          </div>
         </div>
       </section>
 

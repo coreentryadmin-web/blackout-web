@@ -46,9 +46,9 @@ export function HeroGammaLadder({ gamma: initial }: { gamma: PublicGexSnapshot }
   const spot = g.spot ?? 0;
   const posture =
     g.posture === "long"
-      ? { chip: "Long γ", note: "Dealers dampen moves" }
+      ? { chip: "Long gamma", note: "Dealers dampen moves" }
       : g.posture === "short"
-        ? { chip: "Short γ", note: "Dealers amplify moves" }
+        ? { chip: "Short gamma", note: "Dealers amplify moves" }
         : null;
 
   return (

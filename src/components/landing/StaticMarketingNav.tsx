@@ -3,12 +3,12 @@ import { NavAuthLinks } from "./NavAuthLinks";
 import { MarketingMobileNav, type MarketingNavLink } from "./MarketingMobileNav";
 
 // Anchors must match the real section ids in RedesignHome:
-// #protocol = "Identify. Validate. Execute." (the platform process)
+// #how-it-works = the three steps
 // #modules  = "<N> products. One edge." (the product carousel) — headline is
 //             dynamic (manifestModulesHeadline(), product-manifest.ts), scaling
 //             with the live product count, not a fixed number in a literal string.
 export const MARKETING_NAV_LINKS: MarketingNavLink[] = [
-  { href: "/#protocol", label: "Platform" },
+  { href: "/#how-it-works", label: "Platform" },
   { href: "/#modules", label: "Products" },
   { href: "/tools/gamma-snapshot", label: "Free Tool" },
   { href: "/learn", label: "Learn" },
