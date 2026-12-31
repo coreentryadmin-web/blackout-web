@@ -9,7 +9,8 @@ export const Faces = createContext<Record<string, string>>({});
 export function Avatar({ name, of, size = 34 }: { name: string; of?: string; size?: number }) {
   const face = useContext(Faces)[of ?? ""];
   const [broken, setBroken] = useState<string | null>(null);
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.46), borderRadius: Math.max(4, Math.round(size / 9)) };
+  const px = (n: number) => `calc(var(--face, 1) * ${Math.round(n)}px)`;
+  const style = { width: px(size), height: px(size), fontSize: px(size * 0.46), borderRadius: Math.max(4, Math.round(size / 9)) };
   if (face && broken !== face)
     // Discord's own picture server; next/image would only keep an old picture longer.
     // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions

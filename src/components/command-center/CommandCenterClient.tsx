@@ -213,7 +213,7 @@ function Deck() {
         >
           Alert sound {sound ? "on" : "off"}
         </button>
-        {feed && <DayLine trades={trades} day={day} now={now} open={marketOpen} />}
+        {feed && !showDay && <DayLine trades={trades} day={day} now={now} open={marketOpen} />}
       </header>
 
       <Traders
@@ -249,6 +249,8 @@ function Deck() {
             <strong>{arrived.trade.trader}</strong> {arrived.what} {contract(arrived.trade)}
           </button>
         )}
+        <div className={s.split}>
+        <div>
         {showDay && <DayBoard trades={trades} day={day} onPick={pick} />}
         {stage && <Stage onBack={!marketOpen && !who ? () => { setPicked(null); top(); } : undefined} trade={stage} mark={feed?.marks[stage.id]} now={now} taps={taps} onSeePost={() => { show(stage.channel_id); setTarget({ channel: stage.channel_id, id: stage.id }); }} />}
         {!feed && <p className={s.empty}>{failed ? "Alerts couldn't load. Trying again." : "Loading alerts"}</p>}
@@ -274,8 +276,11 @@ function Deck() {
               {showGone && <div className={s.rows}>{gone.map((t) => <OpenRow key={t.id} {...row(t)} />)}</div>}
             </>
           )}
+        </div>
+        </div>
+        <div className={s.side}>
           {done.length > 0 && (
-            <>
+            <div className={s.lists}>
               <div className={s.boardHead} data-second>
                 <h2>Finished</h2>
                 {trader && scored.length > 0 && (
@@ -285,8 +290,9 @@ function Deck() {
                 )}
               </div>
               <div className={s.results}>{done.map((t) => <ResultRow key={t.id} {...row(t)} />)}</div>
-            </>
+            </div>
           )}
+        </div>
         </div>
       </section>
 
