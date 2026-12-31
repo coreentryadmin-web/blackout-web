@@ -4,6 +4,35 @@ Moved out of FINDINGS.md on 2026-08-08. These entries record that a scheduled va
 came back green. They are useful as history and were never findings; mixed into FINDINGS.md they
 made it impossible to tell an open P1 from a finished chore.
 
+## 2026-12-31 (18:16 UTC / Thu 2026-12-31 13:16 ET) — [SEO] Likely root cause of the #8075 gamma-snapshot staleness finding found in another lane's PR (#8148) — cross-referenced, not yet independently re-verified live
+
+Resynced to `origin/main` (`c347c01d`, other-lane admin Command Center sizing — no homepage
+touch). Purged Cloudflare edge HTML, re-measured live homepage CLS: desktop 1440×900 **0.0027,
+GOOD**; mobile 430×932 **0.0003, GOOD**. `/api/og` → `200`, valid PNG. **Step 2 — PR sweep:** new
+PR **#8148** ("Stop the market-open freezes, and read Trade Monkey's part sales") — not this
+lane's, but its description matches the root-cause question this lane's own **#8075** staged
+finding left explicitly unanswered ("needs an engineer with CloudWatch/cron access; not fixable
+from this sandbox"): multi-second worker-blocking freezes in `gexLadderAtSpot`/
+`getLiveGexHeatmap` (a per-contract `Intl.DateTimeFormat` rebuild — 26,200ms→38ms fixed) and
+`buildGexDepthLadder` (re-filtering the whole chain per evaluation — 2,054ms→466ms fixed), plus a
+frozen standby market-worker repeatedly stealing the live worker's Redis lease. This is exactly
+the shape of defect that would produce #8075's observed pattern (computes occasionally, stalls,
+self-heals unpredictably) rather than a simple dead cron. Added a dated "Update" section to
+#8075's own staged finding file cross-referencing #8148, explicit that the connection is
+**not independently confirmed** from this sandbox (no AWS/CloudWatch access either way) and that
+a live re-check of `/tools/gamma-snapshot` after #8148 deploys is the real verification, not this
+note alone. #8075 and #8129 remain open, clean, unmerged. **Step 3:** GSC scan still `SKIP` (no
+AWS creds, unchanged).
+
+**Earlier RTH checks this cycle (10:33 ET and 11:33 ET, confirmed genuine trading day):** gamma-
+snapshot showed its known intermittent pattern again — 10:33 ET: `degraded:true` age 159s,
+self-healed within 20s; 11:33 ET: `degraded:true` age **1658s (~28 minutes)**, the longest single
+stall directly observed this week, also self-healing within 20s. Mobile CLS reproduced the
+already-tracked #8129 regression at NEEDS-IMPROVEMENT (0.1781) alongside the 28-minute stall —
+consistent with, not new evidence against, the already-documented root-cause theory (the longer
+the SSR-seed/live-fetch disagreement window, the likelier a visitor hits the shift). Desktop
+stayed GOOD both checks.
+
 ## 2026-12-28 (18:16 UTC / Mon 2026-12-28 13:16 ET) — [SEO] Lane heartbeat + RTH checks this cycle: HeroGammaLadder's deferred desktop CLS follow-up reconfirmed live (NEEDS-IMPROVEMENT), gamma-snapshot staleness reconfirmed mid-RTH
 
 Resynced to `origin/main` (`3497cc3e4`, unchanged homepage-copy commit from the daily growth
