@@ -66,11 +66,11 @@ export default function RunnerHunt() {
 
   return (
     <div className="nhc-pan nhc-rh" id="runner-hunt">
-      <div className="nhc-ph nhc-mono">
-        <b>RUNNER HUNT</b>
+      <div className="nhc-ph">
+        <b>Runner Hunt</b>
         <span>cheap 0DTE contracts big money is hitting</span>
         <div className="nhc-r">
-          <span className={`nhc-pill${data?.live ? " nhc-on" : ""}`}>{data?.live ? "HUNTING" : "CLOSED"}</span>
+          <span className={`nhc-pill${data?.live ? " nhc-on" : ""}`}>{data?.live ? "Hunting" : "Closed"}</span>
         </div>
       </div>
       {list.length ? (
