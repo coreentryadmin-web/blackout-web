@@ -149,7 +149,7 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
     }
     const id = requestAnimationFrame(p.place);
     return () => cancelAnimationFrame(id);
-  }, [t, levels, ready]);
+  }, [t, levels, ready, live]);
 
   // Every big trade is a dot on the chart. The biggest few also get a flag.
   const at = new Map(t.candles.map((c) => [c[0], c]));
