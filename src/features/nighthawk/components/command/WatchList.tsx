@@ -57,8 +57,9 @@ export function WatchList({ mag7, names, live, picked, onPick }: { mag7: RadarTi
   const [find, setFind] = useState("");
   const q = find.trim().toUpperCase();
   const core = !q && sort === "mag7";
+  const scanned = new Map(names.map((n) => [n.ticker, bullShare(n)]));
   const rows: Row[] = core
-    ? mag7.map((t) => ({
+    ? mag7.map((v) => ({ ...v, bull_pct: scanned.has(v.ticker) ? scanned.get(v.ticker)! : v.bull_pct })).map((t) => ({
         ticker: t.ticker,
         note: t.bull_pct == null ? "No clear side" : t.bull_pct >= 50 ? `${t.bull_pct}% bullish` : `${100 - t.bull_pct}% bearish`,
         hot: false,

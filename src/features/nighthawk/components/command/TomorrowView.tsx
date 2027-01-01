@@ -143,7 +143,7 @@ function Future({ scene }: { scene: Scene }) {
         layers[i].height = Math.max(1, Math.round((H * D) / k));
       }
       small = W < 720;
-      S = W > 2100 ? 1.25 : 1;
+      S = W > 3400 ? 1.55 : W > 2100 ? 1.25 : 1;
       const base = n.base;
       const sd = ((n.move_pct ?? 0) / 100) * base;
       X0 = W * (small ? 0.24 : 0.3);
@@ -583,7 +583,8 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
         ...(n.move_pct ? ([[`Likely move ${day}`, `±${n.move_pct}%`]] as [string, string][]) : []),
         ["Money leans", lean],
       ];
-  if (won != null) facts.push(["Made money, last 90 days", `${won} of ${graded}`]);
+  // This counts the stock, from a fill at the edge of the buy zone to the close. It says nothing about the option.
+  if (won != null) facts.push(["Stock went our way, 90 days", `${won} of ${graded}`]);
   const why = play
     ? play.why
     : plays.size

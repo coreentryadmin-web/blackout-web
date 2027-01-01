@@ -50,7 +50,7 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
     if (!box.current) return;
     const chart = createChart(box.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#7d879b", attributionLogo: false, fontSize: window.innerWidth >= 2200 ? 14 : 12, fontFamily: getComputedStyle(box.current).fontFamily },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#7d879b", attributionLogo: false, fontSize: window.innerWidth >= 3500 ? 17 : window.innerWidth >= 2200 ? 14 : 12, fontFamily: getComputedStyle(box.current).fontFamily },
       grid: { vertLines: { visible: false }, horzLines: { color: "rgba(160,178,215,.055)" } },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: "#5c6270", labelBackgroundColor: "#2a2e37" }, horzLine: { color: "#5c6270", labelBackgroundColor: "#2a2e37" } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.22 } },
