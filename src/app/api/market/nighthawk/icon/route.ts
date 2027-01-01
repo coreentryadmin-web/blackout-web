@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { authorizeCronOrTierApi } from "@/lib/market-api-auth";
+import { NO_STORE_HEADERS } from "@/lib/no-store-headers";
 import { companyIcon } from "@/lib/nighthawk/company-icon";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +12,8 @@ export async function GET(req: NextRequest) {
   const authResult = await authorizeCronOrTierApi(req, "premium");
   if (authResult instanceof Response) return authResult;
   const icon = await companyIcon(req.nextUrl.searchParams.get("t") ?? "");
-  if (!icon) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, max-age=3600" } });
+  if (!icon) return new NextResponse(null, { status: 404, headers: NO_STORE_HEADERS });
   return new NextResponse(new Uint8Array(icon.bytes), {
-    headers: { "Content-Type": icon.type, "Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" },
+    headers: { ...NO_STORE_HEADERS, "Content-Type": icon.type, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" },
   });
 }
