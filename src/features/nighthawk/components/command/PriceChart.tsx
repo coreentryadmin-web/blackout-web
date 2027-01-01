@@ -18,8 +18,8 @@ import {
 } from "lightweight-charts";
 import type { RadarTicker } from "@/lib/nighthawk/radar-build";
 
-const UP = "#26c281";
-const DN = "#f0525f";
+const UP = "#48cda0";
+const DN = "#e0606f";
 const et = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...o });
 const clock = et({ hour: "numeric", minute: "2-digit" });
 const usd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`);
@@ -43,16 +43,17 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
   const box = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const parts = useRef<Parts | null>(null);
+  const bars = useRef(t.candles);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!box.current) return;
     const chart = createChart(box.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#8b919d", fontSize: 12, fontFamily: getComputedStyle(box.current).fontFamily },
-      grid: { vertLines: { color: "rgba(255,255,255,.035)" }, horzLines: { color: "rgba(255,255,255,.035)" } },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#7d879b", attributionLogo: false, fontSize: window.innerWidth >= 2200 ? 14 : 12, fontFamily: getComputedStyle(box.current).fontFamily },
+      grid: { vertLines: { visible: false }, horzLines: { color: "rgba(160,178,215,.055)" } },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: "#5c6270", labelBackgroundColor: "#2a2e37" }, horzLine: { color: "#5c6270", labelBackgroundColor: "#2a2e37" } },
-      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.13, bottom: 0.27 } },
+      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.22 } },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 3, tickMarkFormatter: (v: Time) => clock.format(Number(v) * 1000) },
       localization: { locale: "en-US", timeFormatter: (v: Time) => `${clock.format(Number(v) * 1000)} ET` },
       // The page scrolls with the wheel. Drag and pinch still move the chart.
@@ -60,10 +61,10 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
       handleScale: { mouseWheel: false },
     });
     const money = { priceScaleId: "money", priceFormat: { type: "custom" as const, formatter: (v: number) => usd(Math.abs(v)) }, priceLineVisible: false, lastValueVisible: false };
-    const bull = chart.addSeries(HistogramSeries, { ...money, color: "rgba(38,194,129,.75)" });
-    const bear = chart.addSeries(HistogramSeries, { ...money, color: "rgba(240,82,95,.75)" });
-    chart.priceScale("money").applyOptions({ scaleMargins: { top: 0.8, bottom: 0.01 } });
-    const vwap = chart.addSeries(LineSeries, { color: "#e0b04c", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    const bull = chart.addSeries(HistogramSeries, { ...money, color: "rgba(72,205,160,.34)" });
+    const bear = chart.addSeries(HistogramSeries, { ...money, color: "rgba(224,96,111,.34)" });
+    chart.priceScale("money").applyOptions({ scaleMargins: { top: 0.84, bottom: 0.01 } });
+    const vwap = chart.addSeries(LineSeries, { color: "rgba(226,190,120,.75)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     const candles = chart.addSeries(CandlestickSeries, { upColor: UP, downColor: DN, wickUpColor: UP, wickDownColor: DN, borderVisible: false, priceLineStyle: LineStyle.Dotted });
 
     // Flags are real text over the chart. They move with it and step aside for each other.
@@ -89,7 +90,15 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
         const h = el.offsetHeight;
         const down = el.dataset.side === "bull";
         const l = Math.round(Math.max(4, Math.min(W - w - 4, x - w / 2)));
-        let top = Math.round(down ? y + 33 : y - 33 - h);
+        // Clear of every candle the flag spans, not only its own.
+        let clear: number = y;
+        for (const c of bars.current) {
+          const cx = chart.timeScale().timeToCoordinate(c[0] as Time);
+          if (cx == null || cx < l - 5 || cx > l + w + 5) continue;
+          const cy = candles.priceToCoordinate(down ? c[3] : c[2]);
+          if (cy != null) clear = down ? Math.max(clear, cy) : Math.min(clear, cy);
+        }
+        let top = Math.round(down ? Math.max(y + 26, clear + 12) : Math.min(y - 26, clear - 12) - h);
         for (let i = 0; i < 6; i++) {
           const hit = put.find((k) => l < k.r + 4 && l + w > k.l - 4 && top < k.b + 4 && top + h > k.t - 4);
           if (!hit) break;
@@ -116,6 +125,7 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
   useEffect(() => {
     const p = parts.current;
     if (!p || !ready) return;
+    bars.current = t.candles;
     const at = (c: number[]) => c[0] as Time;
     p.candles.setData(t.candles.map((c) => ({ time: at(c), open: c[1], high: c[2], low: c[3], close: c[4] })));
     p.bull.setData(t.flow.filter((f) => f[1] > 0).map((f) => ({ time: at(f), value: f[1] })));
@@ -127,8 +137,8 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
         time: m.t as Time,
         position: m.bias === "bull" ? ("belowBar" as const) : ("aboveBar" as const),
         shape: "circle" as const,
-        color: m.bias === "bull" ? UP : DN,
-        size: 0.6 + 1.5 * Math.sqrt(m.usd / top),
+        color: m.bias === "bull" ? UP : m.bias === "bear" ? DN : "#8b919d",
+        size: 0.4 + 0.7 * Math.sqrt(m.usd / top),
       }))
     );
     for (const l of p.lines) p.candles.removePriceLine(l);

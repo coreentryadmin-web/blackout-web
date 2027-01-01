@@ -9782,6 +9782,32 @@ export async function fetchTickersAvgDailyPremium(
   return out;
 }
 
+/** What each name's big option trades add up to on an ordinary day: the average over the trading days in the window before `day`. */
+export async function fetchNormalDayPremium(day: string, lookbackDays = 30): Promise<Record<string, number>> {
+  await ensureSchema();
+  const res = await dbQuery<QueryResultRow>(
+    `
+    WITH daily AS (
+      SELECT ticker,
+             (COALESCE(created_at, inserted_at) AT TIME ZONE 'America/New_York')::date AS day,
+             SUM(COALESCE(total_premium, 0)) AS prem
+      FROM flow_alerts
+      WHERE COALESCE(created_at, inserted_at) >= ($1::date - $2::int)::timestamp AT TIME ZONE 'America/New_York'
+        AND COALESCE(created_at, inserted_at) < $1::date::timestamp AT TIME ZONE 'America/New_York'
+      GROUP BY 1, 2
+    ), days AS (
+      SELECT COUNT(DISTINCT day) AS n FROM daily WHERE EXTRACT(ISODOW FROM day) < 6
+    )
+    SELECT ticker, SUM(prem) / (SELECT n FROM days) AS usual
+    FROM daily
+    WHERE (SELECT n FROM days) >= 5
+    GROUP BY ticker
+    `,
+    [day, lookbackDays]
+  );
+  return Object.fromEntries(res.rows.map((r) => [String(r.ticker).toUpperCase(), Number(r.usual ?? 0)]));
+}
+
 /** Per-ticker daily call/put nets for batch streak computation. */
 export async function fetchTickersFlowDailyNets(
   tickers: string[],

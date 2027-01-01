@@ -1,4 +1,5 @@
 /** Pure builders for the Night Hawk Mag 7 radar payload. */
+import { flowDirection } from "@/features/helix/lib/helix-flow-aggression";
 import { isTradingDayEt, previousTradingDayEt } from "@/features/nighthawk/lib/session";
 
 export type RadarFlowRow = {
@@ -12,7 +13,12 @@ export type RadarFlowRow = {
   event_at?: string | null;
   dte?: number;
   alert_rule?: string;
+  /** Share of the trade that hit the ask, 0-100: who wanted in, the buyer or the seller. */
+  ask_pct?: number | null;
 };
+
+/** Which way a trade bets. Flat when it filled in the middle and nobody was clearly the aggressor. */
+export type Lean = "bull" | "bear" | "flat";
 
 export type RadarTicker = {
   ticker: string;
@@ -20,7 +26,7 @@ export type RadarTicker = {
   change_pct: number | null;
   /** Intraday closes for the last session, ~60 points. */
   spark: number[];
-  /** Share of flow premium on the bullish side, 0–100. Null when no prints. */
+  /** Bullish share of the flow premium whose side is known, 0–100. Null when none is. */
   bull_pct: number | null;
   premium: number;
   prints: number;
@@ -38,7 +44,7 @@ export type RadarTicker = {
   flow: number[][];
 };
 
-export type RadarMark = { t: number; usd: number; contract: string; expiry: string; bias: "bull" | "bear" };
+export type RadarMark = { t: number; usd: number; contract: string; expiry: string; bias: Lean };
 
 export type RadarSignal = {
   ticker: string;
@@ -48,7 +54,7 @@ export type RadarSignal = {
   expiry: string;
   zero_dte: boolean;
   premium: number;
-  bias: "bull" | "bear";
+  bias: Lean;
   /** How many prints of this contract the row adds up. */
   prints: number;
   at: string;
@@ -61,12 +67,13 @@ export type RadarPayload = {
   signals: RadarSignal[];
 };
 
-const isBull = (r: RadarFlowRow) => {
-  const d = r.direction.toLowerCase();
-  if (d.startsWith("bull")) return true;
-  if (d.startsWith("bear")) return false;
-  return r.option_type.toLowerCase().startsWith("c");
-};
+/** Calls bought and puts sold are bullish; calls sold and puts bought are bearish. Same rule as HELIX.
+ *  The tape's own `direction` only says call or put, so a sold put would read as bearish. */
+export function leanOf(r: RadarFlowRow): Lean {
+  const c = r.option_type.toLowerCase();
+  const d = flowDirection({ option_type: c.startsWith("c") ? "CALL" : c.startsWith("p") ? "PUT" : c, ask_pct: r.ask_pct });
+  return d === "bullish" ? "bull" : d === "bearish" ? "bear" : "flat";
+}
 
 const printAt = (r: RadarFlowRow) => r.event_at || r.alerted_at || "";
 
@@ -99,8 +106,10 @@ export function buildRadarTicker(
   spark: number[]
 ): RadarTicker {
   const premium = rows.reduce((s, r) => s + (r.premium || 0), 0);
-  const bull = rows.filter(isBull).reduce((s, r) => s + (r.premium || 0), 0);
-  const bull_pct = premium > 0 ? Math.round((bull / premium) * 100) : null;
+  const sum = (lean: Lean) => rows.reduce((s, r) => s + (leanOf(r) === lean ? r.premium || 0 : 0), 0);
+  const bull = sum("bull");
+  const sided = bull + sum("bear");
+  const bull_pct = sided > 0 ? Math.round((bull / sided) * 100) : null;
   const bias = bull_pct == null ? "neutral" : bull_pct >= 55 ? "bull" : bull_pct <= 45 ? "bear" : "neutral";
   const last = rows.map(printAt).filter(Boolean).sort().at(-1) ?? null;
   return {
@@ -131,7 +140,7 @@ export function withHeat(tickers: RadarTicker[]): RadarTicker[] {
 export function buildSignals(rows: (RadarFlowRow & { radar: string })[], limit: number): RadarSignal[] {
   const by = new Map<string, RadarSignal>();
   for (const r of rows.filter((x) => printAt(x) && x.premium > 0).sort((a, b) => printAt(b).localeCompare(printAt(a)))) {
-    const key = [r.radar, r.strike, r.expiry, r.option_type, isBull(r)].join();
+    const key = [r.radar, r.strike, r.expiry, r.option_type, leanOf(r)].join();
     const seen = by.get(key);
     // Newest first, so a contract keeps the time of its latest hit and adds up the last half hour.
     if (seen) {
@@ -148,7 +157,7 @@ export function buildSignals(rows: (RadarFlowRow & { radar: string })[], limit: 
       expiry: r.expiry,
       zero_dte: r.dte === 0,
       premium: r.premium,
-      bias: isBull(r) ? "bull" : "bear",
+      bias: leanOf(r),
       prints: 1,
       at: printAt(r),
     });
@@ -229,7 +238,7 @@ function onCandles(rows: RadarFlowRow[], candles: number[][]): { t: number; r: R
 export function biggestMarks(rows: RadarFlowRow[], candles: number[][], limit: number): RadarMark[] {
   const by = new Map<string, RadarMark>();
   for (const { t, r } of onCandles(rows, candles)) {
-    const bias = isBull(r) ? "bull" : "bear";
+    const bias = leanOf(r);
     const contract = `${r.strike}${r.option_type.toLowerCase().startsWith("c") ? "C" : "P"}`;
     const key = [t, contract, r.expiry, bias].join();
     const had = by.get(key);
@@ -244,7 +253,9 @@ export function moneyByCandle(rows: RadarFlowRow[], candles: number[][]): number
   const by = new Map<number, number[]>();
   for (const { t, r } of onCandles(rows, candles)) {
     const at = by.get(t) ?? [t, 0, 0];
-    at[isBull(r) ? 1 : 2] += Math.round(r.premium);
+    const lean = leanOf(r);
+    if (lean === "flat") continue;
+    at[lean === "bull" ? 1 : 2] += Math.round(r.premium);
     by.set(t, at);
   }
   return [...by.values()].sort((a, b) => a[0] - b[0]);
