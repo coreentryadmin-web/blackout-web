@@ -127,7 +127,7 @@ export function PriceChart({ t, levels, live }: { t: RadarTicker; levels: ChartL
         time: m.t as Time,
         position: m.bias === "bull" ? ("belowBar" as const) : ("aboveBar" as const),
         shape: "circle" as const,
-        color: m.bias === "bull" ? UP : DN,
+        color: m.bias === "bull" ? UP : m.bias === "bear" ? DN : "#8b919d",
         size: 0.6 + 1.5 * Math.sqrt(m.usd / top),
       }))
     );

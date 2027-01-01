@@ -1,7 +1,7 @@
+import { isFund } from "./scan-build";
 import { polygonReadRaw, polygonRestApiKey, polygonRestBase } from "@/lib/providers/polygon";
 
-/** Only the companies on the radar, so the route can't be used to walk the provider. SPX isn't a company. */
-const COMPANIES = new Set(["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA"]);
+const RADAR = new Set(["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA"]);
 const TYPES = /^image\/(png|jpeg|webp|svg\+xml)$/;
 const MAX_BYTES = 512 * 1024;
 const RETRY_MS = 10 * 60_000;
@@ -34,13 +34,20 @@ async function load(t: string): Promise<Icon | null> {
   return bytes.length > 0 && bytes.length <= MAX_BYTES ? { bytes, type } : null;
 }
 
-/** A radar company's icon. Kept for the life of the server; a failure is not asked again for ten minutes. */
+/** Only companies in today's scan, so the route can't be used to walk the provider. Loaded late: the scan pulls in the database. */
+async function scanned(t: string): Promise<boolean> {
+  if (RADAR.has(t)) return true;
+  const { getMarketScan } = await import("./scan");
+  return (await getMarketScan()).names.some((n) => n.ticker === t && !n.fund);
+}
+
+/** A scanned company's icon. Kept for the life of the server; a failure is not asked again for ten minutes. */
 export async function companyIcon(raw: string): Promise<Icon | null> {
   const t = raw.trim().toUpperCase();
-  if (!COMPANIES.has(t)) return null;
+  if (!/^[A-Z]{1,5}$/.test(t) || isFund(t)) return null;
   const have = kept.get(t);
   if (have) return have;
-  if (Date.now() - (failed.get(t) ?? 0) < RETRY_MS) return null;
+  if (Date.now() - (failed.get(t) ?? 0) < RETRY_MS || !(await scanned(t).catch(() => false))) return null;
   let run = inflight.get(t);
   if (!run) {
     run = load(t)

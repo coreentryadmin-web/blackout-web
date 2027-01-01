@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { atPrice, biggestMarks, buildRadarTicker, buildSignals, joinBars, lastSessionDate, moneyByCandle, sampleCloses, sessionCandles, signalKind, withHeat } from "./radar-build";
 
 const row = (o: Partial<Parameters<typeof buildRadarTicker>[2][number]>) => ({
-  ticker: "NVDA", premium: 1_000_000, option_type: "call", strike: 150, expiry: "2026-12-18", direction: "bullish", alerted_at: "2026-12-18T15:00:00Z", ...o,
+  ticker: "NVDA", premium: 1_000_000, option_type: "call", strike: 150, expiry: "2026-12-18", direction: "bullish", alerted_at: "2026-12-18T15:00:00Z", ask_pct: 90, ...o,
 });
 
 test("bias follows bullish premium share", () => {
@@ -99,7 +99,7 @@ test("marks keep the biggest trades and pin late ones to the newest candle", () 
 test("option money splits by side and ignores other sessions", () => {
   const t0 = Date.parse("2026-12-18T15:00:00Z") / 1000;
   const candles = [[t0, 1, 1, 1, 1, 0, 0], [t0 + 180, 1, 1, 1, 1, 0, 0]];
-  const got = moneyByCandle([row({ premium: 5 }), row({ premium: 7, direction: "bearish" }), row({ premium: 99, alerted_at: "2026-12-17T15:00:00Z" })], candles);
+  const got = moneyByCandle([row({ premium: 5 }), row({ premium: 7, option_type: "put", direction: "bearish" }), row({ premium: 99, alerted_at: "2026-12-17T15:00:00Z" })], candles);
   assert.deepEqual(got, [[t0, 5, 7]]);
 });
 
@@ -114,4 +114,11 @@ test("live bars take over from the late feed where they start", () => {
 test("a newer price keeps the previous close", () => {
   assert.deepEqual(atPrice({ price: 110, change_pct: 10 }, 105), { price: 105, change_pct: 5 });
   assert.equal(atPrice(null, 105), null);
+});
+
+test("a sold put is bullish, whatever the tape's label says", () => {
+  const sold = row({ option_type: "put", direction: "bearish", ask_pct: 4 });
+  assert.equal(buildRadarTicker("NVDA", null, [sold], []).bias, "bull");
+  const mid = buildRadarTicker("NVDA", null, [row({ ask_pct: 50 })], []);
+  assert.deepEqual([mid.bull_pct, mid.bias, mid.premium], [null, "neutral", 1_000_000]);
 });

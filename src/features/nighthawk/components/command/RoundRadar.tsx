@@ -65,7 +65,7 @@ export function RoundRadar({
     // Each big trade runs up its own meter, over and over. A brand new one goes first.
     s.shots = signals.flatMap((x, n) => {
       const i = tickers.findIndex((t) => t.ticker === x.ticker);
-      if (i < 0) return [];
+      if (i < 0 || x.bias === "flat") return [];
       const off = (((x.strike * 7919 + x.premium) % 1000) / 1000 - 0.5) * 0.72;
       return [{ i, off, size: 1.2 + 2.6 * Math.sqrt(x.premium / top), bull: x.bias === "bull", at: fresh && n === 0 ? 0 : -(n * 0.33 + 0.4) }];
     });
