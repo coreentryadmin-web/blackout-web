@@ -1,6 +1,6 @@
 /* Night Hawk: one open surface. Space separates things, not boxes. Color only says which way money leans,
-   and the radar is the one loud thing on the page. --u scales the whole desk up on very wide screens. */
-.nhc{--u:1px;--line:rgba(160,178,215,.1);--pan:#07090e;--hover:rgba(160,178,215,.05);--on:rgba(160,178,215,.1);--mut:#7d879b;--soft:#b9c2d3;--hawk:#ff8042;--up:#48cda0;--dn:#ee6b79;width:100%;max-width:3400px;margin:0 auto 40px;padding:6px 12px;border-radius:16px;background:var(--pan);color:#f3f5fa;font-family:var(--font-inter),Inter,system-ui,sans-serif;font-size:calc(14*var(--u));line-height:1.4;font-variant-numeric:tabular-nums;font-feature-settings:"cv11","ss03"}
+   and the next session is the one loud thing on the page. Type is HELIX's: JetBrains Mono, heavy and wide-set for titles. --u scales the whole desk up on very wide screens. */
+.nhc{--u:1px;--line:rgba(160,178,215,.1);--pan:#07090e;--hover:rgba(160,178,215,.05);--on:rgba(160,178,215,.1);--mut:#7d879b;--soft:#b9c2d3;--hawk:#ff8042;--up:#48cda0;--dn:#ee6b79;width:100%;max-width:3400px;margin:0 auto 40px;padding:6px 12px;border-radius:16px;background:var(--pan);color:#f3f5fa;font-family:var(--font-jetbrains),"JetBrains Mono",ui-monospace,monospace;font-size:calc(14*var(--u));line-height:1.4;font-variant-numeric:tabular-nums}
 .nhc *{box-sizing:border-box}
 :where(.nhc) :where(h1,h2,p,ul,dl,dd){margin:0;padding:0;list-style:none}
 :where(.nhc) :where(button){font:inherit;color:inherit;letter-spacing:inherit;border:0;background:none;text-align:left;cursor:pointer}
@@ -15,13 +15,13 @@
 
 /* top bar */
 .nhc .nhc-top{display:flex;align-items:center;flex-wrap:wrap;gap:calc(12*var(--u)) calc(40*var(--u));padding:calc(14*var(--u)) calc(16*var(--u)) calc(20*var(--u))}
-.nhc h1{font-size:calc(30*var(--u));font-weight:600;letter-spacing:-.04em;line-height:1}
+.nhc h1{font-size:calc(28*var(--u));font-weight:800;letter-spacing:.16em;text-transform:uppercase;line-height:1}
 .nhc .nhc-mode{display:flex;align-items:center;gap:calc(8*var(--u));color:var(--soft)}
 .nhc .nhc-mode.nhc-on{color:var(--hawk)}
 .nhc .nhc-mode i{width:calc(7*var(--u));height:calc(7*var(--u));border-radius:50%;background:currentColor}
 .nhc .nhc-top dl{display:flex;flex-wrap:wrap;gap:calc(8*var(--u)) calc(36*var(--u))}
-.nhc .nhc-top dt{font-size:calc(12.5*var(--u));color:var(--mut)}
-.nhc .nhc-top dd{font-size:calc(19*var(--u));font-weight:550;letter-spacing:-.02em;line-height:1.25}
+.nhc .nhc-top dt{font-size:calc(11.5*var(--u));letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.nhc .nhc-top dd{font-size:calc(19*var(--u));font-weight:550;line-height:1.25}
 .nhc .nhc-clock{margin-left:auto}
 
 /* a price lights up when it moves */
@@ -29,8 +29,8 @@
 @keyframes nhc-rose{from{color:#41dc9b;text-shadow:0 0 14px rgba(38,194,129,.9)}}
 @keyframes nhc-fell{from{color:#ff7582;text-shadow:0 0 14px rgba(240,82,95,.9)}}
 
-/* names, chart, radar */
-.nhc .nhc-main{display:grid;grid-template-columns:clamp(calc(232*var(--u)),11.5vw,calc(330*var(--u))) minmax(0,1fr) minmax(0,1.08fr);grid-template-areas:"watch chart radar";grid-template-rows:clamp(calc(580*var(--u)),calc(74vh - calc(60*var(--u))),calc(1040*var(--u)));gap:0 calc(28*var(--u))}
+/* the watchlist beside the chart */
+.nhc .nhc-main{display:grid;grid-template-columns:clamp(calc(250*var(--u)),15vw,calc(330*var(--u))) minmax(0,1fr);grid-template-areas:"watch chart";grid-template-rows:clamp(calc(460*var(--u)),56vh,calc(760*var(--u)));gap:0 calc(28*var(--u));margin-top:calc(34*var(--u));padding-top:calc(22*var(--u));border-top:1px solid var(--line)}
 .nhc .nhc-a-watch{grid-area:watch;display:flex;flex-direction:column;container-type:inline-size}
 .nhc .nhc-watch-head{display:flex;gap:calc(6*var(--u));padding:calc(6*var(--u)) calc(4*var(--u)) calc(10*var(--u))}
 .nhc .nhc-watch-head select,.nhc .nhc-watch-head input{height:calc(34*var(--u));border:0;border-radius:calc(8*var(--u));background:var(--on);color:#fff;font:inherit;font-size:calc(13*var(--u))}
@@ -45,7 +45,7 @@
 .nhc .nhc-watch button:hover{background:var(--hover)}
 .nhc .nhc-watch button[aria-pressed=true]{background:var(--on)}
 .nhc .nhc-watch b,.nhc .nhc-watch small{display:block;white-space:nowrap}
-.nhc .nhc-watch b{font-size:calc(16*var(--u));letter-spacing:-.015em;line-height:1.3}
+.nhc .nhc-watch b{font-size:calc(16*var(--u));line-height:1.3}
 .nhc .nhc-watch button>span:last-child{text-align:right}
 .nhc .nhc-watch small.nhc-up{color:var(--up)}.nhc .nhc-watch small.nhc-dn{color:var(--dn)}.nhc .nhc-watch small.nhc-on{color:var(--hawk)}
 .nhc .nhc-spark{display:block;width:100%;height:calc(30*var(--u));overflow:visible}
@@ -54,13 +54,12 @@
 @container (max-width:280px){.nhc .nhc-watch .nhc-icon{display:none}.nhc .nhc-watch button{grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) auto;gap:calc(8*var(--u));padding-inline:calc(12*var(--u))}.nhc .nhc-watch b{font-size:calc(14.5*var(--u))}.nhc .nhc-watch small{font-size:calc(12*var(--u))}}
 .nhc .nhc-b-flat{background:#8b919d}.nhc .nhc-b-hawk{background:var(--hawk)}
 .nhc .nhc-a-chart{grid-area:chart;display:flex;flex-direction:column}
-.nhc .nhc-a-radar{grid-area:radar;display:flex;flex-direction:column}
 .nhc .nhc-icon{flex:none;width:calc(30*var(--u));height:calc(30*var(--u));padding:calc(5*var(--u));border-radius:50%;background:#fff;object-fit:contain}
 .nhc .nhc-letter{display:grid;place-items:center;padding:0;background:#232a3a;color:#eef0f4;font-style:normal;font-weight:600;font-size:calc(14*var(--u))}
 .nhc .nhc-quote .nhc-icon{width:calc(46*var(--u));height:calc(46*var(--u));padding:calc(8*var(--u));align-self:center}
 .nhc .nhc-quote{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px calc(14*var(--u));padding:2px calc(8*var(--u)) calc(12*var(--u))}
-.nhc .nhc-quote h2{font-size:calc(22*var(--u));font-weight:550;letter-spacing:-.025em;color:var(--soft)}
-.nhc .nhc-quote>b{font-size:calc(46*var(--u));font-weight:550;letter-spacing:-.05em;line-height:1}
+.nhc .nhc-quote h2{font-size:calc(22*var(--u));font-weight:550;color:var(--soft)}
+.nhc .nhc-quote>b{font-size:calc(46*var(--u));font-weight:550;line-height:1}
 .nhc .nhc-quote>span{font-size:calc(19*var(--u));font-weight:500}
 .nhc .nhc-lean{margin-left:auto;width:min(calc(300*var(--u)),100%);align-self:center}
 .nhc .nhc-lean p{display:flex;justify-content:space-between;color:var(--soft)}
@@ -72,7 +71,7 @@
 .nhc .nhc-chart>div:first-child{position:absolute;inset:0}
 .nhc .nhc-flags{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
 .nhc .nhc-flag{--c:var(--up);position:absolute;left:0;top:0;padding:calc(4*var(--u)) calc(10*var(--u)) calc(5*var(--u));border-radius:calc(8*var(--u));background:rgba(24,29,42,.94);color:var(--soft);font-size:calc(13*var(--u));white-space:nowrap;box-shadow:0 0 0 1px rgba(160,178,215,.12),0 calc(6*var(--u)) calc(20*var(--u)) rgba(0,0,0,.5)}
-.nhc .nhc-flag b{font-size:calc(15*var(--u));color:var(--c);letter-spacing:-.01em}
+.nhc .nhc-flag b{font-size:calc(15*var(--u));color:var(--c)}
 .nhc .nhc-flag-bear{--c:var(--dn)}.nhc .nhc-flag-flat{--c:var(--soft)}
 .nhc .nhc-flag::after{content:"";position:absolute;left:var(--x);bottom:100%;width:1px;height:var(--stem,0);background:var(--c);opacity:.55}
 .nhc .nhc-flag-bear::after{bottom:auto;top:100%}
@@ -87,31 +86,44 @@
 /* panel titles */
 .nhc .nhc-ph{display:flex;align-items:center;flex-wrap:wrap;gap:0 calc(10*var(--u));min-height:calc(44*var(--u));padding:calc(4*var(--u)) calc(12*var(--u));color:var(--mut)}
 .nhc .nhc-ph>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nhc .nhc-ph h2{font-size:calc(18*var(--u));letter-spacing:-.02em;font-weight:600;color:#fff}
+.nhc .nhc-ph h2{font-size:calc(16*var(--u));font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#fff}
 .nhc .nhc-ph em{margin-left:auto}
 
-/* radar */
-.nhc .nhc-rwrap{position:relative;flex:1;min-height:0;overflow:hidden}
-.nhc .nhc-radar{position:absolute;top:0;left:0}
-.nhc .nhc-legend{position:absolute;left:calc(16*var(--u));bottom:calc(12*var(--u));display:grid;gap:3px;font-size:calc(12.5*var(--u));color:var(--mut);pointer-events:none}
-.nhc .nhc-legend i{display:inline-block;width:calc(7*var(--u));height:calc(7*var(--u));border-radius:50%;margin-right:calc(8*var(--u));vertical-align:1px}
+/* the next session */
+.nhc .nhc-tm header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:calc(14*var(--u)) calc(44*var(--u));padding:calc(10*var(--u)) calc(16*var(--u)) 0}
+.nhc .nhc-tm header>div:first-child{flex:1 1 calc(380*var(--u))}
+.nhc .nhc-tm header p{max-width:112ch;font-size:calc(14.5*var(--u));color:var(--soft)}
+.nhc .nhc-tm h2{margin:calc(2*var(--u)) 0 calc(8*var(--u));font-size:calc(62*var(--u));font-weight:800;letter-spacing:.02em;line-height:1.05}
+.nhc .nhc-tm dl{display:flex;flex-wrap:wrap;gap:calc(12*var(--u)) calc(34*var(--u));margin-left:auto}
+.nhc .nhc-tm dt{font-size:calc(11.5*var(--u));letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.nhc .nhc-tm dd{font-size:calc(19*var(--u));font-weight:700;line-height:1.35}
+.nhc .nhc-tm-stage{position:relative;height:clamp(calc(430*var(--u)),60vh,calc(820*var(--u)));touch-action:pan-y}
+.nhc .nhc-tm-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.nhc .nhc-tm-wait{min-height:calc(560*var(--u));display:grid;place-items:center}
+.nhc .nhc-tm nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(calc(146*var(--u)),1fr);gap:calc(4*var(--u));margin-top:calc(8*var(--u));overflow-x:auto;scrollbar-width:none}
+.nhc .nhc-tm nav button{padding:calc(11*var(--u)) calc(12*var(--u));border-radius:calc(10*var(--u))}
+.nhc .nhc-tm nav button:hover{background:var(--hover)}
+.nhc .nhc-tm nav button[aria-pressed=true]{background:var(--on)}
+.nhc .nhc-tm nav span{display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap}
+.nhc .nhc-tm nav b{font-size:calc(16*var(--u));font-weight:800}
+.nhc .nhc-tm nav small{font-size:calc(11.5*var(--u))}
+.nhc .nhc-tm nav small.nhc-up{color:var(--up)}.nhc .nhc-tm nav small.nhc-dn{color:var(--dn)}
+.nhc .nhc-tm nav svg{display:block;width:100%;height:calc(42*var(--u));margin:calc(8*var(--u)) 0;overflow:visible}
+.nhc .nhc-tm nav polyline{fill:none;stroke:#dbe2f0;stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.nhc .nhc-t-up{fill:var(--up);opacity:.45}.nhc .nhc-t-dn{fill:var(--dn);opacity:.45}.nhc .nhc-t-no{fill:#7f8aa0;opacity:.2}
 @keyframes nhc-ping{from{transform:scale(1);opacity:1}to{transform:scale(4.5);opacity:0}}
 
 /* the four lists */
 .nhc .nhc-below{display:flex;flex-wrap:wrap;gap:calc(28*var(--u)) calc(44*var(--u));margin-top:calc(30*var(--u));padding-top:calc(18*var(--u));border-top:1px solid var(--line)}
 .nhc .nhc-below>.nhc-pan{flex:1 1 calc(560*var(--u));display:flex;flex-direction:column}
-.nhc .nhc-feature .nhc-line{padding-block:calc(18*var(--u)) calc(10*var(--u))}
-.nhc .nhc-feature .nhc-who b,.nhc .nhc-feature .nhc-pnl b{font-size:calc(28*var(--u));letter-spacing:-.035em;line-height:1.2}
-.nhc .nhc-feature .nhc-who small,.nhc .nhc-feature .nhc-pnl small,.nhc .nhc-feature .nhc-lv p{font-size:calc(14*var(--u))}
-.nhc .nhc-feature .nhc-rail{height:calc(5*var(--u))}
 .nhc .nhc-rows>li+li,.nhc .nhc-rows>.nhc-line+.nhc-line{border-top:1px solid rgba(160,178,215,.06)}
 .nhc .nhc-line{display:grid;grid-template-columns:minmax(calc(128*var(--u)),.8fr) minmax(0,1.5fr) minmax(calc(104*var(--u)),auto);gap:calc(22*var(--u));align-items:center;width:100%;min-height:calc(70*var(--u));padding:calc(8*var(--u)) calc(12*var(--u));border-radius:calc(10*var(--u))}
 .nhc .nhc-skip{grid-template-columns:minmax(0,1fr) auto}
 .nhc button.nhc-line:hover{background:var(--hover)}
 .nhc .nhc-who b,.nhc .nhc-who small,.nhc .nhc-pnl b,.nhc .nhc-pnl small{display:block}
-.nhc .nhc-who b{font-size:calc(16.5*var(--u));letter-spacing:-.015em;white-space:nowrap}
+.nhc .nhc-who b{font-size:calc(16.5*var(--u));white-space:nowrap}
 .nhc .nhc-pnl{text-align:right;white-space:nowrap}
-.nhc .nhc-pnl b{font-size:calc(23*var(--u));font-weight:550;letter-spacing:-.035em;line-height:1.25}
+.nhc .nhc-pnl b{font-size:calc(23*var(--u));font-weight:550;line-height:1.25}
 .nhc .nhc-lv p{display:flex;justify-content:space-between;gap:calc(8*var(--u));margin-top:calc(7*var(--u));font-size:calc(12.5*var(--u));color:var(--mut);white-space:nowrap}
 .nhc .nhc-rail{position:relative;height:3px;border-radius:2px;background:rgba(160,178,215,.16)}
 .nhc .nhc-lv .nhc-up,.nhc .nhc-lv .nhc-dn{color:inherit}
@@ -138,16 +150,14 @@
 .nhc .nhc-foot b{font-weight:500;color:var(--soft)}
 
 @media (min-width:2200px){.nhc{--u:1.16px;padding-inline:28px}}
-@media (max-width:1299px){
-.nhc .nhc-main{grid-template-columns:calc(250*var(--u)) minmax(0,1fr);grid-template-areas:"radar radar" "watch chart";grid-template-rows:calc(620*var(--u)) calc(560*var(--u));gap:calc(24*var(--u))}
-}
 @media (max-width:760px){
+.nhc .nhc-tm header{padding-inline:10px}.nhc .nhc-tm h2{font-size:46px}.nhc .nhc-tm header p{font-size:13.5px}.nhc .nhc-tm dl{margin-left:0;gap:8px 22px}.nhc .nhc-tm dd{font-size:15.5px}.nhc .nhc-tm-stage{height:440px;margin-inline:-4px}
 .nhc .nhc-quote dl{margin-left:0;width:100%}.nhc .nhc-flag:nth-child(n+4){display:none}
 
 .nhc{padding-inline:calc(4*var(--u))}.nhc h1{font-size:calc(26*var(--u))}.nhc .nhc-top dl{gap:calc(8*var(--u)) calc(24*var(--u))}.nhc .nhc-quote>b{font-size:calc(36*var(--u))}.nhc .nhc-below{gap:calc(24*var(--u))}
-.nhc .nhc-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"radar" "chart" "watch";grid-template-rows:min(118vw,calc(620*var(--u))) calc(470*var(--u)) calc(540*var(--u))}
+.nhc .nhc-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"chart" "watch";grid-template-rows:470px 540px}
 .nhc .nhc-top,.nhc .nhc-ph,.nhc .nhc-quote,.nhc .nhc-line,.nhc .nhc-sig,.nhc .nhc-more-info,.nhc .nhc-foot,.nhc .nhc-lead,.nhc .nhc-key{padding-inline:calc(10*var(--u))}.nhc .nhc-key a{margin-left:0}
-.nhc .nhc-legend{display:flex;gap:calc(14*var(--u));left:calc(14*var(--u));bottom:calc(8*var(--u))}.nhc .nhc-clock{margin-left:0}.nhc .nhc-lean{width:100%;margin-top:calc(6*var(--u))}
+.nhc .nhc-clock{margin-left:0}.nhc .nhc-lean{width:100%;margin-top:calc(6*var(--u))}
 .nhc .nhc-below>.nhc-pan{flex-basis:100%}
 .nhc .nhc-tabs{margin-left:-9px}
 .nhc .nhc-line{grid-template-columns:minmax(0,1fr) auto;gap:calc(8*var(--u)) calc(12*var(--u));padding-block:calc(12*var(--u))}

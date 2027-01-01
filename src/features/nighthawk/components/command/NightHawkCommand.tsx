@@ -1,6 +1,6 @@
 "use client";
 
-import { playLevels, TonightPlays, useTonight } from "@/features/nighthawk/components/TonightPlays";
+import { playLevels, useTonight } from "@/features/nighthawk/hooks/useTonight";
 import useSWR from "swr";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
@@ -11,8 +11,8 @@ import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import { bullShare, type ScanPayload } from "@/lib/nighthawk/scan-build";
 import RunnerHunt from "./RunnerHunt";
 import { CompanyIcon } from "./CompanyIcon";
-import { FlowRadar, type FlowPeak } from "./FlowRadar";
 import { PriceChart, type ChartLevel } from "./PriceChart";
+import { TomorrowView } from "./TomorrowView";
 import { WatchList } from "./WatchList";
 import "./nighthawk-command.css";
 
@@ -22,9 +22,6 @@ const getChart = async (url: string) => {
   return (await r.json()) as RadarTicker;
 };
 const getJson = <T,>(url: string) => fetch(url, { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()) as Promise<T>;
-
-/** Mountains on the radar when it shows the whole market. More than this and the names collide. */
-const PEAKS = 10;
 
 type Tab = "all" | "open" | "watch" | "closed" | "passed";
 const LIVE = new Set(["OPEN", "HOLD", "TRIM"]);
@@ -169,7 +166,7 @@ function ZeroDteRow({ r, open, onPick, why }: { r: PlayRow; open: boolean; onPic
   );
 }
 
-/** Night Hawk: a watchlist of the whole market, any name in a chart, a 3D radar of the money, and every play. */
+/** Night Hawk: the next session and what it picked for it, a watchlist of the whole market, any name in a chart, and every play. */
 export function NightHawkCommand() {
   const clock = useMarketClock();
   const { data: board } = useSWR<BoardResponse>("/api/market/zerodte/board", getJson, {
@@ -180,7 +177,6 @@ export function NightHawkCommand() {
   const sessionLive = Boolean(board && board.available !== false && board.session?.heat?.state !== "CLOSED");
   const live = useZeroDteLiveMarks(sessionLive);
   const tonight = useTonight();
-  const [wide, setWide] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
   const [selKey, setSelKey] = useState<string | null>(null);
@@ -217,7 +213,6 @@ export function NightHawkCommand() {
 
   const names = useMemo(() => radar?.tickers ?? [], [radar]);
   const market = scan?.names ?? [];
-  const spots = new Map([...market, ...names].flatMap((t) => (t.price == null ? [] : [[t.ticker, t.price] as const])));
 
   const nums: { label: string; value: string; up?: boolean }[] = [
     { label: "Names scanned", value: scan ? String(market.length) : "—" },
@@ -235,7 +230,6 @@ export function NightHawkCommand() {
         ]),
   ];
 
-  const busiest = useMemo(() => (scan?.names ?? []).filter((n) => !n.fund), [scan]);
   const rooted = (x: string) => (x === "SPXW" ? "SPX" : x);
   const known = (x: string) => names.some((n) => n.ticker === x) || market.some((n) => n.ticker === x);
   // Until you choose: a name with a live play, then one of tonight's plays, then the busiest stock.
@@ -264,19 +258,6 @@ export function NightHawkCommand() {
   const up = (t?.change_pct ?? 0) >= 0;
   const day = t?.candles.length ? { high: Math.max(...t.candles.map((c) => c[2])), low: Math.min(...t.candles.map((c) => c[3])), vwap: t.candles.at(-1)![6] } : null;
 
-  // Mag 7 mountains are how fast money is coming in; whole-market ones are the day's total.
-  const peaks = useMemo<FlowPeak[]>(() => {
-    if (!wide) {
-      return names.map((n) => ({ ticker: n.ticker, change: n.change_pct, lean: n.bias === "neutral" ? "flat" : n.bias, height: n.prints === 0 ? 0 : n.heat, note: n.pace > 0 ? `${money(n.pace)}/hr` : "" }));
-    }
-    const top10 = busiest.slice(0, PEAKS);
-    const most = Math.max(1, ...top10.map((n) => n.usd));
-    return top10.map((n) => {
-      const share = bullShare(n);
-      return { ticker: n.ticker, change: n.change_pct, lean: share == null ? "flat" : share >= 55 ? "bull" : share <= 45 ? "bear" : "flat", height: Math.sqrt(n.usd / most), note: money(n.usd) };
-    });
-  }, [wide, names, busiest]);
-
   return (
     <div className="nhc">
       <header className="nhc-top">
@@ -304,6 +285,8 @@ export function NightHawkCommand() {
           </div>
         </dl>
       </header>
+
+      <TomorrowView tonight={tonight} onPick={pick} />
 
       <div className="nhc-main">
         <section className="nhc-pan nhc-a-watch" aria-label="Watchlist">
@@ -380,46 +363,9 @@ export function NightHawkCommand() {
           )}
         </section>
 
-        <section className="nhc-pan nhc-a-radar" aria-label="Radar">
-          <header className="nhc-ph">
-            <h2>Radar</h2>
-            <span>{wide ? "taller means more money today" : "taller means faster money"}</span>
-            <div className="nhc-tabs" role="tablist" aria-label="Radar shows">
-              <button type="button" role="tab" aria-selected={!wide} onClick={() => setWide(false)}>
-                Mag 7
-              </button>
-              <button type="button" role="tab" aria-selected={wide} onClick={() => setWide(true)}>
-                Whole market
-              </button>
-            </div>
-          </header>
-          <div className="nhc-rwrap">
-            <FlowRadar peaks={peaks} live={liveTickers} latest={scan?.latest[0] ?? radar?.signals[0] ?? null} picked={ticker} onPick={pick} />
-            <p className="nhc-legend">
-              <span>
-                <i className="nhc-b-up" />
-                Bullish
-              </span>
-              <span>
-                <i className="nhc-b-dn" />
-                Bearish
-              </span>
-              <span>
-                <i className="nhc-b-hawk" />
-                Play live
-              </span>
-            </p>
-          </div>
-        </section>
       </div>
 
       <div className="nhc-below">
-        {tonight ? (
-          <div className="nhc-pan">
-            <TonightPlays tonight={tonight} spots={spots} onPick={pick} />
-          </div>
-        ) : null}
-
         <section className="nhc-pan">
             <header className="nhc-ph">
               <h2>0DTE plays</h2>
