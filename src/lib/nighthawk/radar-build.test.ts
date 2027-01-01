@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, signalKind, withHeat } from "./radar-build";
+import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, sessionCandles, signalKind, withHeat } from "./radar-build";
 
 const row = (o: Partial<Parameters<typeof buildRadarTicker>[2][number]>) => ({
   ticker: "NVDA", premium: 1_000_000, option_type: "call", strike: 150, expiry: "2026-12-18", direction: "bullish", alerted_at: "2026-12-18T15:00:00Z", ...o,
@@ -63,4 +63,33 @@ test("sampleCloses and lastSessionDate", () => {
   assert.equal(lastSessionDate(new Date("2026-12-21T13:00:00Z")), "2026-12-18");
   // Monday after the open → Monday
   assert.equal(lastSessionDate(new Date("2026-12-21T16:00:00Z")), "2026-12-21");
+});
+
+test("candles cover regular hours only and carry VWAP", () => {
+  const at = (hhmm: string) => Date.parse(`2026-12-18T${hhmm}:00Z`);
+  const bar = (t: number, c: number, v = 100) => ({ t, o: c, h: c, l: c, c, v });
+  const got = sessionCandles([bar(at("14:29"), 1), bar(at("14:30"), 10), bar(at("14:31"), 20, 300), bar(at("14:33"), 30), bar(at("21:00"), 99)]);
+  assert.deepEqual(got, [
+    [at("14:30") / 1000, 10, 20, 10, 20, 400, 17.5],
+    [at("14:33") / 1000, 30, 30, 30, 30, 100, 20],
+  ]);
+  assert.equal(sessionCandles([{ ...bar(at("15:00"), 7200), v: undefined }])[0][6], 0);
+});
+
+test("marks keep the biggest trades and pin late ones to the newest candle", () => {
+  const t0 = Date.parse("2026-12-18T15:00:00Z") / 1000;
+  const candles = [[t0, 1, 1, 1, 1, 0, 0], [t0 + 180, 1, 1, 1, 1, 0, 0]];
+  const got = biggestMarks(
+    [
+      row({ alerted_at: "2026-12-18T15:00:30Z", premium: 5 }),
+      row({ alerted_at: "2026-12-18T15:01:30Z", premium: 6 }),
+      row({ alerted_at: "2026-12-18T15:20:00Z", premium: 9, strike: 160 }),
+      row({ alerted_at: "2026-12-18T15:03:30Z", premium: 1, strike: 170 }),
+      row({ alerted_at: "2026-12-17T15:00:00Z", premium: 99 }),
+    ],
+    candles,
+    2
+  );
+  assert.deepEqual(got.map((m) => [m.t - t0, m.usd, m.contract]), [[0, 11, "150C"], [180, 9, "160C"]]);
+  assert.deepEqual(biggestMarks([row({})], [], 5), []);
 });

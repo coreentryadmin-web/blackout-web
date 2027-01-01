@@ -9,7 +9,7 @@ import {
 import { isEtCashRth } from "@/lib/et-market-hours";
 import { getFlowTape } from "@/lib/platform/flow-service";
 import { etStamp } from "@/lib/largo/temporal/bar-session-date";
-import { buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, withHeat, type RadarFlowRow, type RadarPayload } from "./radar-build";
+import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, sessionCandles, withHeat, type RadarFlowRow, type RadarPayload } from "./radar-build";
 
 /** The names on the Night Hawk radar: the Magnificent 7 plus SPX. */
 export const RADAR_TICKERS = ["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "SPX"] as const;
@@ -19,15 +19,17 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 }
 
-let sparkCache: { day: string; at: number; data: Record<string, number[]> } | null = null;
+type Day = { spark: number[]; candles: number[][] };
+let sparkCache: { day: string; at: number; data: Record<string, Day> } | null = null;
 
-async function sparklines(day: string): Promise<Record<string, number[]>> {
+async function sessionBars(day: string): Promise<Record<string, Day>> {
   if (sparkCache && sparkCache.day === day && Date.now() - sparkCache.at < 60_000) return sparkCache.data;
-  const out: Record<string, number[]> = {};
+  const out: Record<string, Day> = {};
   await Promise.all(
     RADAR_TICKERS.map(async (t) => {
       const bars = await within(INDEX.has(t) ? fetchIndexMinuteBars(`I:${t}`, day, day) : fetchStockMinuteBars(t, day, day), 6_000);
-      out[t] = sampleCloses(bars ?? [], 60);
+      const candles = sessionCandles(bars ?? []);
+      out[t] = { spark: sampleCloses(candles.map((c) => ({ c: c[4] })), 60), candles };
     })
   );
   sparkCache = { day, at: Date.now(), data: out };
@@ -62,7 +64,7 @@ async function build(): Promise<RadarPayload> {
   const [sq, iq, spark, flows] = await Promise.all([
     within(fetchStockSnapshots([...stocks]), 6_000),
     within(fetchIndexSnapshots(["I:SPX"]), 6_000),
-    sparklines(day),
+    sessionBars(day),
     Promise.all(
       RADAR_TICKERS.map(async (t) => {
         // SPX options print as SPXW on the tape.
@@ -82,7 +84,9 @@ async function build(): Promise<RadarPayload> {
       : close
         ? { price: snap?.price ?? close.price, change_pct: close.change_pct }
         : snap ? { price: snap.price, change_pct: snap.change_pct ?? null } : null;
-    return buildRadarTicker(t, quote, flowBy.get(t) ?? [], spark[t] ?? []);
+    const rows = flowBy.get(t) ?? [];
+    const candles = spark[t]?.candles ?? [];
+    return { ...buildRadarTicker(t, quote, rows, spark[t]?.spark ?? []), candles, marks: biggestMarks(rows, candles, 12) };
   });
   return { as_of: etStamp(Date.now()) ?? "", session_date: day, tickers: withHeat(tickers), signals: buildSignals(flows.flatMap(([t, rows]) => rows.map((r) => ({ ...r, radar: t }))), 24) };
 }

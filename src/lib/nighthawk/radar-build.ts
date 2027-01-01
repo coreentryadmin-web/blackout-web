@@ -29,7 +29,13 @@ export type RadarTicker = {
   /** 0–1: how fast money is hitting this name next to the fastest one on the radar. */
   heat: number;
   last_print_at: string | null;
+  /** The session in 3-minute candles: [unix seconds, open, high, low, close, volume, VWAP or 0]. */
+  candles: number[][];
+  /** The session's biggest option trades, to pin on those candles. */
+  marks: RadarMark[];
 };
+
+export type RadarMark = { t: number; usd: number; contract: string; bias: "bull" | "bear" };
 
 export type RadarSignal = {
   ticker: string;
@@ -106,6 +112,8 @@ export function buildRadarTicker(
     pace: paceOf(rows),
     heat: 0,
     last_print_at: last,
+    candles: [],
+    marks: [],
   };
 }
 
@@ -142,6 +150,62 @@ export function buildSignals(rows: (RadarFlowRow & { radar: string })[], limit: 
     });
   }
   return [...by.values()].slice(0, limit);
+}
+
+const CANDLE_S = 180;
+const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const etMinute = (ms: number) => {
+  const [h, m] = NY.format(ms).split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Regular-hours minute bars rolled into 3-minute candles, with VWAP when the name has volume. */
+export function sessionCandles(bars: { t?: number; o: number; h: number; l: number; c: number; v?: number }[]): number[][] {
+  const out: number[][] = [];
+  let usd = 0;
+  let vol = 0;
+  for (const b of bars) {
+    if (!b.t || ![b.o, b.h, b.l, b.c].every((n) => Number.isFinite(n) && n > 0)) continue;
+    const min = etMinute(b.t);
+    if (min < 570 || min >= 960) continue;
+    const v = b.v && Number.isFinite(b.v) ? b.v : 0;
+    usd += ((b.h + b.l + b.c) / 3) * v;
+    vol += v;
+    const vwap = vol > 0 ? Number((usd / vol).toFixed(2)) : 0;
+    const t = Math.floor(b.t / 1000 / CANDLE_S) * CANDLE_S;
+    const last = out.at(-1);
+    if (last && last[0] === t) {
+      last[2] = Math.max(last[2], b.h);
+      last[3] = Math.min(last[3], b.l);
+      last[4] = b.c;
+      last[5] += v;
+      last[6] = vwap;
+    } else out.push([t, b.o, b.h, b.l, b.c, v, vwap]);
+  }
+  return out;
+}
+
+/** The biggest contracts traded during these candles, one mark per contract and candle. */
+export function biggestMarks(rows: RadarFlowRow[], candles: number[][], limit: number): RadarMark[] {
+  if (!candles.length) return [];
+  const from = candles[0][0];
+  const to = candles[candles.length - 1][0];
+  const by = new Map<string, RadarMark>();
+  for (const r of rows) {
+    const ms = Date.parse(printAt(r));
+    if (!Number.isFinite(ms) || !(r.premium > 0)) continue;
+    const s = Math.floor(ms / 1000 / CANDLE_S) * CANDLE_S;
+    if (s < from || s > to + 2 * 3600) continue;
+    // Prices can run behind the option tape, so the newest trades sit on the newest candle.
+    const t = Math.min(s, to);
+    const bias = isBull(r) ? "bull" : "bear";
+    const contract = `${r.strike}${r.option_type.toLowerCase().startsWith("c") ? "C" : "P"}`;
+    const key = [t, contract, bias].join();
+    const had = by.get(key);
+    if (had) had.usd += r.premium;
+    else by.set(key, { t, usd: r.premium, contract, bias });
+  }
+  return [...by.values()].sort((a, b) => b.usd - a.usd).slice(0, limit).sort((a, b) => a.t - b.t);
 }
 
 /** Evenly sample up to `n` closes from minute bars. */
