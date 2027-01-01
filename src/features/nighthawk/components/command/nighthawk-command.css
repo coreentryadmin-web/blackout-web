@@ -25,8 +25,9 @@
 
 /* the eight names */
 .nhc .nhc-strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-block:1px solid var(--line)}
-.nhc .nhc-tile{padding:16px 20px 15px;border-left:1px solid var(--line);min-width:0}
-.nhc .nhc-tile:first-child{border-left:0;padding-left:4px}
+.nhc .nhc-tile{padding:16px 20px 15px;border:0;border-left:1px solid var(--line);background:none;text-align:left;cursor:pointer;transition:background .2s;min-width:0}
+.nhc .nhc-tile:first-child{border-left:0}
+.nhc .nhc-tile:hover{background:rgba(255,255,255,.03)}.nhc .nhc-picked{background:rgba(255,255,255,.06);box-shadow:inset 0 -2px 0 var(--hawk)}
 .nhc .nhc-tk,.nhc .nhc-row{display:flex;justify-content:space-between;gap:0 8px;flex-wrap:wrap}
 .nhc .nhc-tk b{font-weight:600;font-size:15px}
 .nhc .nhc-tk span{font-weight:500}
@@ -39,25 +40,55 @@
 .nhc .nhc-skel{min-height:150px}
 
 /* the desk */
-.nhc .nhc-desk{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"radar plays" "detail plays" "run plays";grid-template-rows:auto auto 1fr;gap:16px;margin-top:16px;align-items:start}
-.nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"radar plays" "run plays";grid-template-rows:auto 1fr}
+.nhc .nhc-desk{display:grid;grid-template-columns:minmax(360px,.62fr) minmax(0,1fr);grid-template-areas:"plays radar" "plays detail" "plays run";grid-template-rows:auto auto 1fr;gap:16px 24px;margin-top:16px;align-items:start}
+.nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"plays radar" "plays run";grid-template-rows:auto 1fr}
 .nhc .nhc-a-radar{grid-area:radar}.nhc .nhc-a-run{grid-area:run}.nhc .nhc-a-detail{grid-area:detail}
 .nhc .nhc-a-plays{grid-area:plays;display:flex;flex-direction:column;gap:16px;align-self:stretch;min-width:0}
-.nhc .nhc-pan{position:relative;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#131417,#0d0e10);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;min-width:0}
+.nhc .nhc-pan{position:relative;border:1px solid var(--line);border-radius:16px;background:rgba(10,11,13,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;min-width:0}
 .nhc .nhc-ph{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;padding:18px 24px 10px;color:var(--mut)}
 .nhc .nhc-ph b{font-size:17px;font-weight:600;letter-spacing:-.01em;color:#fff}
 .nhc .nhc-ph .nhc-r{margin-left:auto}
 .nhc .nhc-pill{font-size:13px;color:var(--mut)}
 .nhc .nhc-pill.nhc-on{color:var(--hawk)}
 
-/* radar */
-.nhc .nhc-a-radar{border:0;background:none;box-shadow:none;overflow:visible}
-.nhc .nhc-a-radar .nhc-ph{position:absolute;z-index:1;inset:0 0 auto;padding-inline:8px}
-.nhc .nhc-a-radar .nhc-ph span{flex-basis:100%;max-width:18ch}
-.nhc .nhc-rwrap{position:relative;width:100%;height:clamp(340px,42vw,940px)}
+/* the land: one picture behind the whole first screen; the panels float on it */
+.nhc .nhc-top,.nhc .nhc-strip,.nhc .nhc-a-plays,.nhc .nhc-a-run{position:relative;z-index:1}
+.nhc .nhc-a-radar{min-width:0}
+.nhc .nhc-sky{position:absolute;z-index:0;top:0;left:0;right:0;overflow:hidden;pointer-events:none}
+.nhc .nhc-sky canvas{display:block;width:100%;height:100%;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.nhc .nhc-slot{height:clamp(560px,calc(100vh - 330px),1120px);cursor:grab;touch-action:pan-y}
+.nhc .nhc-slot:active{cursor:grabbing}
+.nhc .nhc-slot:has(.nhc-radar){position:relative}
 .nhc .nhc-radar{position:absolute;top:0;left:0}
-.nhc .nhc-legend{position:absolute;left:8px;bottom:8px;display:grid;gap:5px;font-size:13px;color:var(--mut)}
-.nhc .nhc-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:9px;vertical-align:1px}
+.nhc .nhc-tag{position:absolute;top:0;left:0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 8px;padding:5px 10px 6px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:rgba(7,8,10,.74);text-align:left;white-space:nowrap;pointer-events:auto;cursor:pointer;will-change:transform;transition:opacity .25s,border-color .2s}
+.nhc .nhc-tag::after{content:"";position:absolute;top:100%;left:var(--stem-x,50%);width:1px;height:var(--stem,16px);background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.05));pointer-events:none}
+.nhc .nhc-tag b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.nhc .nhc-tag span{font-weight:500}
+.nhc .nhc-tag small{grid-column:1/-1;color:#b6bcc8}
+.nhc .nhc-tag:hover,.nhc .nhc-tag[aria-pressed=true]{border-color:rgba(255,255,255,.45)}
+.nhc .nhc-tag-live{border-color:rgba(255,122,61,.6)}.nhc .nhc-tag-live b,.nhc .nhc-tag-live small{color:var(--hawk)}
+.nhc .nhc-legend{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px;margin-top:-34px;color:var(--soft);pointer-events:none}
+.nhc .nhc-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px}
+
+/* one name up close */
+.nhc .nhc-card{position:relative;z-index:2;width:min(400px,100%);height:460px;margin-top:-460px;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
+.nhc .nhc-card>*{width:100%;padding-inline:20px;border:0 solid var(--line);border-inline-width:1px;background:#0a0b0d;pointer-events:auto}
+.nhc .nhc-card header{display:flex;justify-content:space-between;align-items:flex-start;padding-top:16px;border-top-width:1px;border-radius:16px 16px 0 0}
+.nhc .nhc-card h2{font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.nhc .nhc-card header p{font-size:17px;font-weight:500}
+.nhc .nhc-card button,.nhc .nhc-more{border:1px solid rgba(255,255,255,.16);border-radius:8px;background:none;padding:6px 12px;cursor:pointer;color:var(--soft)}
+.nhc .nhc-card button:hover,.nhc .nhc-more:hover{border-color:rgba(255,255,255,.45);color:#fff}
+.nhc .nhc-card .nhc-spark{height:84px;margin:0;padding-block:14px}
+.nhc .nhc-lean{padding-block:4px 10px}
+.nhc .nhc-lean>div{height:6px;border-radius:3px;overflow:hidden;background:var(--dn)}
+.nhc .nhc-lean i{display:block;height:100%;background:var(--up)}
+.nhc .nhc-lean p,.nhc .nhc-card dl div{display:flex;justify-content:space-between;color:var(--soft)}
+.nhc .nhc-lean p{margin-top:6px}
+.nhc .nhc-card dl{padding-block:2px 10px}.nhc .nhc-card dd{color:#fff;font-weight:600}
+.nhc .nhc-card ul,.nhc .nhc-card-none{list-style:none;padding-bottom:12px;border-bottom-width:1px;border-radius:0 0 16px 16px;color:var(--mut)}
+.nhc .nhc-card li{display:grid;grid-template-columns:7px 1fr 1fr 1fr auto;gap:10px;align-items:center;height:36px;border-top:1px solid var(--line)}
+.nhc .nhc-card li i{width:7px;height:7px;border-radius:50%}.nhc .nhc-card li b,.nhc .nhc-card li strong{color:#fff;font-weight:600}
+.nhc .nhc-more{margin:12px 24px 18px}
 
 /* plays */
 .nhc .nhc-tabs{display:flex;flex-wrap:wrap;gap:4px 24px;padding:8px 24px 0;border-bottom:1px solid var(--line)}
@@ -143,13 +174,13 @@
 
 /* wide: the radar sits in the middle, what to trade on its left, what is running on its right */
 @media (min-width:2000px){
-.nhc .nhc-desk{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"plays radar run" "plays detail run";grid-template-rows:auto 1fr;gap:20px;margin-top:20px}
+.nhc .nhc-desk{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr);grid-template-areas:"plays radar run" "plays detail run";grid-template-rows:auto 1fr;gap:20px;margin-top:20px}
 .nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"plays radar run";grid-template-rows:auto}
 }
 @media (max-width:1099px){
 .nhc .nhc-desk{grid-template-columns:minmax(0,1fr);grid-template-areas:"radar" "plays" "detail" "run";grid-template-rows:none}
 .nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"radar" "plays" "run";grid-template-rows:none}
-.nhc .nhc-rwrap{height:min(100vw,680px)}
+.nhc .nhc-slot{height:min(104vw,680px)}
 .nhc .nhc-sigs{flex:none;height:400px}
 .nhc .nhc-strip{grid-template-columns:repeat(8,156px);overflow-x:auto;scrollbar-width:none}
 }
@@ -157,8 +188,7 @@
 .nhc .nhc-top{gap:12px 20px}
 .nhc .nhc-nums{padding-left:0;border-left:0;gap:8px 24px;width:100%}
 .nhc .nhc-clock{margin-left:0}.nhc .nhc-sess{display:none}
-.nhc .nhc-a-radar .nhc-ph{position:static;padding-bottom:12px}.nhc .nhc-a-radar .nhc-ph span{max-width:none}
-.nhc .nhc-legend{position:static;display:flex;gap:16px;padding:4px 8px}.nhc .nhc-rwrap{height:auto;padding-top:80vw}
+.nhc .nhc-legend{margin-top:0;gap:2px 16px}.nhc .nhc-tag{padding:3px 8px 4px}.nhc .nhc-tag small,.nhc .nhc-tag span{display:none}.nhc .nhc-card{height:auto;margin-top:0}
 .nhc .nhc-ph,.nhc .nhc-tabs,.nhc .nhc-det{padding-inline:18px}.nhc .nhc-feed,.nhc .nhc-run-list,.nhc .nhc-run-cap,.nhc .nhc-rh-foot{padding-inline:18px}.nhc .nhc-run-rec{margin-inline:18px}
 .nhc .nhc-plays{padding-inline:6px}.nhc .nhc-tabs{column-gap:15px}.nhc .ntp{padding-inline:18px}
 .nhc .nhc-sig{grid-template-columns:7px minmax(0,1.4fr) minmax(0,.8fr) 70px}.nhc .nhc-sig span,.nhc .nhc-sig em{display:none}

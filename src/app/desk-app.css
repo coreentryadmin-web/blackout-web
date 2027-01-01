@@ -3245,7 +3245,7 @@ html.nav-locked body { overflow: hidden; }
 @media (prefers-reduced-motion:reduce){.rh-toast{animation:none}}
 
 /* Night Hawk — Tonight's Plays (pinned evening edition) */
-.ntp{border:1px solid rgba(255,255,255,.08);border-radius:16px;background:linear-gradient(180deg,#131417,#0d0e10);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);padding:18px 24px 16px}
+.ntp{border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(10,11,13,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);padding:18px 24px 16px}
 .ntp__bar{display:flex;align-items:center;gap:8px}
 .ntp__toggle{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;flex:1;min-width:0;min-height:32px;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}
 .ntp__title{font-weight:600;font-size:17px;letter-spacing:-.01em;color:#fff}
@@ -3278,6 +3278,7 @@ html.nav-locked body { overflow: hidden; }
 .ntp-lv dd{margin:2px 0 0;font-size:15px;font-weight:500;color:#fff}
 .ntp-lv dl>div:nth-child(2){position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap}
 .ntp-lv dl>div:nth-child(3){text-align:right}
+@media (max-width:640px){.ntp-lv dl>div:nth-child(2){position:static;transform:none}}
 .ntp-card__why{margin-top:14px;font-size:14.5px;line-height:1.6;color:#c6cad2}
 .ntp-card__why summary{cursor:pointer;color:#fff;font-weight:500;width:fit-content;padding:3px 0}
 .ntp-card__why p{margin:4px 0 0;max-width:68ch}

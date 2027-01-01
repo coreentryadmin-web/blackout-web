@@ -6,9 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
 import { useZeroDteLiveMarks } from "@/features/nighthawk/hooks/useZeroDteLiveMarks";
 import { passReasons } from "@/lib/nighthawk/pass-reasons";
-import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
+import type { RadarPayload, RadarSignal, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
-import { MagRadar } from "./MagRadar";
+import { FlowTerrain } from "./FlowTerrain";
 import "./nighthawk-command.css";
 
 const getJson = <T,>(url: string) => fetch(url, { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()) as Promise<T>;
@@ -78,11 +78,11 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   );
 }
 
-function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
+function Tile({ t, live, on, onPick }: { t: RadarTicker; live: boolean; on: boolean; onPick: () => void }) {
   const up = (t.change_pct ?? 0) >= 0;
   const state = live ? "Play live" : t.prints === 0 ? "Quiet" : t.heat > 0.6 ? "Heavy flow" : t.heat > 0.3 ? "Steady flow" : "Light flow";
   return (
-    <div className={`nhc-tile ${up ? "nhc-t-up" : "nhc-t-dn"}${live ? " nhc-fire" : ""}`}>
+    <button type="button" aria-pressed={on} onClick={onPick} className={`nhc-tile ${up ? "nhc-t-up" : "nhc-t-dn"}${live ? " nhc-fire" : ""}${on ? " nhc-picked" : ""}`}>
       <div className="nhc-tk">
         <b>{t.ticker}</b>
         <span className={up ? "nhc-up" : "nhc-dn"}>{pct(t.change_pct, 2)}</span>
@@ -93,7 +93,64 @@ function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
         <span>{t.bull_pct == null ? "No prints" : `${t.bull_pct}% bullish`}</span>
         <span className={live || t.heat > 0.6 ? "nhc-hotword" : ""}>{state}</span>
       </div>
-    </div>
+    </button>
+  );
+}
+
+/** The name you flew to: its day, which way its money leans, and the big trades on it. */
+function NameCard({ t, signals, onClose }: { t: RadarTicker; signals: RadarSignal[]; onClose: () => void }) {
+  const up = (t.change_pct ?? 0) >= 0;
+  const mine = signals.filter((s) => s.ticker === t.ticker).slice(0, 4);
+  return (
+    <section className="nhc-card" aria-label={`${t.ticker} up close`}>
+      <header>
+        <div>
+          <h2>{t.ticker}</h2>
+          <p>
+            {num(t.price)} <span className={up ? "nhc-up" : "nhc-dn"}>{pct(t.change_pct, 2)}</span>
+          </p>
+        </div>
+        <button type="button" onClick={onClose}>
+          Back to all
+        </button>
+      </header>
+      <Spark data={t.spark} up={up} />
+      {t.bull_pct == null ? null : (
+        <div className="nhc-lean">
+          <div>
+            <i style={{ width: `${t.bull_pct}%` }} />
+          </div>
+          <p>
+            <span>{t.bull_pct}% bullish</span>
+            <span>{100 - t.bull_pct}% bearish</span>
+          </p>
+        </div>
+      )}
+      <dl>
+        <div>
+          <dt>Options money, per hour</dt>
+          <dd>{t.pace > 0 ? money(t.pace) : "—"}</dd>
+        </div>
+      </dl>
+      {mine.length ? (
+        <ul>
+          {mine.map((s) => (
+            <li key={`${s.at}-${s.strike}-${s.side}-${s.expiry}-${s.bias}`}>
+              <i className={s.bias === "bull" ? "nhc-b-up" : "nhc-b-dn"} aria-hidden="true" />
+              <b>
+                {s.strike}
+                {s.side}
+              </b>
+              <span>{s.zero_dte ? "today" : shortDay(s.expiry)}</span>
+              <span>{s.bias === "bull" ? "Bullish" : "Bearish"}</span>
+              <strong>{money(s.premium)}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="nhc-card-none">No big trades on {t.ticker} in the latest batch.</p>
+      )}
+    </section>
   );
 }
 
@@ -264,6 +321,7 @@ export function NightHawkCommand() {
   const { data: radar } = useSWR<RadarPayload>("/api/market/nighthawk/radar", getJson, { refreshInterval: 10_000 });
   const sessionLive = Boolean(board && board.available !== false && board.session?.heat?.state !== "CLOSED");
   const live = useZeroDteLiveMarks(sessionLive);
+  const [focus, setFocus] = useState<string | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
   const [selKey, setSelKey] = useState<string | null>(null);
 
@@ -315,6 +373,15 @@ export function NightHawkCommand() {
         ]),
   ];
 
+  const near = radar?.tickers.find((t) => t.ticker === focus) ?? null;
+  const fly = (ticker: string | null) => setFocus((was) => (was === ticker ? null : ticker));
+  useEffect(() => {
+    if (!focus) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setFocus(null);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [focus]);
+
   return (
     <div className="nhc">
       <div className="nhc-top">
@@ -358,37 +425,32 @@ export function NightHawkCommand() {
 
       <div className="nhc-strip">
         {(radar?.tickers ?? []).map((t) => (
-          <Tile key={t.ticker} t={t} live={liveTickers.has(t.ticker)} />
+          <Tile key={t.ticker} t={t} live={liveTickers.has(t.ticker)} on={focus === t.ticker} onPick={() => fly(t.ticker)} />
         ))}
         {!radar ? Array.from({ length: 8 }, (_, i) => <div key={i} className="nhc-tile nhc-skel" />) : null}
       </div>
 
       <div className="nhc-desk">
-        <div className="nhc-pan nhc-a-radar">
-          <div className="nhc-ph">
-            <b>Radar</b>
-            <span>Taller means faster money</span>
-          </div>
-          <div className="nhc-radarbox">
-            <div className="nhc-rwrap">
-              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} />
-              <div className="nhc-legend">
-                <span>
-                  <i style={{ background: "#3dd68c" }} />
-                  Bullish
+        <section className="nhc-a-radar" aria-label="Radar">
+          <FlowTerrain tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} focus={focus} onFocus={setFocus} />
+          {near ? (
+            <NameCard t={near} signals={radar?.signals ?? []} onClose={() => setFocus(null)} />
+          ) : (
+            <p className="nhc-legend">
+              <span>Taller means faster money</span>
+              {[
+                ["#3dd68c", "Bullish"],
+                ["#ff6b6b", "Bearish"],
+                ["#ff7a3d", "Play live"],
+              ].map(([c, label]) => (
+                <span key={label}>
+                  <i style={{ background: c }} />
+                  {label}
                 </span>
-                <span>
-                  <i style={{ background: "#ff6b6b" }} />
-                  Bearish
-                </span>
-                <span>
-                  <i style={{ background: "#ff7a3d" }} />
-                  Play live
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+              ))}
+            </p>
+          )}
+        </section>
         <div className="nhc-a-plays">
           <TonightPlays spots={spots} />
           <div className="nhc-pan">

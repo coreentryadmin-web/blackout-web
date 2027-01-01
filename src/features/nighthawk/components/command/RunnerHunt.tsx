@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import useSWR from "swr";
 import type { RunnerAlertView, RunnerHuntPayload } from "@/lib/nighthawk/runner-hunt";
 
@@ -55,9 +56,12 @@ function AlertRow({ a }: { a: RunnerAlertView }) {
   );
 }
 
+const SHOWN = 8;
+
 /** Runner Hunt: $1–$3 0DTE contracts heavy flow is hitting, tracked to their real peak. */
 export default function RunnerHunt() {
   const { data } = useSWR("/api/market/nighthawk/runners", getJson, { refreshInterval: 20_000 });
+  const [all, setAll] = useState(false);
   const rec = data?.record;
   const base = data?.baseline.SPX ?? 0.18;
   const rate = rec?.hit10_rate ?? null;
@@ -79,10 +83,15 @@ export default function RunnerHunt() {
             {today.length ? `${today.length} alert${today.length === 1 ? "" : "s"} today, best first` : "Recent alerts, best first"}
           </p>
           <ul className="nhc-run-list">
-            {list.map((a) => (
+            {(all ? list : list.slice(0, SHOWN)).map((a) => (
               <AlertRow key={`${a.occ}-${a.alerted_at}`} a={a} />
             ))}
           </ul>
+          {list.length > SHOWN ? (
+            <button type="button" className="nhc-more" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all ${list.length}`}
+            </button>
+          ) : null}
         </>
       ) : (
         <p className="nhc-run-cap">
