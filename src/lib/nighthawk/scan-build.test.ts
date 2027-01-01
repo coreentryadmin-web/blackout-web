@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildScan, bullShare } from "./scan-build";
-import { treemap } from "./treemap";
 
 const open = Date.parse("2026-12-31T14:30:00Z");
 const row = (o: object) => ({ ticker: "MU", premium: 100, option_type: "CALL", strike: 300, expiry: "2027-01-15", direction: "bullish", alerted_at: "2026-12-31T14:31:00Z", ask_pct: 90, ...o });
@@ -42,14 +41,4 @@ test("the top trade adds up hits on one contract, and money lands in its slot", 
   assert.deepEqual([got.names[0].top.contract, got.names[0].top.usd], ["300C", 190]);
   assert.equal(got.names[0].pulse[0], 340);
   assert.equal(got.names[0].pulse[25], -40);
-});
-
-test("the map fills its box and every area is that name's share", () => {
-  const tiles = treemap([60, 25, 10, 5], (n) => n, 200, 100);
-  assert.equal(tiles.length, 4);
-  for (const t of tiles) {
-    assert.ok(Math.abs(t.w * t.h - t.item * 200) < 1e-6);
-    assert.ok(t.x >= -1e-9 && t.y >= -1e-9 && t.x + t.w <= 200 + 1e-6 && t.y + t.h <= 100 + 1e-6);
-  }
-  assert.deepEqual(treemap([], (n: number) => n, 10, 10), []);
 });

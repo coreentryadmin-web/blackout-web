@@ -6,17 +6,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
 import { useZeroDteLiveMarks } from "@/features/nighthawk/hooks/useZeroDteLiveMarks";
 import { marketClock } from "@/features/nighthawk/lib/market-clock";
-import type { RunnerHuntPayload } from "@/lib/nighthawk/runner-hunt";
 import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import { bullShare, type ScanPayload } from "@/lib/nighthawk/scan-build";
 import RunnerHunt from "./RunnerHunt";
 import { CompanyIcon } from "./CompanyIcon";
-import { MoneyMap } from "./MoneyMap";
-import { Moments, type Moment } from "./Moments";
+import { FlowRadar, type FlowPeak } from "./FlowRadar";
 import { PriceChart, type ChartLevel } from "./PriceChart";
-import { RoundRadar } from "./RoundRadar";
-import { ScanTable } from "./ScanTable";
+import { WatchList } from "./WatchList";
 import "./nighthawk-command.css";
 
 const getChart = async (url: string) => {
@@ -26,7 +23,8 @@ const getChart = async (url: string) => {
 };
 const getJson = <T,>(url: string) => fetch(url, { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()) as Promise<T>;
 
-const NO_SIGNALS: RadarPayload["signals"] = [];
+/** Mountains on the radar when it shows the whole market. More than this and the names collide. */
+const PEAKS = 10;
 
 type Tab = "all" | "open" | "watch" | "closed" | "passed";
 const LIVE = new Set(["OPEN", "HOLD", "TRIM"]);
@@ -171,7 +169,7 @@ function ZeroDteRow({ r, open, onPick, why }: { r: PlayRow; open: boolean; onPic
   );
 }
 
-/** Night Hawk: the whole market's big option trades as a map and a ranked list, any name in a chart, and every play. */
+/** Night Hawk: a watchlist of the whole market, any name in a chart, a 3D radar of the money, and every play. */
 export function NightHawkCommand() {
   const clock = useMarketClock();
   const { data: board } = useSWR<BoardResponse>("/api/market/zerodte/board", getJson, {
@@ -181,9 +179,8 @@ export function NightHawkCommand() {
   const { data: scan } = useSWR<ScanPayload>("/api/market/nighthawk/scan", getJson, { refreshInterval: 15_000, keepPreviousData: true });
   const sessionLive = Boolean(board && board.available !== false && board.session?.heat?.state !== "CLOSED");
   const live = useZeroDteLiveMarks(sessionLive);
-  const { data: hunt } = useSWR<RunnerHuntPayload | null>("/api/market/nighthawk/runners", getJson, { refreshInterval: 20_000 });
   const tonight = useTonight();
-  const [funds, setFunds] = useState(false);
+  const [wide, setWide] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
   const [selKey, setSelKey] = useState<string | null>(null);
@@ -218,7 +215,7 @@ export function NightHawkCommand() {
   const best = rows.reduce<PlayRow | null>((b, r) => ((rowPnl(r) ?? -Infinity) > (b ? rowPnl(b) ?? -Infinity : -Infinity) ? r : b), null);
   const liveTickers = new Set(rows.filter((r) => LIVE.has(r.status)).map((r) => (r.ticker === "SPXW" ? "SPX" : r.ticker)));
 
-  const names = radar?.tickers ?? [];
+  const names = useMemo(() => radar?.tickers ?? [], [radar]);
   const market = scan?.names ?? [];
   const spots = new Map([...market, ...names].flatMap((t) => (t.price == null ? [] : [[t.ticker, t.price] as const])));
 
@@ -262,40 +259,23 @@ export function NightHawkCommand() {
     ];
   }, [play]);
   const latest = (scan?.latest ?? radar?.signals ?? []).slice(0, 10);
-  const top = Math.max(1, ...latest.map((s) => s.premium));
   const last = t?.candles.at(-1)?.[0] ?? null;
   const behind = clock.inSession && last ? Math.round(Date.now() / 60_000 - last / 60) - 3 : 0;
   const up = (t?.change_pct ?? 0) >= 0;
   const day = t?.candles.length ? { high: Math.max(...t.candles.map((c) => c[2])), low: Math.min(...t.candles.map((c) => c[3])), vwap: t.candles.at(-1)![6] } : null;
 
-  // The day's headlines, each straight from the numbers below.
-  const moments: Moment[] = [];
-  const side = { bull: "bullish", bear: "bearish", flat: "no clear side" };
-  const whale = [...market].sort((a, b) => b.top.usd - a.top.usd)[0];
-  if (whale) {
-    const m = whale.top;
-    moments.push({
-      label: "Biggest trade of the day",
-      value: money(m.usd),
-      note: `${m.ticker} ${m.contract}, ${shortDay(m.expiry)}, ${side[m.lean]}, ${etTime(m.at).replace(/:\d\d /, " ")}`,
-      tone: m.lean === "bull" ? "up" : m.lean === "bear" ? "dn" : "flat",
-      ticker: m.ticker,
+  // Mag 7 mountains are how fast money is coming in; whole-market ones are the day's total.
+  const peaks = useMemo<FlowPeak[]>(() => {
+    if (!wide) {
+      return names.map((n) => ({ ticker: n.ticker, change: n.change_pct, lean: n.bias === "neutral" ? "flat" : n.bias, height: n.prints === 0 ? 0 : n.heat, note: n.pace > 0 ? `${money(n.pace)}/hr` : "" }));
+    }
+    const top10 = busiest.slice(0, PEAKS);
+    const most = Math.max(1, ...top10.map((n) => n.usd));
+    return top10.map((n) => {
+      const share = bullShare(n);
+      return { ticker: n.ticker, change: n.change_pct, lean: share == null ? "flat" : share >= 55 ? "bull" : share <= 45 ? "bear" : "flat", height: Math.sqrt(n.usd / most), note: money(n.usd) };
     });
-  }
-  const stocks = busiest;
-  const odd = stocks.filter((n) => n.usd >= 1e6 && (n.times ?? 0) >= 2).sort((a, b) => b.times! - a.times!)[0];
-  if (odd) {
-    const share = bullShare(odd);
-    moments.push({ label: "Most unusual", value: `${odd.times! >= 10 ? Math.round(odd.times!) : odd.times}x normal`, note: `${odd.ticker}, ${money(odd.usd)} in option money${share == null ? "" : share >= 50 ? `, ${share}% bullish` : `, ${100 - share}% bearish`}`, tone: "hawk", ticker: odd.ticker });
-  }
-  const buy = [...stocks].sort((a, b) => b.bull - b.bear - (a.bull - a.bear))[0];
-  if (buy && buy.bull > buy.bear) moments.push({ label: "Most bullish money", value: buy.ticker, note: `${money(buy.bull - buy.bear)} more bullish than bearish`, tone: "up", ticker: buy.ticker });
-  const sell = [...stocks].sort((a, b) => b.bear - b.bull - (a.bear - a.bull))[0];
-  if (sell && sell.bear > sell.bull) moments.push({ label: "Most bearish money", value: sell.ticker, note: `${money(sell.bear - sell.bull)} more bearish than bullish`, tone: "dn", ticker: sell.ticker });
-  const hot = rows.filter((r) => LIVE.has(r.status) && rowPnl(r) != null).sort((a, b) => rowPnl(b)! - rowPnl(a)!)[0];
-  if (hot) moments.push({ label: "Night Hawk play, live", value: pct(rowPnl(hot)), note: `${contractOf(hot)}, in at $${num(hot.entry_premium)}`, tone: "hawk", ticker: hot.ticker });
-  const ran = [...(hunt?.today?.length ? hunt.today : (hunt?.recent ?? []))].filter((a) => (a.peak_multiple ?? 0) >= 2 && a.peak_price != null).sort((a, b) => b.peak_multiple! - a.peak_multiple!)[0];
-  if (ran && !hot) moments.push({ label: hunt?.today?.length ? "Top runner today" : "Top recent runner", value: `$${num(ran.entry_price)} → $${num(ran.peak_price)}`, note: `${ran.underlying} ${ran.strike}${ran.side}, ${ran.peak_multiple!.toFixed(1)}x at its best`, tone: "up", ticker: ran.underlying });
+  }, [wide, names, busiest]);
 
   return (
     <div className="nhc">
@@ -325,40 +305,9 @@ export function NightHawkCommand() {
         </dl>
       </header>
 
-      {moments.length ? <Moments list={moments} onPick={pick} /> : null}
-
-      <div className="nhc-market">
-        <section className="nhc-pan nhc-a-map" aria-label="Money map">
-          <header className="nhc-ph">
-            <h2>Money map</h2>
-            <span>bigger tile, more option money. Green is betting up, red is betting down</span>
-            <div className="nhc-tabs" role="tablist" aria-label="Map shows">
-              <button type="button" role="tab" aria-selected={!funds} onClick={() => setFunds(false)}>
-                Stocks
-              </button>
-              <button type="button" role="tab" aria-selected={funds} onClick={() => setFunds(true)}>
-                Indexes and funds
-              </button>
-            </div>
-          </header>
-          <MoneyMap names={market.filter((n) => n.fund === funds)} picked={ticker} onPick={pick} />
-        </section>
-
-        <section className="nhc-pan nhc-a-radar" aria-label="Radar">
-          <header className="nhc-ph">
-            <h2>Market radar</h2>
-            <span>longer is more money, orange is unusual</span>
-            <em className={clock.inSession ? "nhc-on" : ""}>{clock.inSession ? "Live" : "Closed"}</em>
-          </header>
-          <div className="nhc-scopebox">
-            <RoundRadar names={busiest} signals={scan?.latest ?? NO_SIGNALS} live={liveTickers} picked={ticker} onPick={pick} />
-          </div>
-        </section>
-      </div>
-
       <div className="nhc-main">
-        <section className="nhc-pan nhc-a-scan" aria-label="Scanner">
-          <ScanTable names={market} live={liveTickers} picked={ticker} onPick={pick} />
+        <section className="nhc-pan nhc-a-watch" aria-label="Watchlist">
+          <WatchList mag7={names} names={market} live={liveTickers} picked={ticker} onPick={pick} />
         </section>
 
         <section className="nhc-pan nhc-a-chart" aria-label="Chart">
@@ -427,13 +376,48 @@ export function NightHawkCommand() {
             <p className="nhc-lead">{noChart ? `No chart for ${ticker} right now.` : ticker ? `Loading ${ticker}…` : "Loading the chart…"}</p>
           )}
         </section>
+
+        <section className="nhc-pan nhc-a-radar" aria-label="Radar">
+          <header className="nhc-ph">
+            <h2>Radar</h2>
+            <span>{wide ? "taller means more money today" : "taller means faster money"}</span>
+            <div className="nhc-tabs" role="tablist" aria-label="Radar shows">
+              <button type="button" role="tab" aria-selected={!wide} onClick={() => setWide(false)}>
+                Mag 7
+              </button>
+              <button type="button" role="tab" aria-selected={wide} onClick={() => setWide(true)}>
+                Whole market
+              </button>
+            </div>
+          </header>
+          <div className="nhc-rwrap">
+            <FlowRadar peaks={peaks} live={liveTickers} latest={scan?.latest[0] ?? radar?.signals[0] ?? null} picked={ticker} onPick={pick} />
+            <p className="nhc-legend">
+              <span>
+                <i className="nhc-b-up" />
+                Bullish
+              </span>
+              <span>
+                <i className="nhc-b-dn" />
+                Bearish
+              </span>
+              <span>
+                <i className="nhc-b-hawk" />
+                Play live
+              </span>
+            </p>
+          </div>
+        </section>
       </div>
 
       <div className="nhc-below">
-        <div className="nhc-pan nhc-stack">
-          {tonight ? <TonightPlays tonight={tonight} spots={spots} onPick={pick} /> : null}
+        {tonight ? (
+          <div className="nhc-pan">
+            <TonightPlays tonight={tonight} spots={spots} onPick={pick} />
+          </div>
+        ) : null}
 
-          <section>
+        <section className="nhc-pan">
             <header className="nhc-ph">
               <h2>0DTE plays</h2>
               <div className="nhc-tabs" role="tablist">
@@ -472,8 +456,7 @@ export function NightHawkCommand() {
                       : "No 0DTE plays. Night Hawk looks again when the market opens."}
               </p>
             ) : null}
-          </section>
-        </div>
+        </section>
 
         <section className="nhc-pan">
           <header className="nhc-ph">
@@ -484,7 +467,7 @@ export function NightHawkCommand() {
           <ul className="nhc-rows">
             {latest.map((s) => (
               <li key={`${s.at}-${s.ticker}-${s.strike}-${s.side}-${s.expiry}-${s.bias}`}>
-                <button type="button" className={`nhc-sig${s.premium >= 1e6 ? " nhc-whale" : ""}`} style={{ "--w": `${Math.max(3, Math.sqrt(s.premium / top) * 100)}%`, "--c": s.bias === "bull" ? "38,194,129" : s.bias === "bear" ? "240,82,95" : "139,145,157" } as React.CSSProperties} onClick={() => pick(s.ticker)}>
+                <button type="button" className="nhc-sig" onClick={() => pick(s.ticker)}>
                   <i className={s.bias === "bull" ? "nhc-b-up" : s.bias === "bear" ? "nhc-b-dn" : "nhc-b-flat"} aria-hidden="true" />
                   <b>
                     {s.ticker} {s.strike}
