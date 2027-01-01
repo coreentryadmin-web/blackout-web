@@ -30,11 +30,13 @@ export function NighthawkPageShell(_props: { seed?: NightHawkSeedProps | null })
         contentClassName={clsx(
           nativeShell
             ? "nighthawk-page-content-native !py-0"
-            : "nighthawk-page-content !py-0 flex min-h-0 flex-1 flex-col"
+            : "nighthawk-page-content !py-0"
         )}
         className={clsx(
           "ios-native-page ios-native-page-nighthawk nh-v2-page nighthawk-page-shell",
-          nativeShell ? "nighthawk-page-shell-native" : "nighthawk-page-shell-fill"
+          // Never "nighthawk-page-shell-fill": that locks the page to one screen, for a deck whose
+          // panes scroll by themselves. This page is longer than a screen and has no such panes.
+          nativeShell && "nighthawk-page-shell-native"
         )}
       >
         <div
@@ -42,7 +44,7 @@ export function NighthawkPageShell(_props: { seed?: NightHawkSeedProps | null })
             "nighthawk-page-root flex max-w-none flex-col",
             nativeShell
               ? "nighthawk-page-inner-native min-h-[calc(100dvh-var(--ios-header-offset)-var(--ios-tab-offset))]"
-              : "min-h-0 flex-1 px-2 py-1 md:px-2 md:py-1.5"
+              : "px-2 py-1 md:px-2 md:py-1.5"
           )}
         >
           {/* PageHeader removed — view toggle identifies the desk. */}
