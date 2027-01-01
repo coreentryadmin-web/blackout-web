@@ -66,7 +66,7 @@ export default function RunnerHunt() {
 
   return (
     <div className="nhc-pan nhc-rh" id="runner-hunt">
-      <div className="nhc-ph nhc-mono">
+      <div className="nhc-ph">
         <b>Runner Hunt</b>
         <span>cheap 0DTE contracts big money is hitting</span>
         <div className="nhc-r">

@@ -18,9 +18,53 @@ function dayLabel(ymd: string | null | undefined): string {
 
 const dollars = (n: number) => `$${n.toFixed(2)}`;
 
-const level = (s: string | number | null | undefined) => (s ? `$${String(s).replace(/^\$/, "")}` : "—");
+const nums = (s: string | number | null | undefined) => (String(s ?? "").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
-function PlayCard({ p, now, alone, published }: { p: PlaybookPlay; now: number | null; alone: boolean; published: string | null | undefined }) {
+/** Share price levels on one line. Stop is always on the left and target on the right, whichever way the play bets. */
+function Levels({ p, spot }: { p: PlaybookPlay; spot: number | null }) {
+  const [stop] = nums(p.stop);
+  const [target] = nums(p.target);
+  const entry = nums(p.entry_range);
+  if (!stop || !target || stop === target || !entry.length) return null;
+  const at = (v: number) => Math.max(0, Math.min(100, ((v - stop) / (target - stop)) * 100));
+  const a = at(Math.min(...entry));
+  const b = at(Math.max(...entry));
+  const [from, to] = [Math.min(a, b), Math.max(a, b)];
+  const mid = Math.max(32, Math.min(68, (from + to) / 2));
+  return (
+    <div className="ntp-lv">
+      {spot != null ? (
+        <span className="ntp-lv__now" style={{ left: `${at(spot)}%` }}>
+          <b>{dollars(spot)}</b>
+        </span>
+      ) : null}
+      <div className="ntp-lv__line" aria-hidden="true">
+        <i className="ntp-lv__risk" style={{ width: `${from}%` }} />
+        <i className="ntp-lv__entry" style={{ left: `${from}%`, width: `${Math.max(1, to - from)}%` }} />
+        <i className="ntp-lv__gain" style={{ left: `${to}%` }} />
+        {spot != null ? <u style={{ left: `${at(spot)}%` }} /> : null}
+      </div>
+      <dl>
+        <div>
+          <dt>Stop</dt>
+          <dd>{dollars(stop)}</dd>
+        </div>
+        <div style={{ left: `${mid}%` }}>
+          <dt>{p.ticker} entry</dt>
+          <dd>
+            {dollars(Math.min(...entry))} to {dollars(Math.max(...entry))}
+          </dd>
+        </div>
+        <div>
+          <dt>Target</dt>
+          <dd>{dollars(target)}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function PlayCard({ p, now, spot, alone, published }: { p: PlaybookPlay; now: number | null; spot: number | null; alone: boolean; published: string | null | undefined }) {
   const long = String(p.direction).toUpperCase().startsWith("L");
   const opt = p.options_play ? parseOptionsContract(p.options_play, publishedAtRef(published)) : null;
   const then = p.entry_premium ?? null;
@@ -57,20 +101,7 @@ function PlayCard({ p, now, alone, published }: { p: PlaybookPlay; now: number |
           </div>
         ) : null}
       </header>
-      <dl className="ntp-card__levels" aria-label={`${p.ticker} share price levels`}>
-        <div>
-          <dt>Shares near</dt>
-          <dd>{p.entry_range || "—"}</dd>
-        </div>
-        <div>
-          <dt>Target</dt>
-          <dd>{level(p.target)}</dd>
-        </div>
-        <div>
-          <dt>Stop</dt>
-          <dd>{level(p.stop)}</dd>
-        </div>
-      </dl>
+      <Levels p={p} spot={spot} />
       {p.thesis ? (
         <details className="ntp-card__why" open={alone}>
           <summary>Why this one</summary>
@@ -81,7 +112,7 @@ function PlayCard({ p, now, alone, published }: { p: PlaybookPlay; now: number |
   );
 }
 
-export function TonightPlays({ onOpenFull }: { onOpenFull?: () => void }) {
+export function TonightPlays({ onOpenFull, spots }: { onOpenFull?: () => void; spots?: Map<string, number> }) {
   const [open, setOpen] = useState(true);
   const { data } = useSWR<NightHawkEdition>("nighthawk-edition", () => fetchNightHawkEdition(), { refreshInterval: 120_000 });
   const plays = (data?.plays ?? []).filter((p) => !(p as { pulled?: boolean }).pulled).slice(0, 5);
@@ -102,7 +133,7 @@ export function TonightPlays({ onOpenFull }: { onOpenFull?: () => void }) {
             {plays.length} for {dayLabel(day)}{started ? ", picked the night before" : ""}
           </span>
           <span className="ntp__chev" aria-hidden>
-            {open ? "▾" : "▸"}
+            {open ? "Hide" : "Show"}
           </span>
         </button>
         {onOpenFull ? (
@@ -114,7 +145,7 @@ export function TonightPlays({ onOpenFull }: { onOpenFull?: () => void }) {
       {open ? (
         <div className="ntp__grid">
           {plays.map((p, i) => (
-            <PlayCard key={`${p.ticker}-${p.rank}`} p={p} alone={plays.length === 1} published={data.published_at} now={marks.get(occs[i] ?? "")?.mark ?? null} />
+            <PlayCard key={`${p.ticker}-${p.rank}`} p={p} spot={spots?.get(p.ticker) ?? null} alone={plays.length === 1} published={data.published_at} now={marks.get(occs[i] ?? "")?.mark ?? null} />
           ))}
         </div>
       ) : null}
