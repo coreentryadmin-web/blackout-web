@@ -1,4 +1,4 @@
-.nhc{--bg:#050506;--pan:#0b0c0e;--pan2:#0f1013;--line:rgba(255,255,255,.07);--mut:rgba(255,255,255,.55);--hawk:#ff6b2b;--hawk2:#ffb27a;--up:#34d399;--dn:#fb7185;--gold:#fbbf24;position:relative;color:#fff;font-family:var(--font-inter),Inter,system-ui,sans-serif;max-width:2560px;margin:0 auto;padding:14px 6px 40px;width:100%}
+.nhc{--bg:#050506;--pan:#0d0f12;--pan2:#12141a;--line:rgba(255,255,255,.13);--mut:rgba(255,255,255,.74);--hawk:#ff6b2b;--hawk2:#ffb27a;--up:#34d399;--dn:#fb7185;--gold:#fbbf24;position:relative;color:#fff;font-family:var(--font-inter),Inter,system-ui,sans-serif;max-width:2560px;margin:0 auto;padding:14px 6px 40px;width:100%}
 .nhc *{box-sizing:border-box}
 :where(.nhc) :where(h1,h2,p){margin:0}
 .nhc button{font:inherit;color:inherit}
@@ -104,3 +104,44 @@
 .nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"radar plays" "run plays";grid-template-rows:auto 1fr}
 @media (min-width:2000px){.nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"radar plays run";grid-template-rows:auto}}
 @media (max-width:1099px){.nhc .nhc-desk:not(:has(.nhc-a-detail)){grid-template-areas:"radar" "plays" "run";grid-template-rows:none}.nhc .nhc-feed{max-height:340px}}
+
+/* crisp: whole pixels, solid greys, one typeface. Spaced-out monospace capitals smear at this size. */
+.nhc{max-width:3200px}
+.nhc .nhc-mono:not(.nhc-clock b){font-family:inherit}
+.nhc .nhc-mono,.nhc small,.nhc .nhc-pnl span,.nhc .nhc-legend,.nhc .nhc-lv{letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.nhc small,.nhc .nhc-lv,.nhc .nhc-pnl span,.nhc .nhc-legend,.nhc .nhc-ct span,.nhc .nhc-ticks,.nhc .nhc-rh-foot{font-size:13px;font-weight:500}
+.nhc .nhc-sess .nhc-ticks{color:var(--mut)}
+.nhc .nhc-lv{color:var(--mut)}
+.nhc .nhc-brand small{font-weight:700;letter-spacing:.14em}
+.nhc .nhc-mode{font-size:14px;font-weight:600;letter-spacing:0}
+.nhc .nhc-pill{font-size:12.5px;font-weight:700;letter-spacing:.02em;color:rgba(255,255,255,.85)}
+.nhc .nhc-ck b{font-size:20px;font-weight:800;font-family:inherit}
+.nhc .nhc-nums dt{font-size:13.5px}.nhc .nhc-nums dd{font-size:22px}
+.nhc .nhc-ph{font-size:14px}.nhc .nhc-ph b{font-size:14.5px;letter-spacing:.04em}
+.nhc .nhc-tab{font-size:14px;font-weight:600;letter-spacing:0;color:rgba(255,255,255,.78)}
+.nhc .nhc-tile .nhc-tk b{font-size:17px}.nhc .nhc-tile .nhc-tk span{font-size:15px}
+.nhc .nhc-tile .nhc-px{font-size:23px;font-weight:800}
+.nhc .nhc-tile .nhc-row{font-size:13px;font-weight:500;letter-spacing:0;color:var(--mut)}
+.nhc .nhc-hotword{font-weight:700}
+.nhc .nhc-radarbox{grid-template-columns:minmax(0,1fr)}
+.nhc .nhc-rwrap{aspect-ratio:auto;height:clamp(340px,42vw,800px);max-height:none}
+.nhc .nhc-radar{inset:auto;top:0;left:0}
+.nhc .nhc-legend{color:rgba(255,255,255,.85)}
+.nhc .nhc-a-plays{display:flex;flex-direction:column;align-self:stretch}
+.nhc .nhc-sigs{border:1px solid var(--line);flex:1 1 0;min-height:330px}
+/* rows that don't fit wrap out of sight, so none is ever cut in half */
+.nhc .nhc-feed{list-style:none;margin:0;padding:4px 18px 8px;max-height:none;flex:1 1 0;min-height:0;gap:0 40px;flex-wrap:wrap;overflow:hidden}
+.nhc .nhc-sig{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.8fr) 76px;gap:10px;align-items:center;width:100%;height:43px;flex:none;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-size:14.5px;animation:none}
+.nhc .nhc-sig b{font-size:15.5px;font-weight:800;color:#fff;white-space:nowrap}
+.nhc .nhc-sig span,.nhc .nhc-sig time{color:var(--mut);white-space:nowrap}
+.nhc .nhc-sig em{font-style:normal;font-weight:700}
+.nhc .nhc-sig strong,.nhc .nhc-sig time{text-align:right;font-variant-numeric:tabular-nums}
+.nhc .nhc-sig.nhc-hot{background:none}.nhc .nhc-sig.nhc-hot b{color:var(--hawk2)}
+.nhc .nhc-run-name b{font-size:17px}.nhc .nhc-run-name span{font-size:13.5px}
+.nhc .nhc-run-mid span{font-size:14.5px;color:rgba(255,255,255,.85)}.nhc .nhc-run-mid em{color:var(--mut)}
+.nhc .nhc-run-mid i{height:7px;background:rgba(255,255,255,.12)}.nhc .nhc-run-mid u{background:rgba(255,255,255,.45)}
+.nhc .nhc-run-x{font-size:24px}
+.nhc .nhc-run-cap,.nhc .nhc-run-rec,.nhc .nhc-lead{font-size:14.5px;color:rgba(255,255,255,.88)}
+.nhc .nhc-rh-foot{color:rgba(255,255,255,.66)}
+@media (max-width:1099px){.nhc .nhc-rwrap{height:min(92vw,620px)}.nhc .nhc-sigs{flex:none;height:400px}}
+@media (max-width:640px){.nhc .nhc-sig{grid-template-columns:minmax(0,1.4fr) minmax(0,.7fr) minmax(0,.8fr) 70px}.nhc .nhc-sig span{display:none}.nhc .ntp-card__head h3,.nhc .ntp-card__price b{font-size:24px}.nhc .ntp-card__levels{column-gap:14px}.nhc .ntp-card__levels dd{font-size:14px}.nhc .nhc-nums dd{font-size:20px}}
