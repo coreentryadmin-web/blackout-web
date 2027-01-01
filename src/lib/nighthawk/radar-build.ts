@@ -163,8 +163,30 @@ const etMinute = (ms: number) => {
   return h * 60 + m;
 };
 
+type MinuteBar = { t?: number; o: number; h: number; l: number; c: number; v?: number };
+
+/** The late feed up to where the live one starts, then the live one. Live bars reach back only a few hours. */
+export function joinBars(late: MinuteBar[], live: { t: number; o?: number; h: number; l: number; c: number; v?: number }[]): MinuteBar[] {
+  if (!live.length) return late;
+  const from = live[0].t;
+  let prev = late.filter((b) => b.t != null && b.t < from).at(-1)?.c;
+  const fresh = live.map((b) => {
+    const o = b.o ?? prev ?? b.c;
+    prev = b.c;
+    return { t: b.t, o, h: Math.max(b.h, o), l: Math.min(b.l, o), c: b.c, v: b.v };
+  });
+  return [...late.filter((b) => b.t != null && b.t < from), ...fresh];
+}
+
+/** The same quote moved to a newer price. The day's change is measured from the same previous close. */
+export function atPrice(quote: { price: number; change_pct: number | null } | null, price: number): { price: number; change_pct: number | null } | null {
+  if (!quote || quote.change_pct == null || quote.change_pct <= -100) return quote && { price, change_pct: null };
+  const close = quote.price / (1 + quote.change_pct / 100);
+  return { price, change_pct: Number(((price / close - 1) * 100).toFixed(2)) };
+}
+
 /** Regular-hours minute bars rolled into 3-minute candles, with VWAP when the name has volume. */
-export function sessionCandles(bars: { t?: number; o: number; h: number; l: number; c: number; v?: number }[]): number[][] {
+export function sessionCandles(bars: MinuteBar[]): number[][] {
   const out: number[][] = [];
   let usd = 0;
   let vol = 0;

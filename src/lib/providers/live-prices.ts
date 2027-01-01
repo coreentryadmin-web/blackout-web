@@ -13,7 +13,7 @@ import { fetchUwOhlc, fetchUwOptionQuotes, fetchUwStockState, sym } from "./unus
 
 type Row = Record<string, unknown>;
 type Live = { quotes: Row[]; state: Row | null };
-type Bar = { t: number; h: number; l: number; c: number; v?: number };
+type Bar = { t: number; o?: number; h: number; l: number; c: number; v?: number };
 
 /** Older than this and it isn't a live price. */
 export const LIVE_MAX_AGE_MS = 2 * 60_000;
@@ -148,7 +148,7 @@ export function barsFrom(rows: Row[], now: number): Bar[] {
       const [t, h, l, close] = [time(r.start_time), num(r.high), num(r.low), num(r.close)];
       if (t == null || h == null || l == null || close == null) return [];
       if (etDay(t) !== today) return [];
-      return [{ t, h, l, c: close, v: num(r.volume) ?? undefined }];
+      return [{ t, o: num(r.open) ?? undefined, h, l, c: close, v: num(r.volume) ?? undefined }];
     })
     .sort((a, b) => a.t - b.t);
   const last = bars.at(-1);
@@ -161,4 +161,20 @@ export async function fetchLiveMinuteBars(ticker: string): Promise<Bar[]> {
   if (INDEX_ROOTS.has(t) || !isEtCashRth()) return [];
   const rows = await soon(fetchUwOhlc(t, "1m", 500));
   return rows ? barsFrom(rows as Row[], Date.now()) : [];
+}
+
+/** How long one set of live candles is shared. Seven names at this pace cost 14 of UW's 120 requests a minute, and only while someone is looking. */
+const CANDLES_TTL_MS = 30_000;
+const noCandles = new Map<string, number>();
+
+/** `fetchLiveMinuteBars` for pages: one answer for every viewer and replica. A name UW couldn't answer rests for a minute. */
+export async function fetchSharedLiveBars(ticker: string): Promise<Bar[]> {
+  const t = sym(ticker);
+  if (INDEX_ROOTS.has(t) || !isEtCashRth() || Date.now() - (noCandles.get(t) ?? 0) < 60_000) return [];
+  const bars = await withServerCache<Bar[]>(`live-prices:bars:v1:${t}`, CANDLES_TTL_MS, () => fetchLiveMinuteBars(t), {
+    staleWhileRevalidate: false,
+    shouldCache: (got) => (got as Bar[]).length > 0,
+  }).catch(() => [] as Bar[]);
+  if (!bars.length) noCandles.set(t, Date.now());
+  return bars;
 }

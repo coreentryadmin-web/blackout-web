@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, moneyByCandle, sampleCloses, sessionCandles, signalKind, withHeat } from "./radar-build";
+import { atPrice, biggestMarks, buildRadarTicker, buildSignals, joinBars, lastSessionDate, moneyByCandle, sampleCloses, sessionCandles, signalKind, withHeat } from "./radar-build";
 
 const row = (o: Partial<Parameters<typeof buildRadarTicker>[2][number]>) => ({
   ticker: "NVDA", premium: 1_000_000, option_type: "call", strike: 150, expiry: "2026-12-18", direction: "bullish", alerted_at: "2026-12-18T15:00:00Z", ...o,
@@ -101,4 +101,17 @@ test("option money splits by side and ignores other sessions", () => {
   const candles = [[t0, 1, 1, 1, 1, 0, 0], [t0 + 180, 1, 1, 1, 1, 0, 0]];
   const got = moneyByCandle([row({ premium: 5 }), row({ premium: 7, direction: "bearish" }), row({ premium: 99, alerted_at: "2026-12-17T15:00:00Z" })], candles);
   assert.deepEqual(got, [[t0, 5, 7]]);
+});
+
+test("live bars take over from the late feed where they start", () => {
+  const late = [1, 2, 3].map((t) => ({ t, o: 10, h: 10, l: 10, c: 10 }));
+  const got = joinBars(late, [{ t: 3, h: 12, l: 11, c: 12 }, { t: 4, o: 12, h: 13, l: 12, c: 13 }]);
+  // A live bar with no open starts where the last one closed.
+  assert.deepEqual(got.map((b) => [b.t, b.o, b.l, b.c]), [[1, 10, 10, 10], [2, 10, 10, 10], [3, 10, 10, 12], [4, 12, 12, 13]]);
+  assert.equal(joinBars(late, []), late);
+});
+
+test("a newer price keeps the previous close", () => {
+  assert.deepEqual(atPrice({ price: 110, change_pct: 10 }, 105), { price: 105, change_pct: 5 });
+  assert.equal(atPrice(null, 105), null);
 });

@@ -115,9 +115,11 @@ function PlayLine({ p, now, spot, published, open, onPick }: { p: PlaybookPlay; 
 }
 
 export function TonightPlays({ tonight, spots, onPick }: { tonight: Tonight; spots: Map<string, number>; onPick: (ticker: string) => void }) {
-  const [open, setOpen] = useState<number | null>(null);
+  // A single play has the room to say why it was picked.
+  const alone = tonight.plays.length === 1;
+  const [open, setOpen] = useState<number | null>(alone ? 0 : null);
   return (
-    <section className="nhc-pan">
+    <section className={alone ? "nhc-feature" : undefined}>
       <header className="nhc-ph">
         <h2>{tonight.title}</h2>
         <span>

@@ -85,11 +85,25 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   );
 }
 
+/** A company's icon, or its first letter when there isn't one. */
+function Icon({ ticker }: { ticker: string }) {
+  const [bad, setBad] = useState(false);
+  if (bad || ticker === "SPX")
+    return (
+      <i className="nhc-icon nhc-letter" aria-hidden="true">
+        {ticker[0]}
+      </i>
+    );
+  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions -- already small, and served by our own route
+  return <img className="nhc-icon" src={`/api/market/nighthawk/icon?t=${ticker}`} alt="" width={28} height={28} onError={() => setBad(true)} />;
+}
+
 function WatchRow({ t, live, on, onPick }: { t: RadarTicker; live: boolean; on: boolean; onPick: () => void }) {
   const up = (t.change_pct ?? 0) >= 0;
   return (
     <button type="button" aria-pressed={on} onClick={onPick} className="nhc-watch">
-      <span>
+      <span className="nhc-id">
+        <Icon ticker={t.ticker} />
         <b>{t.ticker}</b>
         <small className={live ? "nhc-on" : ""}>{live ? "Play live" : t.bull_pct == null ? "No trades" : `${t.bull_pct}% bullish`}</small>
       </span>
@@ -348,8 +362,9 @@ export function NightHawkCommand() {
           {t ? (
             <>
               <header className="nhc-quote">
+                <Icon key={`icon-${t.ticker}`} ticker={t.ticker} />
                 <h2>{t.ticker}</h2>
-                <Tick key={t.ticker} value={t.price}>
+                <Tick key={`price-${t.ticker}`} value={t.price}>
                   {num(t.price)}
                 </Tick>
                 <span className={up ? "nhc-up" : "nhc-dn"}>{pctOf(t.change_pct)}</span>
@@ -417,48 +432,50 @@ export function NightHawkCommand() {
       </div>
 
       <div className="nhc-below">
-        {tonight ? <TonightPlays tonight={tonight} spots={spots} onPick={pick} /> : null}
+        <div className="nhc-pan nhc-stack">
+          {tonight ? <TonightPlays tonight={tonight} spots={spots} onPick={pick} /> : null}
 
-        <section className="nhc-pan">
-          <header className="nhc-ph">
-            <h2>0DTE plays</h2>
-            <div className="nhc-tabs" role="tablist">
-              {(["all", "open", "watch", "closed", "passed"] as Tab[]).map((x) => (
-                <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>
-                  {x[0].toUpperCase() + x.slice(1)} {counts[x]}
-                </button>
+          <section>
+            <header className="nhc-ph">
+              <h2>0DTE plays</h2>
+              <div className="nhc-tabs" role="tablist">
+                {(["all", "open", "watch", "closed", "passed"] as Tab[]).map((x) => (
+                  <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>
+                    {x[0].toUpperCase() + x.slice(1)} {counts[x]}
+                  </button>
+                ))}
+              </div>
+            </header>
+            {tab === "passed" && shown.length > 0 && rows.length === 0 ? (
+              <p className="nhc-lead">No 0DTE play yet today. Night Hawk prints one only when every check agrees, and these didn&apos;t make it.</p>
+            ) : null}
+            <ul className="nhc-rows">
+              {shown.map((r) => (
+                <ZeroDteRow
+                  key={key(r)}
+                  r={r}
+                  why={whyBy.get(r.ticker) ?? null}
+                  open={selKey === key(r)}
+                  onPick={() => {
+                    setSelKey(selKey === key(r) ? null : key(r));
+                    pick(r.ticker);
+                  }}
+                />
               ))}
-            </div>
-          </header>
-          {tab === "passed" && shown.length > 0 && rows.length === 0 ? (
-            <p className="nhc-lead">No 0DTE play yet today. Night Hawk prints one only when every check agrees, and these didn&apos;t make it.</p>
-          ) : null}
-          <ul className="nhc-rows">
-            {shown.map((r) => (
-              <ZeroDteRow
-                key={key(r)}
-                r={r}
-                why={whyBy.get(r.ticker) ?? null}
-                open={selKey === key(r)}
-                onPick={() => {
-                  setSelKey(selKey === key(r) ? null : key(r));
-                  pick(r.ticker);
-                }}
-              />
-            ))}
-          </ul>
-          {shown.length === 0 ? (
-            <p className="nhc-lead">
-              {!board
-                ? "Loading plays…"
-                : tab !== "all"
-                  ? "Nothing here right now."
-                  : clock.inSession
-                    ? "No 0DTE play yet. Night Hawk prints one only when every check agrees."
-                    : "No 0DTE plays. Night Hawk looks again when the market opens."}
-            </p>
-          ) : null}
-        </section>
+            </ul>
+            {shown.length === 0 ? (
+              <p className="nhc-lead">
+                {!board
+                  ? "Loading plays…"
+                  : tab !== "all"
+                    ? "Nothing here right now."
+                    : clock.inSession
+                      ? "No 0DTE play yet. Night Hawk prints one only when every check agrees."
+                      : "No 0DTE plays. Night Hawk looks again when the market opens."}
+              </p>
+            ) : null}
+          </section>
+        </div>
 
         <section className="nhc-pan">
           <header className="nhc-ph">
