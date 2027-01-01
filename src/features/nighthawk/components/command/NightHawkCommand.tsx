@@ -26,6 +26,8 @@ const getChart = async (url: string) => {
 };
 const getJson = <T,>(url: string) => fetch(url, { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()) as Promise<T>;
 
+const NO_SIGNALS: RadarPayload["signals"] = [];
+
 type Tab = "all" | "open" | "watch" | "closed" | "passed";
 const LIVE = new Set(["OPEN", "HOLD", "TRIM"]);
 
@@ -236,6 +238,7 @@ export function NightHawkCommand() {
         ]),
   ];
 
+  const busiest = useMemo(() => (scan?.names ?? []).filter((n) => !n.fund), [scan]);
   const rooted = (x: string) => (x === "SPXW" ? "SPX" : x);
   const known = (x: string) => names.some((n) => n.ticker === x) || market.some((n) => n.ticker === x);
   // Until you choose: a name with a live play, then one of tonight's plays, then the busiest stock.
@@ -279,7 +282,7 @@ export function NightHawkCommand() {
       ticker: m.ticker,
     });
   }
-  const stocks = market.filter((n) => !n.fund);
+  const stocks = busiest;
   const odd = stocks.filter((n) => n.usd >= 1e6 && (n.times ?? 0) >= 2).sort((a, b) => b.times! - a.times!)[0];
   if (odd) {
     const share = bullShare(odd);
@@ -343,12 +346,12 @@ export function NightHawkCommand() {
 
         <section className="nhc-pan nhc-a-radar" aria-label="Radar">
           <header className="nhc-ph">
-            <h2>Mag 7 radar</h2>
-            <span>longer means faster money</span>
+            <h2>Market radar</h2>
+            <span>longer is more money, orange is unusual</span>
             <em className={clock.inSession ? "nhc-on" : ""}>{clock.inSession ? "Live" : "Closed"}</em>
           </header>
           <div className="nhc-scopebox">
-            <RoundRadar tickers={names} signals={radar?.signals ?? []} live={liveTickers} picked={ticker} onPick={pick} />
+            <RoundRadar names={busiest} signals={scan?.latest ?? NO_SIGNALS} live={liveTickers} picked={ticker} onPick={pick} />
           </div>
         </section>
       </div>

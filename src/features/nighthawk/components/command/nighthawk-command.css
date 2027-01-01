@@ -42,7 +42,7 @@
 
 /* the market, then the list beside the chart */
 .nhc .nhc-main{display:grid;grid-template-columns:minmax(540px,.72fr) minmax(0,1fr);grid-template-areas:"scan chart";grid-template-rows:clamp(470px,calc(56vh - 130px),720px);gap:1px;margin-top:1px}
-.nhc .nhc-market{display:grid;grid-template-columns:minmax(0,1fr) clamp(376px,21vw,600px);grid-template-areas:"map radar";grid-template-rows:clamp(430px,calc(46vh - 70px),680px);gap:1px;margin-top:1px}
+.nhc .nhc-market{display:grid;grid-template-columns:minmax(0,1fr) clamp(470px,32vw,1080px);grid-template-areas:"map radar";grid-template-rows:clamp(500px,calc(62vh - 80px),860px);gap:1px;margin-top:1px}
 .nhc .nhc-a-map{grid-area:map;display:flex;flex-direction:column}
 .nhc .nhc-map{position:relative;flex:1;min-height:0;margin:8px 6px 6px 8px}
 .nhc .nhc-tile{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px;border-radius:5px;overflow:hidden;text-align:center;line-height:1.1;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);transition:filter .15s}
@@ -118,28 +118,31 @@
 /* radar */
 .nhc .nhc-scopebox{flex:1;min-height:0;display:grid;place-items:center;container-type:size;overflow:hidden}
 /* --r is the dial: as big as fits with every name still outside it */
-.nhc .nhc-scope{--r:min(calc((50cqw - 88px) / .924),calc((50cqh - 50px) / .924));position:relative;width:100cqw;height:100cqh}
+.nhc .nhc-scope{--r:min(calc(50cqw - 92px),calc(50cqh - 58px));position:relative;width:100cqw;height:100cqh}
 .nhc .nhc-dial{position:absolute;left:50%;top:50%;width:calc(var(--r) * 2);height:calc(var(--r) * 2);transform:translate(-50%,-50%);border-radius:50%;cursor:pointer}
 .nhc .nhc-dial canvas{display:block}
-.nhc .nhc-name{position:absolute;display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:10px;white-space:nowrap;line-height:1.2;transition:background .2s}
-.nhc .nhc-name b,.nhc .nhc-name small{display:block}
-.nhc .nhc-name b{font-size:15.5px;color:#fff}
-.nhc .nhc-name small{font-size:13px;color:var(--soft)}
-.nhc .nhc-side{flex-direction:column;gap:5px;text-align:center}
-.nhc .nhc-name:hover{background:rgba(255,255,255,.06)}
-.nhc .nhc-name[aria-pressed=true]{background:#20242c}
-.nhc .nhc-name-live small{color:var(--hawk)}
-@container (max-width:470px){
-.nhc .nhc-scope{--r:min(calc((50cqw - 62px) / .924),calc((50cqh - 42px) / .924))}
-.nhc .nhc-name{padding:3px 4px;gap:6px}.nhc .nhc-side{gap:3px}
-.nhc .nhc-name b{font-size:14px}.nhc .nhc-name small{font-size:12px}
-.nhc .nhc-name .nhc-icon{width:24px;height:24px;padding:3px}
+.nhc .nhc-name{--lit:0;position:absolute;display:flex;align-items:center;gap:7px;padding:3px 6px;border-radius:8px;white-space:nowrap;line-height:1.1;background:rgba(255,255,255,calc(var(--lit) * .2))}
+.nhc .nhc-name b{font-size:14.5px;color:#fff}
+.nhc .nhc-name .nhc-icon{width:26px;height:26px;border-radius:7px}
+.nhc .nhc-flip{flex-direction:row-reverse}
+.nhc .nhc-tall{flex-direction:column;gap:3px}
+.nhc .nhc-name:hover,.nhc .nhc-name[aria-pressed=true]{background:#2a2f39}
+.nhc .nhc-name-odd b,.nhc .nhc-name-live b{color:#ff9a66}
+.nhc .nhc-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.08;white-space:nowrap;pointer-events:none}
+.nhc .nhc-core .nhc-icon{width:calc(var(--r) * .13);height:calc(var(--r) * .13);margin-bottom:calc(var(--r) * .025);border-radius:22%}
+.nhc .nhc-core b{font-size:calc(var(--r) * .15);font-weight:700;letter-spacing:-.04em;color:#fff}
+.nhc .nhc-core span{font-size:calc(var(--r) * .098);font-weight:600;letter-spacing:-.02em;color:#fff}
+.nhc .nhc-core small{margin-top:3px;font-size:max(11.5px,calc(var(--r) * .052));color:var(--soft)}
+.nhc .nhc-core small.nhc-up{color:#41dc9b}.nhc .nhc-core small.nhc-dn{color:#ff7582}
+/* Small dials drop the icons beside the names, so the dial itself can stay big */
+@container (max-width:560px){
+.nhc .nhc-scope{--r:min(calc(50cqw - 62px),calc(50cqh - 34px))}
+.nhc .nhc-name{padding:3px 4px}.nhc .nhc-name b{font-size:13px}
+.nhc .nhc-name .nhc-icon,.nhc .nhc-core .nhc-icon{display:none}
 }
-.nhc .nhc-core{position:absolute;left:50%;top:50%;z-index:1;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
-.nhc .nhc-core b,.nhc .nhc-core small{display:block}
-.nhc .nhc-core b{font-size:calc(var(--r) * .215);font-weight:650;letter-spacing:-.045em}
-.nhc .nhc-core small{font-size:max(12px,calc(var(--r) * .062));color:var(--soft)}
-
+@container (max-width:420px){
+.nhc .nhc-core small{font-size:10.5px;margin-top:1px}
+}
 @keyframes nhc-ping{from{transform:scale(1);opacity:1}to{transform:scale(4.5);opacity:0}}
 
 /* the four lists */
@@ -184,9 +187,8 @@
 .nhc .nhc-foot{margin-top:auto;padding:12px 20px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
 .nhc .nhc-foot b{font-weight:500;color:var(--soft)}
 
-@media (min-width:2400px){.nhc .nhc-name .nhc-icon{width:34px;height:34px}}
 @media (max-width:1199px){
-.nhc .nhc-market{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "radar";grid-template-rows:460px 460px}
+.nhc .nhc-market{grid-template-columns:minmax(0,1fr);grid-template-areas:"radar" "map";grid-template-rows:640px 460px}
 .nhc .nhc-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"chart" "scan";grid-template-rows:470px 560px}
 }
 @media (max-width:760px){
@@ -194,7 +196,7 @@
 .nhc .nhc-quote dl{margin-left:0;width:100%}.nhc .nhc-flag:nth-child(n+4){display:none}
 
 .nhc{border-radius:0;border-inline:0;margin-inline:0}
-.nhc .nhc-market{grid-template-rows:470px auto}
+.nhc .nhc-market{grid-template-rows:auto 470px}
 .nhc .nhc-cols,.nhc .nhc-row{grid-template-columns:minmax(98px,1.1fr) 62px 48px minmax(88px,1fr);gap:10px;padding-inline:14px}
 .nhc .nhc-cols span:nth-child(6),.nhc .nhc-row .nhc-pulse{display:none}
 .nhc .nhc-scan-head input{width:100%;margin:6px 0 4px}.nhc .nhc-a-map .nhc-ph>span{display:none}

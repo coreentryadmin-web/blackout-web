@@ -1,75 +1,101 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CompanyIcon } from "@/features/nighthawk/components/command/CompanyIcon";
-import type { RadarSignal, RadarTicker } from "@/lib/nighthawk/radar-build";
+import type { RadarSignal } from "@/lib/nighthawk/radar-build";
+import { bullShare, type ScanName } from "@/lib/nighthawk/scan-build";
 
 const TAU = Math.PI * 2;
 /** Cells in a full meter. */
 const CELLS = 20;
 /** Where the meters start, as a share of the dial. The middle holds the overall read. */
-const HUB = 0.36;
-const perHour = (n: number) => (n >= 1e6 ? `$${Math.round(n / 1e6)}M/hr` : `$${Math.max(1, Math.round(n / 1e3))}K/hr`);
+const HUB = 0.37;
+/** Radians a second. Slow enough to read each name as it is called out. */
+const TURN = 0.3;
+const usd = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : `$${Math.round(n / 1e3)}K`);
 const mix = (a: number[], b: number[], k: number) => a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",");
 const BULL = [[14, 122, 82], [92, 255, 178]];
 const BEAR = [[138, 34, 48], [255, 116, 128]];
 const HAWK = [[150, 62, 22], [255, 158, 104]];
 
-type Meter = { ticker: string; level: number; shown: number; bull: number | null; live: boolean };
+type Meter = { ticker: string; level: number; shown: number; bull: number | null; live: boolean; odd: boolean; lit: number };
 type Shot = { i: number; off: number; size: number; bull: boolean; at: number };
 
 /**
- * Eight meters around one dial. The faster options money hits a name, the further its meter lights
- * toward the rim, and each lit row is split by which way that money leans. The ring in the middle
- * is the same split for all eight together. Sparks are the latest big trades. Click a meter to chart it.
+ * The busiest stocks in the market around one dial. The more option money a name has today, the
+ * further its meter lights toward the rim, split by which way that money bets. The sweep calls
+ * each name out in the middle as it passes. Sparks are the latest big trades, an orange rim is a
+ * name trading far more than usual. Click a name to chart it.
  */
 export function RoundRadar({
-  tickers,
+  names,
   signals,
   live,
   picked,
   onPick,
 }: {
-  tickers: RadarTicker[];
+  names: ScanName[];
   signals: RadarSignal[];
   live: Set<string>;
   picked: string | null;
   onPick: (ticker: string) => void;
 }) {
+  const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const all = tickers.reduce((s, t) => s + (t.bull_pct == null ? 0 : t.premium), 0);
-  const lean = all > 0 ? Math.round(tickers.reduce((s, t) => s + (t.bull_pct ?? 0) * t.premium, 0) / all) : null;
-  const st = useRef({ meters: [] as Meter[], shots: [] as Shot[], lean: null as number | null, leanShown: 0, picked: null as string | null, hover: -1, lastSig: "", poke: () => {} });
+  const tags = useRef<(HTMLButtonElement | null)[]>([]);
+  const [room, setRoom] = useState(24);
+  const [called, setCalled] = useState(0);
+  const tickers = names.slice(0, room);
+  const st = useRef({ meters: [] as Meter[], shots: [] as Shot[], picked: null as string | null, hover: -1, call: 0, lastSig: "", poke: () => {} });
+
+  // As many names as there is room to label.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const side = Math.min(el.clientWidth, el.clientHeight);
+      setRoom(side >= 560 ? 24 : side >= 430 ? 20 : 16);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const s = st.current;
-    s.meters = tickers.map((t) => ({
-      ticker: t.ticker,
-      level: t.prints === 0 ? 0 : 0.12 + 0.88 * t.heat ** 0.75,
-      shown: s.meters.find((m) => m.ticker === t.ticker)?.shown ?? 0,
-      bull: t.bull_pct,
-      live: live.has(t.ticker),
-    }));
-    s.lean = lean;
+    const list = names.slice(0, room);
+    const max = Math.max(1, ...list.map((n) => n.usd));
+    s.meters = list.map((n) => {
+      const had = s.meters.find((m) => m.ticker === n.ticker);
+      return {
+        ticker: n.ticker,
+        level: 0.1 + 0.9 * Math.sqrt(n.usd / max),
+        shown: had?.shown ?? 0,
+        bull: bullShare(n),
+        live: live.has(n.ticker),
+        odd: (n.times ?? 0) >= 2,
+        lit: had?.lit ?? 0,
+      };
+    });
     s.picked = picked;
     s.poke();
-  }, [tickers, live, picked, lean]);
+  }, [names, room, live, picked]);
 
   useEffect(() => {
     const s = st.current;
+    const list = names.slice(0, room);
     const top = Math.max(1, ...signals.map((x) => x.premium));
     const first = signals[0] ? `${signals[0].at}${signals[0].ticker}${signals[0].strike}` : "";
     const fresh = s.lastSig !== "" && s.lastSig !== first;
     s.lastSig = first;
     // Each big trade runs up its own meter, over and over. A brand new one goes first.
     s.shots = signals.flatMap((x, n) => {
-      const i = tickers.findIndex((t) => t.ticker === x.ticker);
+      const i = list.findIndex((t) => t.ticker === x.ticker);
       if (i < 0 || x.bias === "flat") return [];
-      const off = (((x.strike * 7919 + x.premium) % 1000) / 1000 - 0.5) * 0.72;
-      return [{ i, off, size: 1.2 + 2.6 * Math.sqrt(x.premium / top), bull: x.bias === "bull", at: fresh && n === 0 ? 0 : -(n * 0.33 + 0.4) }];
+      const off = (((x.strike * 7919 + x.premium) % 1000) / 1000 - 0.5) * 0.6;
+      return [{ i, off, size: 1.2 + 2.4 * Math.sqrt(x.premium / top), bull: x.bias === "bull", at: fresh && n === 0 ? 0 : -(n * 0.33 + 0.4) }];
     });
-  }, [signals, tickers]);
+  }, [signals, names, room]);
 
   useEffect(() => {
     const cv = canvas.current;
@@ -122,6 +148,9 @@ export function RoundRadar({
       for (let i = 0; i < s.meters.length; i++) {
         const m = s.meters[i];
         m.shown += (m.level - m.shown) * ease;
+        const gap0 = ((sweep - (-Math.PI / 2 + (i + 0.5) * wide)) % TAU + TAU) % TAU;
+        m.lit = still ? 0 : Math.max(0, 1 - gap0 / 1.1);
+        tags.current[i]?.style.setProperty("--lit", m.lit.toFixed(2));
         const from = -Math.PI / 2 + i * wide;
         const on = s.picked === m.ticker;
         const near = s.hover === i;
@@ -129,7 +158,7 @@ export function RoundRadar({
         for (let k = 0; k < CELLS; k++) {
           const r = R * HUB + (k + 0.5) * row;
           // The space between meters is the same width all the way out, so they read as straight lanes.
-          const gap = 4.5 / r;
+          const gap = (n > 12 ? 2.6 : 4.5) / r;
           const a = from + gap;
           const b = from + wide - gap;
           const w = row * 0.66;
@@ -148,26 +177,35 @@ export function RoundRadar({
           }
           x.globalAlpha = 1;
         }
-        if (on) arc(R * 0.985, from + 4.5 / R, from + wide - 4.5 / R, "#fff", 2.5);
+        if (on) arc(R * 0.985, from + 3 / R, from + wide - 3 / R, "#fff", 3);
+        else if (m.odd) arc(R * 0.985, from + 3 / R, from + wide - 3 / R, "#ff8a50", 3);
       }
 
-      // The split for all eight, around the middle.
-      if (s.lean != null) {
-        s.leanShown += (s.lean - s.leanShown) * ease;
-        const end = -Math.PI / 2 + TAU * (s.leanShown / 100);
-        const r = R * (HUB - 0.055);
-        arc(r, end + 0.03, -Math.PI / 2 + TAU - 0.03, "rgb(240,82,95)", R * 0.022);
-        arc(r, -Math.PI / 2 + 0.0, end, "rgb(52,214,146)", R * 0.022);
+      // The ring around the middle is the split of whichever name is being called out.
+      const call = s.hover >= 0 ? s.hover : still ? Math.max(0, s.meters.findIndex((m) => m.ticker === s.picked)) : Math.floor((((sweep + Math.PI / 2) % TAU) + TAU) % TAU / wide) % n;
+      if (call !== s.call) {
+        s.call = call;
+        setCalled(call);
+      }
+      const now0 = s.meters[call];
+      if (now0) {
+        const r = R * (HUB - 0.05);
+        const end = -Math.PI / 2 + TAU * ((now0.bull ?? 0) / 100);
+        if (now0.bull == null) arc(r, 0, TAU, "rgb(90,97,110)", R * 0.018);
+        else {
+          arc(r, end, -Math.PI / 2 + TAU, "rgb(240,82,95)", R * 0.018);
+          arc(r, -Math.PI / 2, end, "rgb(52,214,146)", R * 0.018);
+        }
       }
 
       // The sweep only ever lights what is already there, so the dial stays black behind it.
       if (!still) {
-        sweep = (sweep + dt * 0.7) % TAU;
+        sweep = (sweep + dt * TURN) % TAU;
         if (typeof x.createConicGradient === "function") {
           const g = x.createConicGradient(sweep, 0, 0);
           g.addColorStop(0, "rgba(255,255,255,0)");
-          g.addColorStop(0.72, "rgba(255,255,255,0)");
-          g.addColorStop(0.999, "rgba(255,255,255,.42)");
+          g.addColorStop(0.8, "rgba(255,255,255,0)");
+          g.addColorStop(0.999, "rgba(255,255,255,.55)");
           g.addColorStop(1, "rgba(255,255,255,0)");
           x.globalCompositeOperation = "source-atop";
           x.fillStyle = g;
@@ -177,6 +215,12 @@ export function RoundRadar({
           x.fill();
           x.globalCompositeOperation = "source-over";
         }
+        x.strokeStyle = "rgba(255,255,255,.85)";
+        x.lineWidth = 1.5;
+        x.beginPath();
+        x.moveTo(Math.cos(sweep) * R * HUB, Math.sin(sweep) * R * HUB);
+        x.lineTo(Math.cos(sweep) * R * 0.97, Math.sin(sweep) * R * 0.97);
+        x.stroke();
       }
 
       if (!still)
@@ -265,8 +309,10 @@ export function RoundRadar({
     return Math.floor((a / TAU) * tickers.length);
   };
 
+  const now = tickers[called] ?? tickers[0];
+  const share = now ? bullShare(now) : null;
   return (
-    <div className="nhc-scope">
+    <div ref={root} className="nhc-scope">
       {/* The names around the dial are the buttons; clicking the meter itself is a shortcut to them. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div
@@ -277,39 +323,41 @@ export function RoundRadar({
           if (t) onPick(t.ticker);
         }}
         onMouseMove={(e) => {
-          st.current.hover = meterAt(e);
+          st.current.hover = Math.min(tickers.length - 1, meterAt(e));
         }}
         onMouseLeave={() => {
           st.current.hover = -1;
         }}
       >
         <canvas ref={canvas} aria-hidden="true" />
-        {lean == null ? null : (
-          <p className={`nhc-core ${lean >= 50 ? "nhc-up" : "nhc-dn"}`}>
-            <b>{lean >= 50 ? lean : 100 - lean}%</b>
-            <small>{lean >= 50 ? "bullish" : "bearish"}</small>
-          </p>
-        )}
+        {now ? (
+          <div className="nhc-core" aria-hidden="true">
+            <CompanyIcon key={now.ticker} ticker={now.ticker} />
+            <b>{now.ticker}</b>
+            <span>{usd(now.usd)}</span>
+            <small className={share == null ? "" : share >= 50 ? "nhc-up" : "nhc-dn"}>{share == null ? "no clear side" : share >= 50 ? `${share}% bullish` : `${100 - share}% bearish`}</small>
+          </div>
+        ) : null}
       </div>
       {tickers.map((t, i) => {
         const a = -Math.PI / 2 + ((i + 0.5) * TAU) / tickers.length;
         const cos = Math.cos(a);
         const sin = Math.sin(a);
-        const side = Math.abs(cos) > 0.7;
+        const tall = Math.abs(sin) > 0.78;
         return (
           <button
             key={t.ticker}
+            ref={(el) => {
+              tags.current[i] = el;
+            }}
             type="button"
             aria-pressed={picked === t.ticker}
-            className={`nhc-name${side ? " nhc-side" : ""}${live.has(t.ticker) ? " nhc-name-live" : ""}`}
-            style={{ left: `calc(50% + var(--r) * ${cos.toFixed(4)})`, top: `calc(50% + var(--r) * ${sin.toFixed(4)})`, transform: `translate(${side ? (cos > 0 ? "0" : "-100%") : cos > 0 ? "-18%" : "-82%"}, ${side ? "-50%" : sin > 0 ? "0" : "-100%"})` }}
+            className={`nhc-name${tall ? " nhc-tall" : cos < 0 ? " nhc-flip" : ""}${live.has(t.ticker) ? " nhc-name-live" : (t.times ?? 0) >= 2 ? " nhc-name-odd" : ""}`}
+            style={{ left: `calc(50% + (var(--r) + 7px) * ${cos.toFixed(4)})`, top: `calc(50% + (var(--r) + 7px) * ${sin.toFixed(4)})`, transform: `translate(${(-50 + cos * 50).toFixed(1)}%, ${(-50 + sin * 50).toFixed(1)}%)` }}
             onClick={() => onPick(t.ticker)}
           >
             <CompanyIcon ticker={t.ticker} />
-            <span>
-              <b>{t.ticker}</b>
-              <small>{live.has(t.ticker) ? "Play live" : t.pace > 0 ? perHour(t.pace) : "Quiet"}</small>
-            </span>
+            <b>{t.ticker}</b>
           </button>
         );
       })}

@@ -75,7 +75,7 @@ export function MoneyMap({ names, picked, onPick }: { names: ScanName[]; picked:
             {big ? (
               <small>
                 {share == null ? "no clear side" : share >= 50 ? `${share}% bullish` : `${100 - share}% bearish`}
-                {n.change_pct == null ? "" : `, stock ${n.change_pct >= 0 ? "+" : ""}${n.change_pct.toFixed(1)}%`}
+                {n.change_pct == null || wide < 178 ? "" : `, stock ${n.change_pct >= 0 ? "+" : ""}${n.change_pct.toFixed(1)}%`}
               </small>
             ) : null}
             {odd && n.times != null ? <em>{n.times >= 10 ? Math.round(n.times) : n.times}x normal</em> : null}
