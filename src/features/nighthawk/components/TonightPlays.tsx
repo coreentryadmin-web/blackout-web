@@ -6,6 +6,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { fetchNightHawkEdition } from "@/lib/api";
 import { useLegacyOptionMarks } from "@/features/nighthawk/command-deck/use-legacy-option-marks";
+import { parseOptionsContract } from "@/features/nighthawk/lib/option-contract-parse";
 import { publishedAtRef, resolveLegacyPlayOcc } from "@/features/nighthawk/lib/legacy-play-contract";
 import type { NightHawkEdition, PlaybookPlay } from "@/features/nighthawk/lib/types";
 
@@ -17,38 +18,65 @@ function dayLabel(ymd: string | null | undefined): string {
 
 const dollars = (n: number) => `$${n.toFixed(2)}`;
 
-function PlayCard({ p, now }: { p: PlaybookPlay; now: number | null }) {
+const level = (s: string | number | null | undefined) => (s ? `$${String(s).replace(/^\$/, "")}` : "—");
+
+function PlayCard({ p, now, alone, published }: { p: PlaybookPlay; now: number | null; alone: boolean; published: string | null | undefined }) {
+  const long = String(p.direction).toUpperCase().startsWith("L");
+  const opt = p.options_play ? parseOptionsContract(p.options_play, publishedAtRef(published)) : null;
   const then = p.entry_premium ?? null;
   const change = then && now ? Math.round((now / then - 1) * 100) : null;
-  const long = String(p.direction).toUpperCase().startsWith("L");
   return (
-    <article className={`ntp-card ${long ? "ntp-card--long" : "ntp-card--short"}`}>
+    <article className="ntp-card">
       <header className="ntp-card__head">
-        <span className="ntp-card__ticker">{p.ticker}</span>
-        <span className={`ntp-pill ${long ? "ntp-pill--long" : "ntp-pill--short"}`}>{long ? "LONG" : "SHORT"}</span>
-        {p.conviction ? <span className="ntp-pill ntp-pill--grade">Grade {p.conviction}</span> : null}
+        <div>
+          <h3>{opt?.side ? `${p.ticker} ${opt.strike}${opt.side === "put" ? "P" : "C"}` : p.ticker}</h3>
+          <p>
+            <b className={long ? "ntp-up" : "ntp-dn"}>{long ? "Betting up" : "Betting down"}</b>
+            {opt?.expiryYmd ? `, expires ${dayLabel(opt.expiryYmd)}` : ""}
+            {p.conviction ? `, grade ${p.conviction}` : ""}
+          </p>
+        </div>
+        {then ? (
+          <div className="ntp-card__price">
+            {change != null && now ? (
+              <>
+                <b className={change >= 0 ? "ntp-up" : "ntp-dn"}>
+                  {change >= 0 ? "+" : ""}
+                  {change}%
+                </b>
+                <span>
+                  {dollars(then)} → {dollars(now)}
+                </span>
+              </>
+            ) : (
+              <>
+                <b>{dollars(then)}</b>
+                <span>when picked</span>
+              </>
+            )}
+          </div>
+        ) : null}
       </header>
-      {p.options_play ? <p className="ntp-card__contract">{p.options_play.replace(/,\s*entry prem.*$/i, "")}</p> : null}
-      {change != null && then && now ? (
-        <p className="ntp-card__now">
-          Option was {dollars(then)}, now {dollars(now)} <b className={change >= 0 ? "ntp-up" : "ntp-dn"}>{change >= 0 ? "+" : ""}{change}%</b>
-        </p>
-      ) : null}
       <dl className="ntp-card__levels" aria-label={`${p.ticker} share price levels`}>
         <div>
-          <dt>Shares: entry</dt>
+          <dt>Shares near</dt>
           <dd>{p.entry_range || "—"}</dd>
         </div>
         <div>
           <dt>Target</dt>
-          <dd>{p.target ? `$${String(p.target).replace(/^\$/, "")}` : "—"}</dd>
+          <dd>{level(p.target)}</dd>
         </div>
         <div>
           <dt>Stop</dt>
-          <dd>{p.stop ? `$${String(p.stop).replace(/^\$/, "")}` : "—"}</dd>
+          <dd>{level(p.stop)}</dd>
         </div>
       </dl>
-      {p.thesis ? <p className="ntp-card__why">{p.thesis}</p> : null}
+      {p.thesis ? (
+        <details className="ntp-card__why" open={alone}>
+          <summary>Why this one</summary>
+          <p>{p.thesis}</p>
+        </details>
+      ) : null}
     </article>
   );
 }
@@ -86,7 +114,7 @@ export function TonightPlays({ onOpenFull }: { onOpenFull?: () => void }) {
       {open ? (
         <div className="ntp__grid">
           {plays.map((p, i) => (
-            <PlayCard key={`${p.ticker}-${p.rank}`} p={p} now={marks.get(occs[i] ?? "")?.mark ?? null} />
+            <PlayCard key={`${p.ticker}-${p.rank}`} p={p} alone={plays.length === 1} published={data.published_at} now={marks.get(occs[i] ?? "")?.mark ?? null} />
           ))}
         </div>
       ) : null}

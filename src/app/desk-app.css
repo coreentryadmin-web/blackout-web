@@ -3245,30 +3245,29 @@ html.nav-locked body { overflow: hidden; }
 @media (prefers-reduced-motion:reduce){.rh-toast{animation:none}}
 
 /* Night Hawk — Tonight's Plays (pinned evening edition) */
-.ntp{margin:4px 0 12px;border:1px solid rgba(0,217,163,.35);border-radius:14px;background:linear-gradient(180deg,rgba(0,217,163,.07),rgba(11,13,18,.9) 70%);padding:10px 12px}
+.ntp{border:1px solid rgba(255,107,43,.35);border-radius:20px;background:linear-gradient(180deg,rgba(255,107,43,.1),#0b0c0e 60%);padding:16px 18px}
 .ntp__bar{display:flex;align-items:center;gap:8px}
-.ntp__toggle{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:4px 0;color:inherit;text-align:left;cursor:pointer}
-.ntp__title{font-weight:800;font-size:15px;letter-spacing:.02em;color:#fff;white-space:nowrap}
-.ntp__sub{font-size:12px;color:#9aa1b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ntp__chev{margin-left:auto;color:#9aa1b2}
-.ntp__full{background:none;border:0;color:#00d9a3;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
-.ntp__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px;margin-top:8px}
-.ntp-card{border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#0b0d12;padding:10px 12px}
-.ntp-card--long{border-left:3px solid #2bd99f}
-.ntp-card--short{border-left:3px solid #ff5c7a}
-.ntp-card__head{display:flex;align-items:center;gap:6px}
-.ntp-card__ticker{font-weight:800;font-size:17px;color:#fff;margin-right:2px}
-.ntp-pill{font-size:10.5px;font-weight:700;letter-spacing:.06em;border-radius:999px;padding:2px 8px;border:1px solid transparent}
-.ntp-pill--long{color:#2bd99f;border-color:rgba(43,217,159,.4)}
-.ntp-pill--short{color:#ff5c7a;border-color:rgba(255,92,122,.4)}
-.ntp-pill--grade{color:#c7cbd6;border-color:rgba(255,255,255,.15)}
-.ntp-card__contract{margin:6px 0 8px;font-family:var(--font-mono,ui-monospace,monospace);font-size:12.5px;color:#e8eaef}
-.ntp-card__now{margin:0 0 10px;font-size:14px;color:#e8eaef}
-.ntp-card__now b{margin-left:4px}
-.ntp-up{color:#2bd99f}
-.ntp-dn{color:#ff5c7a}
-.ntp-card__levels{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;margin:0}
-.ntp-card__levels dt{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#7d8394}
-.ntp-card__levels dd{margin:0;font-size:12.5px;color:#fff;font-variant-numeric:tabular-nums}
-.ntp-card__why{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:#aab0bf}
-.ntp__foot{margin:8px 0 0;font-size:11px;color:#6f7585}
+.ntp__toggle{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;flex:1;min-width:0;min-height:32px;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}
+.ntp__title{font-weight:800;font-size:17px;color:#fff}
+.ntp__sub{font-size:13px;color:#a7adba}
+.ntp__chev{margin-left:auto;color:#a7adba}
+.ntp__full{background:none;border:0;color:#ffb27a;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ntp__grid{display:grid;gap:4px;margin-top:4px}
+.ntp-card{padding:14px 0 12px}
+.ntp-card+.ntp-card{border-top:1px solid rgba(255,255,255,.08)}
+.ntp-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.ntp-card__head h3{margin:0;font-size:26px;font-weight:800;line-height:1.1;letter-spacing:-.01em;color:#fff}
+.ntp-card__head p{margin:5px 0 0;font-size:13.5px;color:#a7adba}
+.ntp-card__head p b{font-weight:700}
+.ntp-card__price{text-align:right;flex:none}
+.ntp-card__price b{display:block;font-size:26px;font-weight:800;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}
+.ntp-card__price b.ntp-up,.ntp-up{color:#34d399}
+.ntp-card__price b.ntp-dn,.ntp-dn{color:#fb7185}
+.ntp-card__price span{display:block;margin-top:5px;font-size:13.5px;color:#a7adba;font-variant-numeric:tabular-nums}
+.ntp-card__levels{display:flex;flex-wrap:wrap;gap:6px 28px;margin:12px 0 0}
+.ntp-card__levels dt{font-size:12.5px;color:#8b91a0}
+.ntp-card__levels dd{margin:1px 0 0;font-size:15px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+.ntp-card__why{margin-top:10px;font-size:14px;line-height:1.55;color:#c3c8d2}
+.ntp-card__why summary{cursor:pointer;color:#ffb27a;font-weight:600;width:fit-content;padding:3px 0}
+.ntp-card__why p{margin:4px 0 0;max-width:72ch}
+.ntp__foot{margin:6px 0 0;font-size:12px;color:#7d8394}
