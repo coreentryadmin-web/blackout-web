@@ -10,6 +10,7 @@ import type { RunnerHuntPayload } from "@/lib/nighthawk/runner-hunt";
 import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
+import { CompanyIcon } from "./CompanyIcon";
 import { Moments, type Moment } from "./Moments";
 import { PriceChart, type ChartLevel } from "./PriceChart";
 import { RoundRadar } from "./RoundRadar";
@@ -85,25 +86,12 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   );
 }
 
-/** A company's icon, or its first letter when there isn't one. */
-function Icon({ ticker }: { ticker: string }) {
-  const [bad, setBad] = useState(false);
-  if (bad || ticker === "SPX")
-    return (
-      <i className="nhc-icon nhc-letter" aria-hidden="true">
-        {ticker[0]}
-      </i>
-    );
-  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions -- already small, and served by our own route
-  return <img className="nhc-icon" src={`/api/market/nighthawk/icon?t=${ticker}`} alt="" width={28} height={28} onError={() => setBad(true)} />;
-}
-
 function WatchRow({ t, live, on, onPick }: { t: RadarTicker; live: boolean; on: boolean; onPick: () => void }) {
   const up = (t.change_pct ?? 0) >= 0;
   return (
     <button type="button" aria-pressed={on} onClick={onPick} className="nhc-watch">
       <span className="nhc-id">
-        <Icon ticker={t.ticker} />
+        <CompanyIcon ticker={t.ticker} />
         <b>{t.ticker}</b>
         <small className={live ? "nhc-on" : ""}>{live ? "Play live" : t.bull_pct == null ? "No trades" : `${t.bull_pct}% bullish`}</small>
       </span>
@@ -362,7 +350,7 @@ export function NightHawkCommand() {
           {t ? (
             <>
               <header className="nhc-quote">
-                <Icon key={`icon-${t.ticker}`} ticker={t.ticker} />
+                <CompanyIcon key={`icon-${t.ticker}`} ticker={t.ticker} />
                 <h2>{t.ticker}</h2>
                 <Tick key={`price-${t.ticker}`} value={t.price}>
                   {num(t.price)}
@@ -422,7 +410,7 @@ export function NightHawkCommand() {
         <section className="nhc-pan nhc-a-radar" aria-label="Radar">
           <header className="nhc-ph">
             <h2>Radar</h2>
-            <span>edge is fastest money</span>
+            <span>longer means faster money</span>
             <em className={clock.inSession ? "nhc-on" : ""}>{clock.inSession ? "Live" : "Closed"}</em>
           </header>
           <div className="nhc-scopebox">

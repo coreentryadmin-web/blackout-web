@@ -93,33 +93,30 @@
 
 /* radar */
 .nhc .nhc-scopebox{flex:1;min-height:0;display:grid;place-items:center;container-type:size;overflow:hidden}
-.nhc .nhc-scope{position:relative;width:min(100cqw,100cqh);aspect-ratio:1}
-.nhc .nhc-scope svg{position:absolute;inset:0;width:100%;height:100%}
-.nhc .nhc-scope svg *{fill:none;vector-effect:non-scaling-stroke}
-.nhc .nhc-ring{stroke:rgba(255,255,255,.075)}.nhc .nhc-rim{stroke:rgba(255,255,255,.22)}
-.nhc .nhc-tick{stroke:rgba(255,255,255,.2)}.nhc .nhc-tick-big{stroke:rgba(255,255,255,.6)}
-.nhc .nhc-dial{position:absolute;inset:2.83%;border-radius:50%}
-.nhc .nhc-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(255,122,61,0) 0 78%,rgba(255,122,61,.05) 84%,rgba(255,122,61,.28) 99.7%,rgba(255,170,125,.95) 100%);animation:nhc-turn 8s linear infinite}
-@keyframes nhc-turn{to{transform:rotate(1turn)}}
-.nhc .nhc-speck{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
-.nhc .nhc-name{position:absolute;width:0;height:0;padding:0;color:#fff;white-space:nowrap}
-.nhc .nhc-name i{position:absolute;z-index:1;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;background:var(--c);box-shadow:0 0 0 4px var(--pan),0 0 0 5px var(--c)}
-.nhc .nhc-name i::before{content:"";position:absolute;inset:-14px}
-.nhc .nhc-name u{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--c);animation:nhc-ping 1.8s ease-out 2}
-@keyframes nhc-ping{from{transform:scale(1);opacity:1}to{transform:scale(4.5);opacity:0}}
-.nhc .nhc-bull{--c:var(--up)}.nhc .nhc-bear{--c:var(--dn)}.nhc .nhc-neutral{--c:#c3c8d2}.nhc .nhc-live{--c:var(--hawk)}
-.nhc .nhc-name span{position:absolute;top:0;transform:translateY(-50%);line-height:1.25;padding:2px 6px;border-radius:5px;background:rgba(12,13,16,.8)}
-.nhc .nhc-left span{text-align:right}
+/* --r is the dial: as big as fits with every name still outside it */
+.nhc .nhc-scope{--r:min(calc((50cqw - 88px) / .924),calc((50cqh - 50px) / .924));position:relative;width:100cqw;height:100cqh}
+.nhc .nhc-dial{position:absolute;left:50%;top:50%;width:calc(var(--r) * 2);height:calc(var(--r) * 2);transform:translate(-50%,-50%);border-radius:50%;cursor:pointer}
+.nhc .nhc-dial canvas{display:block}
+.nhc .nhc-name{position:absolute;display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:10px;white-space:nowrap;line-height:1.2;transition:background .2s}
 .nhc .nhc-name b,.nhc .nhc-name small{display:block}
-.nhc .nhc-name b{font-size:14.5px}
-.nhc .nhc-name small{color:var(--soft)}
-.nhc .nhc-name[aria-pressed=true] span{background:#2a2e37}
-.nhc .nhc-name:focus-visible{outline:0}.nhc .nhc-name:focus-visible span{outline:2px solid var(--hawk)}
-
+.nhc .nhc-name b{font-size:15.5px;color:#fff}
+.nhc .nhc-name small{font-size:13px;color:var(--soft)}
+.nhc .nhc-side{flex-direction:column;gap:5px;text-align:center}
+.nhc .nhc-name:hover{background:rgba(255,255,255,.06)}
+.nhc .nhc-name[aria-pressed=true]{background:#20242c}
+.nhc .nhc-name-live small{color:var(--hawk)}
+@container (max-width:470px){
+.nhc .nhc-scope{--r:min(calc((50cqw - 62px) / .924),calc((50cqh - 42px) / .924))}
+.nhc .nhc-name{padding:3px 4px;gap:6px}.nhc .nhc-side{gap:3px}
+.nhc .nhc-name b{font-size:14px}.nhc .nhc-name small{font-size:12px}
+.nhc .nhc-name .nhc-icon{width:24px;height:24px;padding:3px}
+}
 .nhc .nhc-core{position:absolute;left:50%;top:50%;z-index:1;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
 .nhc .nhc-core b,.nhc .nhc-core small{display:block}
-.nhc .nhc-core b{font-size:clamp(26px,9cqmin,62px);font-weight:650;letter-spacing:-.045em}
-.nhc .nhc-core small{font-size:clamp(12.5px,2.5cqmin,16px);color:var(--soft)}
+.nhc .nhc-core b{font-size:calc(var(--r) * .215);font-weight:650;letter-spacing:-.045em}
+.nhc .nhc-core small{font-size:max(12px,calc(var(--r) * .062));color:var(--soft)}
+
+@keyframes nhc-ping{from{transform:scale(1);opacity:1}to{transform:scale(4.5);opacity:0}}
 
 /* the four lists */
 .nhc .nhc-below{display:flex;flex-wrap:wrap;gap:1px;margin-top:1px}
@@ -163,7 +160,7 @@
 .nhc .nhc-foot{margin-top:auto;padding:12px 20px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
 .nhc .nhc-foot b{font-weight:500;color:var(--soft)}
 
-@media (min-width:2400px){.nhc .nhc-watch{grid-template-columns:minmax(78px,auto) minmax(0,1fr) 80px}.nhc .nhc-name b{font-size:17px}.nhc .nhc-name small{font-size:14px}.nhc .nhc-watch b{font-size:17px}.nhc .nhc-watch small{font-size:13.5px}}
+@media (min-width:2400px){.nhc .nhc-watch{grid-template-columns:minmax(78px,auto) minmax(0,1fr) 80px}.nhc .nhc-name .nhc-icon{width:34px;height:34px}.nhc .nhc-watch b{font-size:17px}.nhc .nhc-watch small{font-size:13.5px}}
 @media (min-width:1200px) and (max-width:1799px){.nhc .nhc-id{display:block}.nhc .nhc-id .nhc-icon{display:none}}
 @media (max-width:1199px){
 .nhc .nhc-main{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"chart chart" "watch radar";grid-template-rows:480px 480px}
@@ -171,6 +168,7 @@
 @media (max-width:760px){
 .nhc .nhc-moment{flex-basis:calc(50% - 1px);padding:12px 14px}.nhc .nhc-moment strong{font-size:21px}.nhc .nhc-moment span{white-space:normal}
 .nhc .nhc-quote dl{margin-left:0;width:100%}.nhc .nhc-flag:nth-child(n+4){display:none}
+
 .nhc{border-radius:0;border-inline:0;margin-inline:0}
 .nhc .nhc-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"chart" "watch" "radar";grid-template-rows:470px auto auto}
 .nhc .nhc-a-watch{grid-auto-rows:54px}
@@ -184,4 +182,4 @@
 .nhc .nhc-sig{grid-template-columns:8px minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.7fr) 66px;gap:10px}
 .nhc .nhc-sig span:nth-of-type(2){display:none}
 }
-@media (prefers-reduced-motion:reduce){.nhc .nhc-sweep,.nhc .nhc-name u,.nhc .nhc-rose,.nhc .nhc-fell,.nhc .nhc-now::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.nhc .nhc-rose,.nhc .nhc-fell,.nhc .nhc-now::after{animation:none}}
