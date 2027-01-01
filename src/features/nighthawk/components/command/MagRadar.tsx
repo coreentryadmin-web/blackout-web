@@ -56,21 +56,43 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     let cx = 0;
     let cy = 0;
     let Rr = 0;
-    const D = Math.min(window.devicePixelRatio || 1, 2);
+    const box = cv.parentElement ?? cv;
+    let S = 1;
+    // One drawn pixel has to land on exactly one screen pixel. The panel's own size and position are
+    // fractions, and stretching the drawing to fit them is what made the labels look soft.
     const fit = () => {
-      const r = cv.getBoundingClientRect();
-      W = r.width;
-      H = r.height;
-      cv.width = W * D;
-      cv.height = H * D;
+      const D = Math.min(window.devicePixelRatio || 1, 3);
+      const r = box.getBoundingClientRect();
+      cv.width = Math.floor(r.width * D);
+      cv.height = Math.floor(r.height * D);
+      W = cv.width / D;
+      H = cv.height / D;
+      cv.style.width = `${W}px`;
+      cv.style.height = `${H}px`;
+      const left = r.left + box.clientLeft;
+      cv.style.left = `${Math.ceil(left * D) / D - left}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
-      cx = W / 2;
-      cy = H / 2;
-      Rr = Math.min(W, H) / 2 - 38;
+      cx = Math.round(W / 2) + 0.5;
+      cy = Math.round(H / 2) + 0.5;
+      // Text grows with the dial, so it stays in proportion on a big screen.
+      S = Math.max(1, Math.min(1.3, Math.min(W, H) / 560));
+      Rr = Math.round(Math.min(W, H) / 2 - 34);
     };
+    // A dark edge keeps the rings from running through the words.
+    const say = (text: string, px: number, py: number, font: string, color: string) => {
+      x.font = font;
+      x.lineJoin = "round";
+      x.lineWidth = 4;
+      x.strokeStyle = "rgba(11,12,14,.92)";
+      x.strokeText(text, Math.round(px), Math.round(py));
+      x.fillStyle = color;
+      x.fillText(text, Math.round(px), Math.round(py));
+      x.lineWidth = 1;
+    };
+    const sans = "Inter,system-ui,sans-serif";
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(cv);
+    ro.observe(box);
     let ang = -Math.PI / 2;
     const st = state.current;
 
@@ -88,26 +110,23 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       for (let i = 1; i <= 5; i++) {
         x.beginPath();
         x.arc(cx, cy, (Rr * i) / 5, 0, 7);
-        x.strokeStyle = `rgba(255,140,80,${i === 5 ? 0.35 : 0.1})`;
+        x.strokeStyle = `rgba(255,140,80,${i === 5 ? 0.6 : 0.2})`;
         x.lineWidth = i === 5 ? 1.4 : 1;
         x.stroke();
       }
       x.lineWidth = 1;
-      x.font = "600 9px ui-monospace,monospace";
-      x.fillStyle = "rgba(255,180,130,.45)";
       x.textAlign = "left";
-      x.fillText("LIGHT FLOW", cx + 4, cy - (Rr * 1) / 5 + 12);
-      x.fillText("HEAVY FLOW", cx + 4, cy - Rr + 12);
+      say("Heavy flow", cx + 7, cy - Rr + 8 + 11 * S, `600 ${Math.round(11 * S)}px ${sans}`, "rgba(255,200,160,.8)");
       for (let i = 0; i < 72; i++) {
         const a = (i / 72) * 6.283;
         const l = i % 6 === 0 ? 10 : 4;
-        x.strokeStyle = `rgba(255,140,80,${i % 6 === 0 ? 0.5 : 0.2})`;
+        x.strokeStyle = `rgba(255,140,80,${i % 6 === 0 ? 0.75 : 0.35})`;
         x.beginPath();
         x.moveTo(cx + Math.cos(a) * Rr, cy + Math.sin(a) * Rr);
         x.lineTo(cx + Math.cos(a) * (Rr + l), cy + Math.sin(a) * (Rr + l));
         x.stroke();
       }
-      x.strokeStyle = "rgba(255,140,80,.08)";
+      x.strokeStyle = "rgba(255,140,80,.13)";
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * 6.283;
         x.beginPath();
@@ -128,7 +147,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       x.strokeStyle = "rgba(255,190,140,.95)";
       x.lineWidth = 2;
       x.shadowColor = HAWK;
-      x.shadowBlur = 14;
+      x.shadowBlur = 8;
       x.beginPath();
       x.moveTo(cx, cy);
       x.lineTo(cx + Math.cos(ang) * Rr, cy + Math.sin(ang) * Rr);
@@ -142,8 +161,8 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         if (d < 0.05) b.lit = 1;
         b.lit *= 0.985;
         const radius = 0.34 + b.t.heat * 0.58;
-        const px = cx + Math.cos(b.ang) * Rr * radius;
-        const py = cy + Math.sin(b.ang) * Rr * radius;
+        const px = Math.round(cx + Math.cos(b.ang) * Rr * radius) + 0.5;
+        const py = Math.round(cy + Math.sin(b.ang) * Rr * radius) + 0.5;
         if (b.fire > 0.98) st.ripples.push({ x: px, y: py, k: 0, c: b.t.bias === "bear" ? DN : UP });
         const isLive = st.live.has(b.t.ticker);
         const col = isLive ? HAWK : b.t.bias === "bull" ? UP : b.t.bias === "bear" ? DN : NEUTRAL;
@@ -158,16 +177,16 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         }
         const a = 0.35 + 0.65 * Math.max(b.lit, b.fire, isLive ? 0.7 : 0);
         x.fillStyle = col;
-        x.globalAlpha = 0.18 * a;
+        x.globalAlpha = 0.16 * a;
         x.beginPath();
-        x.arc(px, py, 14 + b.t.heat * 14, 0, 7);
+        x.arc(px, py, (12 + b.t.heat * 12) * S, 0, 7);
         x.fill();
         x.globalAlpha = 1;
         x.shadowColor = col;
-        x.shadowBlur = 18 * a;
+        x.shadowBlur = 8 * a;
         x.fillStyle = col;
         x.beginPath();
-        x.arc(px, py, 5 + b.t.heat * 3, 0, 7);
+        x.arc(px, py, (5.5 + b.t.heat * 3) * S, 0, 7);
         x.fill();
         x.shadowBlur = 0;
         x.fillStyle = "#fff";
@@ -175,22 +194,17 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         x.arc(px, py, 2, 0, 7);
         x.fill();
         const right = Math.cos(b.ang) >= -0.01;
-        const lx = px + (right ? 14 : -14);
-        const ly = py - 12;
-        x.textAlign = right ? "left" : "right";
-        x.font = "800 12px Inter,system-ui,sans-serif";
-        x.fillStyle = `rgba(255,255,255,${0.65 + 0.35 * a})`;
-        x.fillText(b.t.ticker, lx, ly);
+        // The name at the bottom gets its label underneath, clear of its neighbours.
+        const under = Math.sin(b.ang) > 0.9;
+        const lx = under ? px : px + (right ? 15 : -15) * S;
+        const ly = under ? py + 26 * S : py;
+        x.textAlign = under ? "center" : right ? "left" : "right";
+        say(b.t.ticker, lx, ly - 2 * S, `800 ${Math.round(14 * S)}px ${sans}`, "#fff");
         if (b.t.change_pct != null) {
-          x.font = "600 10px ui-monospace,monospace";
-          x.fillStyle = b.t.change_pct >= 0 ? UP : DN;
-          x.fillText(`${b.t.change_pct >= 0 ? "+" : ""}${b.t.change_pct.toFixed(2)}%`, lx, ly + 13);
+          const pct = `${b.t.change_pct >= 0 ? "+" : ""}${b.t.change_pct.toFixed(2)}%`;
+          say(pct, lx, ly + 13 * S, `700 ${Math.round(12.5 * S)}px ${sans}`, b.t.change_pct >= 0 ? UP : DN);
         }
-        if (isLive) {
-          x.font = "700 9px ui-monospace,monospace";
-          x.fillStyle = HAWK;
-          x.fillText("PLAY LIVE", lx, ly + 26);
-        }
+        if (isLive) say("Play live", lx, ly + 28 * S, `700 ${Math.round(12 * S)}px ${sans}`, HAWK);
         b.fire *= 0.97;
       }
       for (let i = st.ripples.length - 1; i >= 0; i--) {
@@ -212,16 +226,11 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       x.fillStyle = "#0b0c0e";
       x.strokeStyle = "rgba(255,140,80,.6)";
       x.beginPath();
-      x.arc(cx, cy, 26, 0, 7);
+      x.arc(cx, cy, 26 * S, 0, 7);
       x.fill();
       x.stroke();
       x.textAlign = "center";
-      x.font = "700 8px ui-monospace,monospace";
-      x.fillStyle = "rgba(255,180,130,.8)";
-      x.fillText("0DTE", cx, cy - 2);
-      x.font = "800 11px Inter,system-ui,sans-serif";
-      x.fillStyle = "#fff";
-      x.fillText("HAWK", cx, cy + 11);
+      say("HAWK", cx, cy + 5 * S, `800 ${Math.round(13 * S)}px ${sans}`, "#fff");
       if (!reduce) ang += 0.018;
     };
 
