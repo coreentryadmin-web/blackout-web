@@ -7,6 +7,7 @@ import { publishedAtRef } from "@/features/nighthawk/lib/legacy-play-contract";
 import { isTradingDayEt } from "@/features/nighthawk/lib/session";
 import { playLevels, type Tonight } from "@/features/nighthawk/hooks/useTonight";
 import { NIGHT, optionChange, plainWhy, reachChance, spread, type OptionPlay, type TomorrowName, type TomorrowPayload } from "@/lib/nighthawk/tomorrow-build";
+import { CompanyIcon } from "./CompanyIcon";
 
 type Rgb = [number, number, number];
 const UP: Rgb = [61, 220, 151];
@@ -17,7 +18,8 @@ const GROUND = "#07090e";
 const ink = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
-const chance = (n: number) => `${n < 1 ? "UNDER 1" : Math.round(n)}% CHANCE`;
+const odd = (n: number) => `${n < 1 ? "under 1" : Math.round(n)}% chance`;
+const chance = (n: number) => odd(n).toUpperCase();
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
 const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 const clock = (minutes: number) => {
@@ -93,7 +95,11 @@ type Scene = { name: TomorrowName; play: Play | null; gains: [number | null, num
  * go, spread by the move the options market is pricing in. A play draws its path, target and stop into
  * them, and once the day opens the real price draws itself over the top.
  */
-function Future({ scene }: { scene: Scene }) {
+function Future({ scene, scan }: { scene: Scene; scan: TomorrowName[] | null }) {
+  const probe = useRef(scan);
+  useEffect(() => {
+    probe.current = scan;
+  }, [scan]);
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef(scene);
   const redo = useRef<(fresh: boolean) => void>(() => {});
@@ -146,7 +152,7 @@ function Future({ scene }: { scene: Scene }) {
       S = W > 3400 ? 1.55 : W > 2100 ? 1.25 : 1;
       const base = n.base;
       const sd = ((n.move_pct ?? 0) / 100) * base;
-      X0 = W * (small ? 0.24 : 0.3);
+      X0 = W * (small ? 0.22 : 0.2);
       X1 = W - (small ? 92 : 250 * S);
       const prices = [...n.before, ...n.day.map((d) => d[1]), ...(p ? [p.stop - sd * 0.3, p.target + sd * 0.4] : []), base - sd * 2.5, base + sd * 2.5];
       const lo = Math.min(...prices);
@@ -212,8 +218,55 @@ function Future({ scene }: { scene: Scene }) {
       x.fillText(s, px, py);
     };
 
+    // On arrival: each name's last session and likely range, laid over the last one, all from one starting point.
+    let count = 0;
+    let since = 0;
+    const sweep = (names: TomorrowName[], base: number, y0: number) => {
+      if (names.length !== count) {
+        count = names.length;
+        since = t;
+      }
+      const into = 1 - (1 - Math.min(1, (t - since) / 0.16)) ** 3;
+      names.forEach((m, i) => {
+        if (!m.base) return;
+        const now = i === names.length - 1;
+        const k = base / m.base;
+        const sd = ((m.move_pct ?? 0) / 100) * base;
+        const reach = now ? into : 1;
+        const c = m.bull_pct == null ? ICE : m.bull_pct >= 50 ? UP : DN;
+        const cone = (z: number) => {
+          for (let j = 0; j <= 40; j++) {
+            const u = ((z > 0 ? j : 40 - j) / 40) ** 2;
+            const q: [number, number] = [X0 + (X1 - X0) * u * reach, Y(base + z * sd * spread(u * reach))];
+            if (j || z < 0) x.lineTo(q[0], q[1]);
+            else x.moveTo(q[0], q[1]);
+          }
+        };
+        x.beginPath();
+        cone(1);
+        cone(-1);
+        x.fillStyle = ink(c, now ? 0.16 : 0.035);
+        x.fill();
+        x.strokeStyle = ink(c, now ? 0.95 : 0.24);
+        x.lineWidth = now ? 2 : 1;
+        x.stroke();
+        x.beginPath();
+        m.before.forEach((v, j) => {
+          const px = (j / Math.max(1, m.before.length - 1)) * X0;
+          if (j) x.lineTo(px, Y(v * k));
+          else x.moveTo(px, Y(v * k));
+        });
+        x.strokeStyle = ink(ICE, now ? 0.95 : 0.12);
+        x.stroke();
+      });
+      x.fillStyle = "#fff";
+      x.beginPath();
+      x.arc(X0, y0, 5, 0, 7);
+      x.fill();
+    };
+
     const draw = () => {
-      const { name: n, play: p, gains, odds, prev, day, minutes } = live.current;
+      const { name: n, play: p, odds, prev, day, minutes } = live.current;
       if (!n.base || W < 50) return;
       const base = n.base;
       const sd = ((n.move_pct ?? 0) / 100) * base;
@@ -227,6 +280,10 @@ function Future({ scene }: { scene: Scene }) {
       x.globalCompositeOperation = "source-over";
       x.fillStyle = GROUND;
       x.fillRect(0, 0, W, H);
+      if (probe.current) {
+        sweep(probe.current, base, y0);
+        return;
+      }
 
       // the day to come, opening
       x.save();
@@ -364,11 +421,10 @@ function Future({ scene }: { scene: Scene }) {
         x.beginPath();
         x.arc(q[0], q[1], 5.5, 0, 7);
         x.fill();
-        for (const [name, price, yy, c, gain, odd] of [["TARGET", p.target, yt, "rgb(130,245,190)", gains[0], odds[0]], ["STOP", p.stop, ys, "rgb(255,140,150)", gains[1], odds[1]]] as [string, number, number, string, number | null, number | null][]) {
+        for (const [name, price, yy, c, odd] of [["TARGET", p.target, yt, "rgb(130,245,190)", odds[0]], ["STOP", p.stop, ys, "rgb(255,140,150)", odds[1]]] as [string, number, number, string, number | null][]) {
           say(name, font(600, note), "#b9c2d3", lx, yy - big * 0.8);
           say(usd(price), font(700, big), c, lx, yy + big * 0.34);
-          if (gain != null) say(small ? signed(gain) : `OPTION ${signed(gain)}`, font(600, note), c, lx, yy + big * 1.3);
-          if (odd != null) say(small ? chance(odd).replace("UNDER ", "<") : chance(odd), font(600, note), "#b9c2d3", lx, yy + big * 1.3 + note * 1.5);
+          if (odd != null) say(small ? chance(odd).replace("UNDER ", "<") : chance(odd), font(600, note), "#b9c2d3", lx, yy + big * 1.35);
         }
         x.globalAlpha = 1;
       } else if (sd > 0) {
@@ -460,7 +516,7 @@ function Future({ scene }: { scene: Scene }) {
       x.beginPath();
       x.arc(X0, y0, 4.5, 0, 7);
       x.fill();
-      const near = n.before.slice(Math.floor(n.before.length * (small ? 0.1 : 0.66)));
+      const near = n.before.slice(Math.floor(n.before.length * (small ? 0.1 : 0.45)));
       say(usd(base), font(700, (small ? 14 : 21) * S), "#fff", X0 - 14, Math.max(24, Math.min(y0, ...near.map(Y)) - 16), "right");
     };
 
@@ -477,7 +533,7 @@ function Future({ scene }: { scene: Scene }) {
       const dt = Math.min(0.05, (ms - was) / 1000);
       was = ms;
       t += dt;
-      grow = Math.min(1, grow + dt / 1.8);
+      grow = probe.current ? 0 : Math.min(1, grow + dt / 1.8);
       draw();
       raf = seen ? requestAnimationFrame(loop) : 0;
     };
@@ -518,6 +574,8 @@ function Future({ scene }: { scene: Scene }) {
   return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
+const leans = (bull: number | null) => (bull == null ? "No clear side" : bull >= 50 ? `${bull}% bullish` : `${100 - bull}% bearish`);
+
 function Small({ n, play }: { n: TomorrowName; play: Play | null }) {
   if (!n.base || n.before.length < 2) return <svg viewBox="0 0 100 44" aria-hidden="true" />;
   const sd = ((n.move_pct ?? 0) / 100) * n.base;
@@ -531,6 +589,10 @@ function Small({ n, play }: { n: TomorrowName; play: Play | null }) {
     </svg>
   );
 }
+
+/** The arrival scan plays once per page load. */
+let arrived = false;
+const STEP_MS = 210;
 
 /** Night Hawk's job in one screen: what it picked for the next session, and how far that day could go. */
 export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onPick: (ticker: string) => void }) {
@@ -550,6 +612,21 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
   }, [data, plays]);
   const n = names.find((v) => v.ticker === chosen) ?? names[0] ?? null;
   const play = (n && plays.get(n.ticker)) ?? null;
+  const [step, setStep] = useState(() => (arrived ? 99 : 0));
+  const total = names.length;
+  const scanning = total > 0 && step < total;
+  useEffect(() => {
+    if (!total) return;
+    if (!scanning || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      arrived = true;
+      setStep(99);
+      return;
+    }
+    const id = setTimeout(() => setStep((v) => v + 1), STEP_MS);
+    return () => clearTimeout(id);
+  }, [total, scanning, step]);
+  // Runs in from the far end, so it finishes on the name Night Hawk picked.
+  const scan = useMemo(() => (scanning ? names.slice(total - 1 - step).reverse() : null), [scanning, names, total, step]);
   const scene = useMemo<Scene | null>(() => {
     if (!n?.base || !data) return null;
     const name = (ymd: string) => (ymd === data.today ? "Today" : weekday(ymd));
@@ -569,7 +646,6 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
   const day = scene.day === "Today" ? "today" : scene.day;
   const graded = record?.segments?.current?.scoreable ?? 0;
   const won = graded && record?.profitable_rate_edge_pct != null ? Math.round((record.profitable_rate_edge_pct / 100) * graded) : null;
-  const lean = n.bull_pct == null ? "No clear side" : n.bull_pct >= 50 ? `${n.bull_pct}% bullish` : `${100 - n.bull_pct}% bearish`;
   const facts: [string, string][] = play
     ? [
         ["Buy", play.contract],
@@ -580,9 +656,9 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
       ]
     : [
         ["Last close", usd(n.base!)],
-        ...(n.move_pct ? ([[`Likely move ${day}`, `±${n.move_pct}%`]] as [string, string][]) : []),
-        ["Money leans", lean],
+        ["Money leans", leans(n.bull_pct)],
       ];
+  const head = scan?.at(-1) ?? n;
   // This counts the stock, from a fill at the edge of the buy zone to the close. It says nothing about the option.
   if (won != null) facts.push(["Stock went our way, 90 days", `${won} of ${graded}`]);
   const why = play
@@ -595,14 +671,39 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
 
   return (
     <section className="nhc-tm" aria-label={`Night Hawk for ${day}`}>
-      <header>
-        <div>
-          <p>{play ? `Night Hawk's play for ${day}` : `No play for ${day}`}</p>
-          <h2>
-            {n.ticker} {play ? <span className={play.up ? "nhc-up" : "nhc-dn"}>{play.up ? "UP" : "DOWN"}</span> : null}
-          </h2>
-          <p>{why}</p>
+      <header data-scan={scanning || undefined}>
+        <div className="nhc-tm-call">
+          <CompanyIcon key={head.ticker} ticker={head.ticker} />
+          <div>
+            <p>{scanning ? `Scanning ${step + 1} of ${total}` : play ? `Night Hawk's play for ${day}` : `No play for ${day}`}</p>
+            <h2>
+              {head.ticker} {play && !scanning ? <span className={play.up ? "nhc-up" : "nhc-dn"}>{play.up ? "UP" : "DOWN"}</span> : null}
+            </h2>
+          </div>
         </div>
+        <ul>
+          {play
+            ? ([["nhc-up", "target", play.target], ["nhc-dn", "stop", play.stop]] as const).map(([tone, word, level], i) =>
+                scene.gains[i] == null ? null : (
+                  <li key={word}>
+                    <b className={tone}>{signed(scene.gains[i]!)}</b>
+                    <span>
+                      on the option at the {usd(level)} {word}
+                      {scene.odds[i] == null ? "" : `, ${odd(scene.odds[i]!)}`}
+                    </span>
+                  </li>
+                ),
+              )
+            : n.move_pct
+              ? (
+                  <li>
+                    <b>±{n.move_pct}%</b>
+                    <span>likely move {day}</span>
+                  </li>
+                )
+              : null}
+        </ul>
+        <p>{why}</p>
         <dl>
           {facts.map(([k, v]) => (
             <div key={k}>
@@ -613,30 +714,39 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
         </dl>
       </header>
       <div className="nhc-tm-stage">
-        <Future scene={scene} />
+        <Future scene={scene} scan={scan} />
       </div>
       <nav aria-label="Names scanned">
-        {names.map((v) => {
+        {names.map((v, i) => {
           const p = plays.get(v.ticker) ?? null;
+          const price = <em>{usd(v.day.at(-1)?.[1] ?? v.base!)}</em>;
+          const gain = p?.option ? optionChange(p.option, v.base!, p.target) : null;
           return (
             <button
               key={v.ticker}
               type="button"
-              aria-pressed={v.ticker === n.ticker}
+              className={p ? (p.up ? "nhc-pick-up" : "nhc-pick-dn") : undefined}
+              data-scan={!scanning ? undefined : i === total - 1 - step ? "now" : i < total - 1 - step ? "wait" : undefined}
+              aria-pressed={!scanning && v.ticker === n.ticker}
               onClick={() => {
+                setStep(99);
                 setChosen(v.ticker);
                 onPick(v.ticker);
               }}
             >
               <span>
+                <CompanyIcon ticker={v.ticker} />
                 <b>{v.ticker}</b>
-                <small className={p ? (p.up ? "nhc-up" : "nhc-dn") : ""}>{p ? (p.up ? "Play up" : "Play down") : "No play"}</small>
+                {p ? price : null}
               </span>
               <Small n={v} play={p} />
               <span>
-                <small>{v.move_pct ? `±${v.move_pct}%` : ""}</small>
-                <small>{v.bull_pct == null ? "" : v.bull_pct >= 50 ? `${v.bull_pct}% bull` : `${100 - v.bull_pct}% bear`}</small>
+                {p ? <strong className={p.up ? "nhc-up" : "nhc-dn"}>{`${p.up ? "Up" : "Down"}${gain == null ? "" : ` ${signed(gain)}`}`}</strong> : price}
+                <small>{v.bull_pct == null ? "Mixed" : leans(v.bull_pct).replace("ish", "")}</small>
               </span>
+              <i className="nhc-tilt" aria-hidden="true">
+                {v.bull_pct == null ? null : <i className={v.bull_pct >= 50 ? "nhc-b-up" : "nhc-b-dn"} style={{ width: `${Math.abs(v.bull_pct - 50)}%`, [v.bull_pct >= 50 ? "left" : "right"]: "50%" }} />}
+              </i>
             </button>
           );
         })}
