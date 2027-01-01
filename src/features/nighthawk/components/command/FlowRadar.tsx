@@ -3,13 +3,15 @@
 import { useEffect, useRef } from "react";
 import type { RadarSignal } from "@/lib/nighthawk/radar-build";
 
-const ACCENT = "255,122,61";
-const UP = "61,214,140";
-const DN = "255,107,107";
-const NEUTRAL = "205,211,222";
+type Rgb = [number, number, number];
+const ACCENT = "255,128,66";
+const UP = "72,205,160";
+const DN = "240,104,120";
+const NEUTRAL = "176,190,220";
+const rgb = (c: string) => c.split(",").map(Number) as Rgb;
 const TAU = Math.PI * 2;
 /** What the page behind the canvas looks like. Ridges are filled with it so near ones hide far ones. */
-const GROUND = "#050506";
+const GROUND = "#07090e";
 
 /** One mountain. `height` runs from 0 to 1, `note` is the line under its name. */
 export type FlowPeak = { ticker: string; change: number | null; lean: "bull" | "bear" | "flat"; height: number; note: string };
@@ -65,9 +67,9 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
     let R = 0;
     let S = 1;
 
-    // The ground is a grid of points kept in rows, back to front. Each point knows how much every
-    // name lifts it, so a mountain can grow or sink without working the grid out again.
-    type Row = { gy: number; gx: number[]; pull: Float32Array[]; top: number[]; ang: number[]; r: number[] };
+    // The ground is a stack of ridges, back to front. Each point knows how much every name lifts it,
+    // so a mountain can grow or sink without working the grid out again.
+    type Row = { gy: number; gx: number[]; pull: Float32Array[]; ang: number[]; r: number[] };
     let rows: Row[] = [];
     let made = "";
     let grain = 1;
@@ -89,8 +91,8 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
       const left = r.left + box.clientLeft;
       cv.style.left = `${Math.ceil(left * D) / D - left}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
-      R = Math.round(Math.min(W * 0.45, (H - 84) / 1.66));
-      S = Math.max(0.92, Math.min(1.15, R / 400));
+      R = Math.round(Math.min(W * 0.46, (H - 112) / 1.68));
+      S = Math.max(0.92, Math.min(1.3, R / 380));
       cx = Math.round(W / 2);
       cy = Math.round(H - R * 0.87 - 14);
       made = "";
@@ -101,28 +103,26 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
       if (key === made || R <= 0) return;
       made = key;
       rows = [];
-      const step = 1 / Math.round(Math.max(22, Math.min(46, R / 11.5) * grain));
-      const n = Math.floor(0.985 / step);
-      for (let j = -n; j <= n; j++) {
-        const row: Row = { gy: j * step, gx: [], pull: [], top: [], ang: [], r: [] };
-        for (let i = -n; i <= n; i++) {
-          const px = i * step;
-          const r = Math.hypot(px, row.gy);
-          if (r > 0.985) continue;
+      const lines = Math.round(Math.max(30, Math.min(66, R / 6.6)) * grain);
+      const across = Math.round(Math.max(60, Math.min(132, R / 3.4)) * grain);
+      for (let j = 0; j <= lines; j++) {
+        const gy = -0.985 + (j / lines) * 1.97;
+        const half = Math.sqrt(Math.max(0, 0.985 ** 2 - gy * gy));
+        if (half < 0.08) continue;
+        const row: Row = { gy, gx: [], pull: [], ang: [], r: [] };
+        for (let i = 0; i <= across; i++) {
+          const px = -half + (i / across) * half * 2;
           const pull = new Float32Array(st.peaks.length);
-          let top = 0;
           st.peaks.forEach((p, k) => {
-            const d = ((px - Math.cos(p.ang) * PLACE) ** 2 + (row.gy - Math.sin(p.ang) * PLACE) ** 2) / (2 * WIDE * WIDE);
+            const d = ((px - Math.cos(p.ang) * PLACE) ** 2 + (gy - Math.sin(p.ang) * PLACE) ** 2) / (2 * WIDE * WIDE);
             pull[k] = d > 7 ? 0 : Math.exp(-d);
-            if (pull[k] > (pull[top] ?? 0)) top = k;
           });
           row.gx.push(px);
           row.pull.push(pull);
-          row.top.push(top);
-          row.ang.push(Math.atan2(row.gy, px));
-          row.r.push(r);
+          row.ang.push(Math.atan2(gy, px));
+          row.r.push(Math.hypot(px, gy));
         }
-        if (row.gx.length > 1) rows.push(row);
+        rows.push(row);
       }
     };
 
@@ -184,36 +184,6 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
       x.lineWidth = 1;
     };
 
-    /** The sweep, drawn along the ground so it climbs the mountains. */
-    const hand = () => {
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
-      for (const [width, alpha] of [
-        [7, 0.16],
-        [1.75, 1],
-      ]) {
-        x.beginPath();
-        for (let i = 0; i <= 60; i++) {
-          const r = (i / 60) * 0.985;
-          put(c * r, s * r, liftAt(c * r, s * r) + 0.004);
-          if (i) x.lineTo(ox, oy);
-          else x.moveTo(ox, oy);
-        }
-        const ex = ox;
-        const ey = oy;
-        put(0, 0, 0);
-        const g = x.createLinearGradient(ox, oy, ex, ey);
-        g.addColorStop(0, `rgba(${ACCENT},0)`);
-        g.addColorStop(0.4, `rgba(${ACCENT},${0.55 * alpha})`);
-        g.addColorStop(1, `rgba(255,205,175,${alpha})`);
-        x.strokeStyle = g;
-        x.lineWidth = width;
-        x.lineJoin = "round";
-        x.stroke();
-      }
-      x.lineWidth = 1;
-    };
-
     const frame = () => {
       if (!reduce) t++;
       aim();
@@ -242,21 +212,22 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
         x.fillRect(ox - rr, oy - rr, rr * 2, rr * 2);
       }
 
-      ring(1.0, "rgba(255,255,255,.16)");
-      for (let i = 0; i < 240; i++) {
-        const a = (i / 240) * TAU;
-        const near = Math.max(0, 1 - behind(a) / 0.6);
-        const l = i % 20 === 0 ? 0.05 : i % 5 === 0 ? 0.03 : 0.017;
-        x.strokeStyle = near > 0 ? `rgba(${ACCENT},${(0.25 + near * 0.75).toFixed(3)})` : `rgba(255,255,255,${i % 20 === 0 ? 0.7 : i % 5 === 0 ? 0.34 : 0.17})`;
-        put(Math.cos(a) * 1.018, Math.sin(a) * 1.018, 0);
+      ring(1.0, "rgba(160,178,215,.2)");
+      for (let i = 0; i < 120; i++) {
+        const a = (i / 120) * TAU;
+        const near = Math.max(0, 1 - behind(a) / 0.7);
+        const big = i % 10 === 0;
+        x.strokeStyle = near > 0 ? `rgba(${ACCENT},${(0.2 + near * 0.8).toFixed(3)})` : `rgba(160,178,215,${big ? 0.55 : 0.2})`;
+        put(Math.cos(a) * 1.022, Math.sin(a) * 1.022, 0);
         x.beginPath();
         x.moveTo(ox, oy);
-        put(Math.cos(a) * (1.018 + l), Math.sin(a) * (1.018 + l), 0);
+        put(Math.cos(a) * (big ? 1.055 : 1.038), Math.sin(a) * (big ? 1.055 : 1.038), 0);
         x.lineTo(ox, oy);
         x.stroke();
       }
 
-      const colors = st.peaks.map(colorOf);
+      const colors = st.peaks.map((p) => rgb(colorOf(p)));
+      const plain = rgb(NEUTRAL);
       const centers = st.waves.map((w) => ({ gx: Math.cos(st.peaks[w.ix]?.ang ?? 0) * PLACE, gy: Math.sin(st.peaks[w.ix]?.ang ?? 0) * PLACE, r: w.k * 0.9, a: 1 - w.k }));
       const xs: number[] = [];
       const ys: number[] = [];
@@ -264,84 +235,104 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
       const ls: number[] = [];
       for (const row of rows) {
         const n = row.gx.length;
+        let crest = 0;
         for (let i = 0; i < n; i++) {
           let h = 0;
           const pull = row.pull[i];
           for (let k = 0; k < pull.length; k++) h += pull[k] * st.peaks[k].h;
-          const wake = 1 - behind(row.ang[i]) / 1.7;
-          let light = wake > 0 ? wake * wake : 0;
+          const wake = 1 - behind(row.ang[i]) / 1.5;
+          let light = wake > 0 ? wake ** 3 : 0;
           for (const w of centers) {
             const d = Math.abs(Math.hypot(row.gx[i] - w.gx, row.gy - w.gy) - w.r);
             if (d < 0.05) {
               const up = (1 - d / 0.05) * w.a;
-              h += up * 0.045;
+              h += up * 0.03;
               light = Math.max(light, up);
             }
           }
           // A slow swell keeps the plain from ever looking frozen.
-          h += Math.sin(row.r[i] * 16 - t * 0.02) * 0.0035;
+          h += Math.sin(row.r[i] * 16 - t * 0.02) * 0.0025;
           put(row.gx[i], row.gy, h);
           xs[i] = ox;
           ys[i] = oy;
           hs[i] = h;
           ls[i] = light;
+          if (h > crest) crest = h;
         }
-        // Hide what is behind this ridge, then draw its line.
-        x.beginPath();
-        x.moveTo(xs[0], ys[0]);
-        for (let i = 1; i < n; i++) x.lineTo(xs[i], ys[i]);
+
+        // Each ridge is one smooth ribbon of color: every mountain tints the ground near it, light
+        // comes from the left, and the crest burns toward white.
+        const x0 = xs[0];
+        const span = xs[n - 1] - x0 || 1;
+        const line = x.createLinearGradient(x0, 0, x0 + span, 0);
+        const body = x.createLinearGradient(x0, 0, x0 + span, 0);
+        const fade = Math.min(1, (1 - Math.abs(row.gy)) * 5);
+        for (let i = 0; i < n; i += 2) {
+          const pull = row.pull[i];
+          let sum = 0.05;
+          let cr = plain[0] * 0.05;
+          let cg = plain[1] * 0.05;
+          let cb = plain[2] * 0.05;
+          for (let k = 0; k < pull.length; k++) {
+            const w = pull[k];
+            if (w < 0.004) continue;
+            sum += w;
+            cr += colors[k][0] * w;
+            cg += colors[k][1] * w;
+            cb += colors[k][2] * w;
+          }
+          const h = Math.max(0, hs[i]);
+          const slope = (hs[Math.min(n - 1, i + 1)] - hs[Math.max(0, i - 1)]) / (((row.gx[n - 1] - row.gx[0]) / (n - 1)) * 2);
+          const lit = Math.max(-1, Math.min(1, slope * 0.55));
+          const hot = Math.min(0.85, Math.max(0, h - 0.1) * 1.5 + ls[i] * 0.3);
+          // The sweep itself: a warm front that runs over the ground and up the mountains.
+          const front = Math.max(0, 1 - Math.min(behind(row.ang[i]), TAU - behind(row.ang[i])) / 0.085) * Math.min(1, row.r[i] * 2.2);
+          const mix = (c: number, toward: number, warm: number) => {
+            const base = c / sum + (toward - c / sum) * hot;
+            return Math.round(base + (warm - base) * front);
+          };
+          const color = `${mix(cr, 255, 255)},${mix(cg, 252, 172)},${mix(cb, 248, 120)}`;
+          const rise = Math.min(1, h * 9);
+          const at = Math.max(0, Math.min(1, (xs[i] - x0) / span));
+          const edge = Math.min(1, i / 8, (n - 1 - i) / 8);
+          line.addColorStop(at, `rgba(${color},${(edge * fade * Math.min(1, 0.07 + rise * 0.42 + h * 0.9 + lit * 0.16 * rise + ls[i] * 0.3 + front * 0.8)).toFixed(3)})`);
+          body.addColorStop(at, `rgba(${Math.round(cr / sum)},${Math.round(cg / sum)},${Math.round(cb / sum)},${(edge * Math.max(0, rise * (0.1 + h * 0.62 + lit * 0.13) + ls[i] * 0.1)).toFixed(3)})`);
+        }
+
+        const trace = () => {
+          x.beginPath();
+          x.moveTo(xs[0], ys[0]);
+          for (let i = 1; i < n; i++) x.lineTo(xs[i], ys[i]);
+        };
+        // Hide what is behind this ridge, color its face, then draw its edge.
+        trace();
         put(row.gx[n - 1], row.gy, 0);
-        x.lineTo(ox, oy + 2);
+        x.lineTo(ox, oy + 3);
         put(row.gx[0], row.gy, 0);
-        x.lineTo(ox, oy + 2);
+        x.lineTo(ox, oy + 3);
         x.closePath();
-        x.globalAlpha = 0.72;
         x.fillStyle = GROUND;
         x.fill();
-        x.globalAlpha = 1;
-        // Only the parts that rise get a line; the plain stays a field of points.
-        let style = "";
-        for (let i = 1; i < n; i++) {
-          const h = (hs[i] + hs[i - 1]) / 2;
-          if (h < 0.016) {
-            if (style) x.stroke();
-            style = "";
-            continue;
-          }
-          const near = row.pull[i][row.top[i]];
-          // Rounded, so neighbours share a style and go down in one stroke.
-          const a = Math.round(Math.min(1, 0.1 + near * 0.5 + h * 0.5 + ls[i] * 0.35) * 12) / 12;
-          const next = `rgba(${colors[row.top[i]] ?? NEUTRAL},${a.toFixed(2)})`;
-          if (next !== style) {
-            if (style) x.stroke();
-            style = next;
-            x.strokeStyle = next;
-            x.beginPath();
-            x.moveTo(xs[i - 1], ys[i - 1]);
-          }
-          x.lineTo(xs[i], ys[i]);
+        x.fillStyle = body;
+        x.fill();
+        trace();
+        x.lineJoin = "round";
+        x.strokeStyle = line;
+        if (crest > 0.22) {
+          x.globalAlpha = 0.16;
+          x.lineWidth = 5;
+          x.stroke();
+          x.globalAlpha = 1;
         }
-        if (style) x.stroke();
-        let last = "";
-        for (let i = 0; i < n; i++) {
-          const h = hs[i];
-          const c = h > 0.3 ? "255,255,255" : h > 0.022 ? (colors[row.top[i]] ?? NEUTRAL) : NEUTRAL;
-          if (c !== last) {
-            x.fillStyle = `rgb(${c})`;
-            last = c;
-          }
-          x.globalAlpha = Math.min(1, 0.2 + h * 1.9 + ls[i] * 0.5);
-          const s = h > 0.1 || ls[i] > 0.75 ? 2 : 1;
-          x.fillRect(Math.round(xs[i]), Math.round(ys[i]), s, s);
-        }
-        x.globalAlpha = 1;
+        x.lineWidth = 1.15;
+        x.stroke();
+        x.lineWidth = 1;
       }
 
-      hand();
       put(0, 0, 0);
       x.fillStyle = `rgb(${ACCENT})`;
       x.beginPath();
-      x.arc(ox, oy, 3 * S, 0, 7);
+      x.arc(ox, oy, 2.5 * S, 0, 7);
       x.fill();
 
       // A pin on every summit, far ones first.
@@ -353,24 +344,27 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
         put(Math.cos(p.ang) * PLACE, Math.sin(p.ang) * PLACE, p.h);
         const px = Math.round(ox);
         const py = Math.round(oy);
-        const top = py - Math.round(20 * S);
-        x.strokeStyle = `rgba(${c},.8)`;
+        const top = py - Math.round(24 * S);
+        const stem = x.createLinearGradient(0, top, 0, py);
+        stem.addColorStop(0, "rgba(255,255,255,.1)");
+        stem.addColorStop(1, "rgba(255,255,255,.9)");
+        x.strokeStyle = stem;
         x.beginPath();
         x.moveTo(px + 0.5, py);
         x.lineTo(px + 0.5, top);
         x.stroke();
+        x.fillStyle = `rgba(${c},${(0.28 + p.lit * 0.3).toFixed(3)})`;
+        x.beginPath();
+        x.arc(px + 0.5, py, (7 + p.lit * 5) * S, 0, 7);
+        x.fill();
         x.fillStyle = "#fff";
         x.beginPath();
-        x.arc(px + 0.5, py, 2.5 * S + p.lit * 1.5, 0, 7);
+        x.arc(px + 0.5, py, 2.6 * S, 0, 7);
         x.fill();
-        x.strokeStyle = `rgba(${c},${(0.35 + p.lit * 0.65).toFixed(3)})`;
-        x.beginPath();
-        x.arc(px + 0.5, py, (6 + (1 - p.lit) * 3) * S, 0, 7);
-        x.stroke();
 
         const small = W < 480;
-        const name = `600 ${Math.round((small ? 13 : 15.5) * S)}px ${sans}`;
-        const sub = `500 ${Math.round((small ? 12 : 13) * S)}px ${sans}`;
+        const name = `600 ${Math.round((small ? 13 : 16.5) * S)}px ${sans}`;
+        const sub = `500 ${Math.round((small ? 12 : 13.5) * S)}px ${sans}`;
         const pct = p.t.change == null ? "" : `${p.t.change >= 0 ? "+" : ""}${p.t.change.toFixed(2)}%`;
         const second = st.live.has(p.t.ticker) ? "Play live" : p.t.note;
         x.textAlign = "left";
@@ -379,29 +373,38 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
         x.font = sub;
         const pw = small ? 0 : x.measureText(pct).width + 7;
         const sw = x.measureText(small ? pct : second).width;
-        const line = Math.round(17 * S);
+        const line = Math.round(18 * S);
         const tw = Math.max(nw + pw, sw);
         const lx = Math.round(Math.max(4, Math.min(W - tw - 4, px - tw / 2)));
         const base = top - 7 - (small || second ? line : 0);
         st.spots.push({ ticker: p.t.ticker, x: px, y: py, w: tw + 14, top: base - line });
-        // A soft plate keeps ridges from running through the words. The charted name gets a solid one.
-        x.fillStyle = on ? "#272b34" : "rgba(5,5,6,.72)";
-        x.beginPath();
-        x.roundRect(lx - 7, base - line + 1, tw + 14, (small || second ? line * 2 : line) + 6, 6);
-        x.fill();
-        x.font = name;
-        x.fillStyle = "#fff";
-        x.fillText(p.t.ticker, lx, base);
-        x.font = sub;
-        x.fillStyle = `rgb(${(p.t.change ?? 0) >= 0 ? UP : DN})`;
-        if (small) x.fillText(pct, lx, base + line);
+        // The charted name sits on a solid plate. The rest get a dark halo, so ridges never run through the words.
+        if (on) {
+          x.fillStyle = "#222838";
+          x.beginPath();
+          x.roundRect(lx - 9, base - line, tw + 18, (small || second ? line * 2 : line) + 9, 8);
+          x.fill();
+        }
+        const say = (text: string, font: string, color: string, tx: number, ty: number) => {
+          x.font = font;
+          if (!on) {
+            x.strokeStyle = "rgba(7,9,14,.82)";
+            x.lineWidth = 5;
+            x.strokeText(text, tx, ty);
+            x.lineWidth = 1;
+          }
+          x.fillStyle = color;
+          x.fillText(text, tx, ty);
+        };
+        const way = `rgb(${(p.t.change ?? 0) >= 0 ? UP : DN})`;
+        say(p.t.ticker, name, "#fff", lx, base);
+        if (small) say(pct, sub, way, lx, base + line);
         else {
-          x.fillText(pct, lx + nw + 7, base);
-          x.fillStyle = second === "Play live" ? `rgb(${ACCENT})` : "#aab0bc";
-          x.fillText(second, lx, base + line);
+          say(pct, sub, way, lx + nw + 7, base);
+          say(second, sub, second === "Play live" ? `rgb(${ACCENT})` : "#aeb7c9", lx, base + line);
         }
       }
-      if (!reduce) ang += 0.011;
+      if (!reduce) ang += 0.008;
     };
 
     fit();
@@ -427,7 +430,7 @@ export function FlowRadar({ peaks: tickers, live, latest, picked, onPick }: { pe
       frame();
       // A slow computer gets a coarser grid, not a choppy one.
       cost = cost * 0.96 + (performance.now() - began) * 0.04;
-      if (cost > 9 && grain > 0.6 && t > 90) {
+      if (cost > 10 && grain > 0.6 && t > 90) {
         grain -= 0.2;
         cost = 0;
       }

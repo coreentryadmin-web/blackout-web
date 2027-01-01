@@ -369,7 +369,10 @@ export function NightHawkCommand() {
                   <i className="nhc-b-flat" />
                   No clear side
                 </span>
-                <span>Bars underneath: money in big option trades, bullish up, bearish down</span>
+                <span>Bars: big option money, bullish up, bearish down</span>
+                <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">
+                  Charts by TradingView
+                </a>
               </p>
             </>
           ) : (
