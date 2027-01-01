@@ -60,10 +60,16 @@ async function moveOf(t: string, day: string, prev: string, price: number): Prom
 
 async function nameOf(t: string, day: string, prev: string, today: string): Promise<Omit<TomorrowName, "bull_pct">> {
   const live = day === today && isEtCashRth(new Date());
-  const [before, now] = await Promise.all([
+  const [before, official, now] = await Promise.all([
     keep(`before ${t} ${prev}`, 30 * MIN, async () => {
       const candles = sessionCandles((await within(bars(t, prev), 8_000)) ?? []);
       return candles.length ? candles.map((c) => c[4]) : null;
+    }),
+    // The closing auction can settle a few cents from the last minute bar. The rest of the page shows the official close.
+    keep(`close ${t} ${prev}`, 30 * MIN, async () => {
+      const got = await within(INDEXES.has(t) ? fetchIndexDailyBars(`I:${t}`, prev, prev) : fetchStockDailyBars(t, prev, prev), 6_000);
+      const c = got?.at(-1)?.c;
+      return c && c > 0 ? c : null;
     }),
     day > today
       ? null
@@ -73,7 +79,7 @@ async function nameOf(t: string, day: string, prev: string, today: string): Prom
           return candles.length ? candles : null;
         }),
   ]);
-  const base = before?.at(-1) ?? null;
+  const base = official ?? before?.at(-1) ?? null;
   const move = base ? await keep(`move ${t} ${day}`, 30 * MIN, () => moveOf(t, day, prev, base)) : null;
   const open = now?.[0]?.[0] ?? 0;
   // The first candle's own clock says how far into the day it starts.
@@ -83,7 +89,7 @@ async function nameOf(t: string, day: string, prev: string, today: string): Prom
     base,
     move_pct: move?.move_pct ?? null,
     move_from: move?.move_from ?? null,
-    before: sampleCloses((before ?? []).map((c) => ({ c })), 130),
+    before: [...sampleCloses((before ?? []).map((c) => ({ c })), 130), ...(before && base ? [base] : [])],
     day: (now ?? []).map((c) => [offset + Math.round((c[0] - open) / 60) + 3, c[4]] as [number, number]),
   };
 }

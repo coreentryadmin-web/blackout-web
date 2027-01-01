@@ -1,6 +1,6 @@
 /* Night Hawk: one open surface. Space separates things, not boxes. Color only says which way money leans,
    and the next session is the one loud thing on the page. Type is HELIX's: JetBrains Mono, heavy and wide-set for titles. --u scales the whole desk up on very wide screens. */
-.nhc{--u:1px;--line:rgba(160,178,215,.1);--pan:#07090e;--hover:rgba(160,178,215,.05);--on:rgba(160,178,215,.1);--mut:#7d879b;--soft:#b9c2d3;--hawk:#ff8042;--up:#48cda0;--dn:#ee6b79;width:100%;max-width:3400px;margin:0 auto 40px;padding:6px 12px;border-radius:16px;background:var(--pan);color:#f3f5fa;font-family:var(--font-jetbrains),"JetBrains Mono",ui-monospace,monospace;font-size:calc(14*var(--u));line-height:1.4;font-variant-numeric:tabular-nums}
+.nhc{--u:1px;--line:rgba(160,178,215,.1);--pan:#07090e;--hover:rgba(160,178,215,.05);--on:rgba(160,178,215,.1);--mut:#7d879b;--soft:#b9c2d3;--hawk:#ff8042;--up:#48cda0;--dn:#ee6b79;width:100%;margin:0 0 40px;padding:6px 12px;border-radius:16px;background:var(--pan);color:#f3f5fa;font-family:var(--font-jetbrains),"JetBrains Mono",ui-monospace,monospace;font-size:calc(14*var(--u));line-height:1.4;font-variant-numeric:tabular-nums}
 .nhc *{box-sizing:border-box}
 :where(.nhc) :where(h1,h2,p,ul,dl,dd){margin:0;padding:0;list-style:none}
 :where(.nhc) :where(button){font:inherit;color:inherit;letter-spacing:inherit;border:0;background:none;text-align:left;cursor:pointer}
@@ -150,6 +150,7 @@
 .nhc .nhc-foot b{font-weight:500;color:var(--soft)}
 
 @media (min-width:2200px){.nhc{--u:1.16px;padding-inline:28px}}
+@media (min-width:3500px){.nhc{--u:1.45px}}
 @media (max-width:760px){
 .nhc .nhc-tm header{padding-inline:10px}.nhc .nhc-tm h2{font-size:46px}.nhc .nhc-tm header p{font-size:13.5px}.nhc .nhc-tm dl{margin-left:0;gap:8px 22px}.nhc .nhc-tm dd{font-size:15.5px}.nhc .nhc-tm-stage{height:440px;margin-inline:-4px}
 .nhc .nhc-quote dl{margin-left:0;width:100%}.nhc .nhc-flag:nth-child(n+4){display:none}

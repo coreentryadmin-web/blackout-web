@@ -238,6 +238,9 @@ export function NightHawkCommand() {
   const onRadar = names.find((n) => n.ticker === ticker) ?? null;
   const { data: other, error: noChart } = useSWR<RadarTicker>(ticker && radar && !onRadar ? `/api/market/nighthawk/scan?t=${ticker}` : null, getChart, { refreshInterval: 15_000 });
   const t = onRadar ?? (other?.ticker === ticker ? other : null);
+  // One bullish number per name: the whole session's, the same one the scan and the next-session tiles use.
+  const scanned = t ? market.find((n) => n.ticker === t.ticker) : undefined;
+  const share = scanned ? bullShare(scanned) : (t?.bull_pct ?? null);
   const pick = (x: string) => {
     if (known(rooted(x))) setChosen(rooted(x));
   };
@@ -324,11 +327,11 @@ export function NightHawkCommand() {
                 ) : null}
                 <div className="nhc-lean">
                   <p>
-                    <span>{t.bull_pct == null ? "No clear side" : `${t.bull_pct}% bullish`}</span>
+                    <span>{share == null ? "No clear side" : share >= 50 ? `${share}% bullish` : `${100 - share}% bearish`}</span>
                     <span>{t.pace > 0 ? `${money(t.pace)} an hour` : ""}</span>
                   </p>
                   <div>
-                    <i style={{ width: `${t.bull_pct ?? 0}%` }} />
+                    <i style={{ width: `${share ?? 0}%` }} />
                   </div>
                 </div>
               </header>

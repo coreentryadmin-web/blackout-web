@@ -5,7 +5,6 @@
 import useSWR from "swr";
 import { fetchNightHawkEdition } from "@/lib/api";
 import { useLegacyOptionMarks } from "@/features/nighthawk/command-deck/use-legacy-option-marks";
-import { parseOptionsContract } from "@/features/nighthawk/lib/option-contract-parse";
 import { publishedAtRef, resolveLegacyPlayOcc } from "@/features/nighthawk/lib/legacy-play-contract";
 import type { NightHawkEdition, PlaybookPlay } from "@/features/nighthawk/lib/types";
 
