@@ -53,8 +53,8 @@
 /* radar */
 .nhc .nhc-a-radar{border:0;background:none;box-shadow:none;overflow:visible}
 .nhc .nhc-a-radar .nhc-ph{position:absolute;z-index:1;inset:0 0 auto;padding-inline:8px}
-.nhc .nhc-a-radar .nhc-ph span{flex-basis:100%;max-width:15ch}
-.nhc .nhc-rwrap{position:relative;width:100%;height:clamp(340px,50vw,900px)}
+.nhc .nhc-a-radar .nhc-ph span{flex-basis:100%;max-width:18ch}
+.nhc .nhc-rwrap{position:relative;width:100%;height:clamp(340px,42vw,940px)}
 .nhc .nhc-radar{position:absolute;top:0;left:0}
 .nhc .nhc-legend{position:absolute;left:8px;bottom:8px;display:grid;gap:5px;font-size:13px;color:var(--mut)}
 .nhc .nhc-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:9px;vertical-align:1px}
@@ -158,7 +158,7 @@
 .nhc .nhc-nums{padding-left:0;border-left:0;gap:8px 24px;width:100%}
 .nhc .nhc-clock{margin-left:0}.nhc .nhc-sess{display:none}
 .nhc .nhc-a-radar .nhc-ph{position:static;padding-bottom:12px}.nhc .nhc-a-radar .nhc-ph span{max-width:none}
-.nhc .nhc-legend{position:static;display:flex;gap:16px;padding:4px 8px}.nhc .nhc-rwrap{height:auto;padding-top:calc(100vw - 40px)}
+.nhc .nhc-legend{position:static;display:flex;gap:16px;padding:4px 8px}.nhc .nhc-rwrap{height:auto;padding-top:80vw}
 .nhc .nhc-ph,.nhc .nhc-tabs,.nhc .nhc-det{padding-inline:18px}.nhc .nhc-feed,.nhc .nhc-run-list,.nhc .nhc-run-cap,.nhc .nhc-rh-foot{padding-inline:18px}.nhc .nhc-run-rec{margin-inline:18px}
 .nhc .nhc-plays{padding-inline:6px}.nhc .nhc-tabs{column-gap:15px}.nhc .ntp{padding-inline:18px}
 .nhc .nhc-sig{grid-template-columns:7px minmax(0,1.4fr) minmax(0,.8fr) 70px}.nhc .nhc-sig span,.nhc .nhc-sig em{display:none}

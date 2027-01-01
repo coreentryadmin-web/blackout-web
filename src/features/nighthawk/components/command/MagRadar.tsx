@@ -6,32 +6,32 @@ import type { RadarSignal, RadarTicker } from "@/lib/nighthawk/radar-build";
 const ACCENT = "255,122,61";
 const UP = "61,214,140";
 const DN = "255,107,107";
-const NEUTRAL = "214,218,226";
+const NEUTRAL = "205,211,222";
+const TAU = Math.PI * 2;
+/** What the page behind the canvas looks like. Ridges are filled with it so near ones hide far ones. */
+const GROUND = "#050506";
 
-type Blip = { t: RadarTicker; ang: number; lit: number; fire: number };
+type Peak = { t: RadarTicker; ang: number; h: number; lit: number };
+type Wave = { ix: number; k: number };
+
+const perHour = (n: number) => (n >= 1e6 ? `$${Math.round(n / 1e6)}M/hr` : `$${Math.max(1, Math.round(n / 1e3))}K/hr`);
 
 /**
- * Canvas radar for the Mag 7 + SPX: a field of fine dots that lights up around each name. Distance
- * from the center is how fast options money is hitting it (rim = fastest), the size of its glow says
- * the same, and color is the flow bias. Names with a live Night Hawk play turn orange, and each new
- * print sends a ring out from its name.
+ * The Mag 7 + SPX as a living landscape. Each name is a mountain: its height is how fast options
+ * money is hitting it, its color which way that money leans. A hand sweeps the ground and climbs
+ * over whatever is in its way, and each new print sends a wave out from its name. Names with a live
+ * Night Hawk play turn orange. Drawn on a plain 2D canvas, so it needs no graphics library.
  */
 export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; live: Set<string>; latest: RadarSignal | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const state = useRef<{ blips: Map<string, Blip>; ripples: { x: number; y: number; k: number; c: string }[]; live: Set<string>; lastSig: string }>({
-    blips: new Map(),
-    ripples: [],
-    live: new Set(),
-    lastSig: "",
-  });
+  const state = useRef<{ peaks: Peak[]; waves: Wave[]; live: Set<string>; lastSig: string }>({ peaks: [], waves: [], live: new Set(), lastSig: "" });
 
-  // Keep blips in sync with the latest data without restarting the animation.
+  // Keep the peaks in sync with the latest data without restarting the animation.
   useEffect(() => {
     const st = state.current;
-    tickers.forEach((t, i) => {
-      const b = st.blips.get(t.ticker);
-      if (b) b.t = t;
-      else st.blips.set(t.ticker, { t, ang: -Math.PI / 2 + (i * Math.PI * 2) / Math.max(1, tickers.length), lit: 0, fire: 0 });
+    st.peaks = tickers.map((t, i) => {
+      const had = st.peaks.find((p) => p.t.ticker === t.ticker);
+      return { t, ang: -Math.PI / 2 + ((i + 0.5) * TAU) / Math.max(1, tickers.length), h: had?.h ?? 0, lit: had?.lit ?? 0 };
     });
     st.live = live;
   }, [tickers, live]);
@@ -41,8 +41,8 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     const k = `${latest.at}${latest.ticker}${latest.strike}`;
     const st = state.current;
     if (st.lastSig && st.lastSig !== k) {
-      const b = st.blips.get(latest.ticker);
-      if (b) b.fire = 1;
+      const ix = st.peaks.findIndex((p) => p.t.ticker === latest.ticker);
+      if (ix >= 0 && st.waves.length < 4) st.waves.push({ ix, k: 0 });
     }
     st.lastSig = k;
   }, [latest]);
@@ -52,17 +52,30 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     const x = cv?.getContext("2d");
     if (!cv || !x) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const box = cv.parentElement ?? cv;
+    const st = state.current;
+    const sans = `${getComputedStyle(cv).fontFamily || "Inter"}, system-ui, sans-serif`;
     let W = 0;
     let H = 0;
     let cx = 0;
     let cy = 0;
-    let Rr = 0;
-    const box = cv.parentElement ?? cv;
+    let R = 0;
     let S = 1;
-    // One drawn pixel has to land on exactly one screen pixel. The panel's own size and position are
-    // fractions, and stretching the drawing to fit them is what made the labels look soft.
+
+    // The ground is a grid of points kept in rows, back to front. Each point knows how much every
+    // name lifts it, so a mountain can grow or sink without working the grid out again.
+    type Row = { gy: number; gx: number[]; pull: Float32Array[]; top: number[]; ang: number[]; r: number[] };
+    let rows: Row[] = [];
+    let made = "";
+    let grain = 1;
+    let cost = 0;
+    const PLACE = 0.63;
+    const WIDE = 0.115;
+
+    // One drawn pixel has to land on exactly one screen pixel, or everything looks soft. The panel's
+    // own size and position are fractions.
     const fit = () => {
-      const D = Math.min(window.devicePixelRatio || 1, 3);
+      const D = Math.min(window.devicePixelRatio || 1, 2);
       const r = box.getBoundingClientRect();
       cv.width = Math.floor(r.width * D);
       cv.height = Math.floor(r.height * D);
@@ -73,246 +86,345 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       const left = r.left + box.clientLeft;
       cv.style.left = `${Math.ceil(left * D) / D - left}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
-      cx = Math.round(W / 2) + 0.5;
-      cy = Math.round(H / 2) + 0.5;
-      // Text grows with the dial, so it stays in proportion on a big screen.
-      S = Math.max(1, Math.min(1.25, Math.min(W, H) / 620));
-      Rr = Math.round(Math.min(W, H) / 2 - 20);
+      R = Math.round(Math.min(W * 0.45, (H - 84) / 1.66));
+      S = Math.max(0.8, Math.min(1.15, R / 400));
+      cx = Math.round(W / 2);
+      cy = Math.round(H - R * 0.87 - 14);
+      made = "";
     };
-    // A dark edge keeps the dots from running through the words.
-    const say = (text: string, px: number, py: number, font: string, color: string) => {
-      x.font = font;
-      x.lineJoin = "round";
-      x.lineWidth = 5;
-      x.strokeStyle = "rgba(8,9,10,.9)";
-      x.strokeText(text, Math.round(px), Math.round(py));
-      x.fillStyle = color;
-      x.fillText(text, Math.round(px), Math.round(py));
-      x.lineWidth = 1;
-    };
-    const sans = `${getComputedStyle(cv).fontFamily || "Inter"}, system-ui, sans-serif`;
-    const st = state.current;
-    const spot = (b: Blip) => {
-      const r = Rr * (0.3 + b.t.heat * 0.58);
-      return { px: Math.round(cx + Math.cos(b.ang) * r), py: Math.round(cy + Math.sin(b.ang) * r) };
-    };
-    const colorOf = (b: Blip) => (st.live.has(b.t.ticker) ? ACCENT : b.t.bias === "bull" ? UP : b.t.bias === "bear" ? DN : NEUTRAL);
 
-    // Every dot belongs to the name that lights it most. Worked out only when something moved.
-    type Dot = { x: number; y: number; a: number; r: number; glow: number; c: string };
-    let dots: Dot[] = [];
-    let made = "";
-    const still = document.createElement("canvas");
-    const field = () => {
-      const blips = [...st.blips.values()].map((b) => ({ ...spot(b), c: colorOf(b), s: (34 + b.t.heat * 62) * S }));
-      const sig = `${cv.width}x${cv.height}|${blips.map((b) => `${b.px},${b.py},${b.c},${b.s | 0}`).join("|")}`;
-      if (sig === made) return;
-      made = sig;
-      dots = [];
-      // Leave clear space where the words go.
-      const words = [...st.blips.values()].map((b) => {
-        const { px, py } = spot(b);
-        if (Math.sin(b.ang) > 0.9) return [px - 36 * S, py + 12 * S, px + 36 * S, py + 50 * S];
-        const right = Math.cos(b.ang) >= -0.01;
-        const h = st.live.has(b.t.ticker) ? 36 : 21;
-        return right ? [px, py - 17 * S, px + 74 * S, py + h * S] : [px - 74 * S, py - 17 * S, px, py + h * S];
-      });
-      const step = Math.round(8 * S);
-      const n = Math.floor((Rr - 8) / step);
-      for (let gy = -n; gy <= n; gy++) {
-        for (let gx = -n; gx <= n; gx++) {
-          const dx = gx * step;
-          const dy = gy * step;
-          const r = Math.hypot(dx, dy);
-          if (r > Rr - 10 || r < 20 * S) continue;
-          const px = Math.round(cx + dx);
-          const py = Math.round(cy + dy);
-          if (words.some(([l, t, rt, bt]) => px > l && px < rt && py > t && py < bt)) continue;
-          let glow = 0;
-          let col = NEUTRAL;
-          for (const b of blips) {
-            const d = ((px - b.px) ** 2 + (py - b.py) ** 2) / (2 * b.s * b.s);
-            const g = d > 6 ? 0 : Math.exp(-d);
-            if (g > glow) {
-              glow = g;
-              col = b.c;
-            }
-          }
-          dots.push({ x: px, y: py, a: Math.atan2(dy, dx), r: r / Rr, glow, c: glow > 0.06 ? col : NEUTRAL });
+    const build = () => {
+      const key = `${W}x${H}x${st.peaks.length}x${grain}`;
+      if (key === made || R <= 0) return;
+      made = key;
+      rows = [];
+      const step = 1 / Math.round(Math.max(22, Math.min(46, R / 11.5) * grain));
+      const n = Math.floor(0.985 / step);
+      for (let j = -n; j <= n; j++) {
+        const row: Row = { gy: j * step, gx: [], pull: [], top: [], ang: [], r: [] };
+        for (let i = -n; i <= n; i++) {
+          const px = i * step;
+          const r = Math.hypot(px, row.gy);
+          if (r > 0.985) continue;
+          const pull = new Float32Array(st.peaks.length);
+          let top = 0;
+          st.peaks.forEach((p, k) => {
+            const d = ((px - Math.cos(p.ang) * PLACE) ** 2 + (row.gy - Math.sin(p.ang) * PLACE) ** 2) / (2 * WIDE * WIDE);
+            pull[k] = d > 7 ? 0 : Math.exp(-d);
+            if (pull[k] > (pull[top] ?? 0)) top = k;
+          });
+          row.gx.push(px);
+          row.pull.push(pull);
+          row.top.push(top);
+          row.ang.push(Math.atan2(row.gy, px));
+          row.r.push(r);
         }
+        if (row.gx.length > 1) rows.push(row);
       }
-      dots.sort((p, q) => (p.c < q.c ? -1 : p.c > q.c ? 1 : 0));
-
-      const D = cv.width / W;
-      still.width = cv.width;
-      still.height = cv.height;
-      const s = still.getContext("2d");
-      if (!s) return;
-      s.setTransform(D, 0, 0, D, 0, 0);
-      for (const d of dots) {
-        s.fillStyle = `rgba(${d.c},${Math.min(1, 0.13 + d.glow * 0.6).toFixed(3)})`;
-        const size = d.glow > 0.55 ? 3 : d.glow > 0.16 ? 2 : 1;
-        s.fillRect(d.x, d.y, size, size);
-      }
-      s.strokeStyle = "rgba(255,255,255,.075)";
-      for (let i = 1; i <= 3; i++) {
-        s.beginPath();
-        s.arc(cx, cy, (Rr * i) / 4, 0, 7);
-        s.stroke();
-      }
-      for (let i = 0; i < 240; i++) tick(s, i, `rgba(255,255,255,${i % 20 === 0 ? 0.7 : i % 5 === 0 ? 0.34 : 0.17})`);
     };
-    const tick = (g: CanvasRenderingContext2D, i: number, color: string) => {
-      const a = (i / 240) * 6.28319;
-      const l = i % 20 === 0 ? 13 : i % 5 === 0 ? 8 : 5;
-      g.strokeStyle = color;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * Rr, cy + Math.sin(a) * Rr);
-      g.lineTo(cx + Math.cos(a) * (Rr + l), cy + Math.sin(a) * (Rr + l));
-      g.stroke();
+
+    // Camera: looking down at the dial from an angle, leaning a little toward the pointer.
+    let yaw = 0;
+    let tilt = 1.0;
+    let aimX = 0;
+    let aimY = 0;
+    let ang = -2.2;
+    let t = 0;
+    let sy = 0;
+    let cyw = 1;
+    let st1 = 0;
+    let ct1 = 1;
+    const aim = () => {
+      const wantYaw = aimX * 0.3 + (reduce ? 0 : Math.sin(t * 0.004) * 0.1);
+      const wantTilt = 1.0 + aimY * 0.12;
+      yaw += (wantYaw - yaw) * 0.05;
+      tilt += (wantTilt - tilt) * 0.05;
+      sy = Math.sin(yaw);
+      cyw = Math.cos(yaw);
+      st1 = Math.sin(tilt);
+      ct1 = Math.cos(tilt);
+    };
+    let ox = 0;
+    let oy = 0;
+    /** Ground point (in dial radii) and height (in dial radii) to a screen point, left in ox and oy. */
+    const put = (gx: number, gy: number, h: number) => {
+      const X = gx * cyw - gy * sy;
+      const Y = gx * sy + gy * cyw;
+      const k = 2.9 / (2.9 - Y * st1 - h * ct1);
+      ox = cx + X * k * R;
+      oy = cy + (Y * ct1 - h * st1) * k * R;
     };
     const behind = (a: number) => {
-      const d = (ang - a) % 6.28319;
-      return d < 0 ? d + 6.28319 : d;
+      const d = (ang - a) % TAU;
+      return d < 0 ? d + TAU : d;
+    };
+    const colorOf = (p: Peak) => (st.live.has(p.t.ticker) ? ACCENT : p.t.bias === "bull" ? UP : p.t.bias === "bear" ? DN : NEUTRAL);
+    const liftAt = (gx: number, gy: number) => {
+      let h = 0;
+      for (const p of st.peaks) {
+        const d = ((gx - Math.cos(p.ang) * PLACE) ** 2 + (gy - Math.sin(p.ang) * PLACE) ** 2) / (2 * WIDE * WIDE);
+        if (d < 7) h += Math.exp(-d) * p.h;
+      }
+      return h;
+    };
+
+    const ring = (r: number, color: string, width = 1) => {
+      x.strokeStyle = color;
+      x.lineWidth = width;
+      x.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        put(Math.cos((i / 120) * TAU) * r, Math.sin((i / 120) * TAU) * r, 0);
+        if (i) x.lineTo(ox, oy);
+        else x.moveTo(ox, oy);
+      }
+      x.stroke();
+      x.lineWidth = 1;
+    };
+
+    /** The sweep, drawn along the ground so it climbs the mountains. */
+    const hand = () => {
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+      for (const [width, alpha] of [
+        [7, 0.16],
+        [1.75, 1],
+      ]) {
+        x.beginPath();
+        for (let i = 0; i <= 60; i++) {
+          const r = (i / 60) * 0.985;
+          put(c * r, s * r, liftAt(c * r, s * r) + 0.004);
+          if (i) x.lineTo(ox, oy);
+          else x.moveTo(ox, oy);
+        }
+        const ex = ox;
+        const ey = oy;
+        put(0, 0, 0);
+        const g = x.createLinearGradient(ox, oy, ex, ey);
+        g.addColorStop(0, `rgba(${ACCENT},0)`);
+        g.addColorStop(0.4, `rgba(${ACCENT},${0.55 * alpha})`);
+        g.addColorStop(1, `rgba(255,205,175,${alpha})`);
+        x.strokeStyle = g;
+        x.lineWidth = width;
+        x.lineJoin = "round";
+        x.stroke();
+      }
+      x.lineWidth = 1;
+    };
+
+    const frame = () => {
+      if (!reduce) t++;
+      aim();
+      build();
+      x.clearRect(0, 0, W, H);
+      if (R <= 0) return;
+      for (const p of st.peaks) {
+        const want = p.t.prints === 0 ? 0.03 : 0.07 + p.t.heat * 0.52;
+        p.h += (want - p.h) * (reduce ? 1 : 0.035);
+        if (behind(p.ang) < 0.05) p.lit = 1;
+        p.lit *= 0.982;
+      }
+      for (let i = st.waves.length - 1; i >= 0; i--) {
+        st.waves[i].k += 0.009;
+        if (st.waves[i].k > 1) st.waves.splice(i, 1);
+      }
+
+      // Light pooled on the ground under each mountain.
+      for (const p of st.peaks) {
+        put(Math.cos(p.ang) * PLACE, Math.sin(p.ang) * PLACE, p.h * 0.3);
+        const rr = R * (0.2 + p.h * 0.5);
+        const g = x.createRadialGradient(ox, oy, 0, ox, oy, rr);
+        g.addColorStop(0, `rgba(${colorOf(p)},${(0.13 + p.h * 0.24 + p.lit * 0.1).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${colorOf(p)},0)`);
+        x.fillStyle = g;
+        x.fillRect(ox - rr, oy - rr, rr * 2, rr * 2);
+      }
+
+      ring(1.0, "rgba(255,255,255,.16)");
+      for (let i = 0; i < 240; i++) {
+        const a = (i / 240) * TAU;
+        const near = Math.max(0, 1 - behind(a) / 0.6);
+        const l = i % 20 === 0 ? 0.05 : i % 5 === 0 ? 0.03 : 0.017;
+        x.strokeStyle = near > 0 ? `rgba(${ACCENT},${(0.25 + near * 0.75).toFixed(3)})` : `rgba(255,255,255,${i % 20 === 0 ? 0.7 : i % 5 === 0 ? 0.34 : 0.17})`;
+        put(Math.cos(a) * 1.018, Math.sin(a) * 1.018, 0);
+        x.beginPath();
+        x.moveTo(ox, oy);
+        put(Math.cos(a) * (1.018 + l), Math.sin(a) * (1.018 + l), 0);
+        x.lineTo(ox, oy);
+        x.stroke();
+      }
+
+      const colors = st.peaks.map(colorOf);
+      const centers = st.waves.map((w) => ({ gx: Math.cos(st.peaks[w.ix]?.ang ?? 0) * PLACE, gy: Math.sin(st.peaks[w.ix]?.ang ?? 0) * PLACE, r: w.k * 0.9, a: 1 - w.k }));
+      const xs: number[] = [];
+      const ys: number[] = [];
+      const hs: number[] = [];
+      const ls: number[] = [];
+      for (const row of rows) {
+        const n = row.gx.length;
+        for (let i = 0; i < n; i++) {
+          let h = 0;
+          const pull = row.pull[i];
+          for (let k = 0; k < pull.length; k++) h += pull[k] * st.peaks[k].h;
+          const wake = 1 - behind(row.ang[i]) / 1.7;
+          let light = wake > 0 ? wake * wake : 0;
+          for (const w of centers) {
+            const d = Math.abs(Math.hypot(row.gx[i] - w.gx, row.gy - w.gy) - w.r);
+            if (d < 0.05) {
+              const up = (1 - d / 0.05) * w.a;
+              h += up * 0.045;
+              light = Math.max(light, up);
+            }
+          }
+          // A slow swell keeps the plain from ever looking frozen.
+          h += Math.sin(row.r[i] * 16 - t * 0.02) * 0.0035;
+          put(row.gx[i], row.gy, h);
+          xs[i] = ox;
+          ys[i] = oy;
+          hs[i] = h;
+          ls[i] = light;
+        }
+        // Hide what is behind this ridge, then draw its line.
+        x.beginPath();
+        x.moveTo(xs[0], ys[0]);
+        for (let i = 1; i < n; i++) x.lineTo(xs[i], ys[i]);
+        put(row.gx[n - 1], row.gy, 0);
+        x.lineTo(ox, oy + 2);
+        put(row.gx[0], row.gy, 0);
+        x.lineTo(ox, oy + 2);
+        x.closePath();
+        x.globalAlpha = 0.72;
+        x.fillStyle = GROUND;
+        x.fill();
+        x.globalAlpha = 1;
+        // Only the parts that rise get a line; the plain stays a field of points.
+        let style = "";
+        for (let i = 1; i < n; i++) {
+          const h = (hs[i] + hs[i - 1]) / 2;
+          if (h < 0.016) {
+            if (style) x.stroke();
+            style = "";
+            continue;
+          }
+          const near = row.pull[i][row.top[i]];
+          // Rounded, so neighbours share a style and go down in one stroke.
+          const a = Math.round(Math.min(1, 0.1 + near * 0.5 + h * 0.5 + ls[i] * 0.35) * 12) / 12;
+          const next = `rgba(${colors[row.top[i]] ?? NEUTRAL},${a.toFixed(2)})`;
+          if (next !== style) {
+            if (style) x.stroke();
+            style = next;
+            x.strokeStyle = next;
+            x.beginPath();
+            x.moveTo(xs[i - 1], ys[i - 1]);
+          }
+          x.lineTo(xs[i], ys[i]);
+        }
+        if (style) x.stroke();
+        let last = "";
+        for (let i = 0; i < n; i++) {
+          const h = hs[i];
+          const c = h > 0.3 ? "255,255,255" : h > 0.022 ? (colors[row.top[i]] ?? NEUTRAL) : NEUTRAL;
+          if (c !== last) {
+            x.fillStyle = `rgb(${c})`;
+            last = c;
+          }
+          x.globalAlpha = Math.min(1, 0.2 + h * 1.9 + ls[i] * 0.5);
+          const s = h > 0.1 || ls[i] > 0.75 ? 2 : 1;
+          x.fillRect(Math.round(xs[i]), Math.round(ys[i]), s, s);
+        }
+        x.globalAlpha = 1;
+      }
+
+      hand();
+      put(0, 0, 0);
+      x.fillStyle = `rgb(${ACCENT})`;
+      x.beginPath();
+      x.arc(ox, oy, 3 * S, 0, 7);
+      x.fill();
+
+      // A pin on every summit, far ones first.
+      const pins = [...st.peaks].sort((a, b) => Math.sin(a.ang + yaw) - Math.sin(b.ang + yaw));
+      for (const p of pins) {
+        const c = colorOf(p);
+        put(Math.cos(p.ang) * PLACE, Math.sin(p.ang) * PLACE, p.h);
+        const px = Math.round(ox);
+        const py = Math.round(oy);
+        const top = py - Math.round(20 * S);
+        x.strokeStyle = `rgba(${c},.8)`;
+        x.beginPath();
+        x.moveTo(px + 0.5, py);
+        x.lineTo(px + 0.5, top);
+        x.stroke();
+        x.fillStyle = "#fff";
+        x.beginPath();
+        x.arc(px + 0.5, py, 2.5 * S + p.lit * 1.5, 0, 7);
+        x.fill();
+        x.strokeStyle = `rgba(${c},${(0.35 + p.lit * 0.65).toFixed(3)})`;
+        x.beginPath();
+        x.arc(px + 0.5, py, (6 + (1 - p.lit) * 3) * S, 0, 7);
+        x.stroke();
+
+        const small = W < 560;
+        const name = `600 ${Math.round((small ? 13 : 15.5) * S)}px ${sans}`;
+        const sub = `500 ${Math.round((small ? 12 : 13) * S)}px ${sans}`;
+        const pct = p.t.change_pct == null ? "" : `${p.t.change_pct >= 0 ? "+" : ""}${p.t.change_pct.toFixed(2)}%`;
+        const second = st.live.has(p.t.ticker) ? "Play live" : p.t.pace > 0 ? perHour(p.t.pace) : "";
+        x.textAlign = "left";
+        x.font = name;
+        const nw = x.measureText(p.t.ticker).width;
+        x.font = sub;
+        const pw = small ? 0 : x.measureText(pct).width + 7;
+        const sw = x.measureText(small ? pct : second).width;
+        const line = Math.round(17 * S);
+        const tw = Math.max(nw + pw, sw);
+        const lx = Math.round(Math.max(4, Math.min(W - tw - 4, px - tw / 2)));
+        const base = top - 7 - (small || second ? line : 0);
+        // A soft plate keeps ridges from running through the words.
+        x.fillStyle = "rgba(5,5,6,.72)";
+        x.beginPath();
+        x.roundRect(lx - 7, base - line + 1, tw + 14, (small || second ? line * 2 : line) + 6, 6);
+        x.fill();
+        x.font = name;
+        x.fillStyle = "#fff";
+        x.fillText(p.t.ticker, lx, base);
+        x.font = sub;
+        x.fillStyle = `rgb(${(p.t.change_pct ?? 0) >= 0 ? UP : DN})`;
+        if (small) x.fillText(pct, lx, base + line);
+        else {
+          x.fillText(pct, lx + nw + 7, base);
+          x.fillStyle = second === "Play live" ? `rgb(${ACCENT})` : "#aab0bc";
+          x.fillText(second, lx, base + line);
+        }
+      }
+      if (!reduce) ang += 0.011;
     };
 
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(box);
-    let ang = -Math.PI / 2;
-
-    const frame = () => {
-      x.clearRect(0, 0, W, H);
-      if (Rr <= 0) return;
-      field();
-
-      x.save();
-      x.beginPath();
-      x.arc(cx, cy, Rr, 0, 7);
-      x.clip();
-      for (const b of st.blips.values()) {
-        const { px, py } = spot(b);
-        const c = colorOf(b);
-        const r = (70 + b.t.heat * 120) * S;
-        const g = x.createRadialGradient(px, py, 0, px, py, r);
-        g.addColorStop(0, `rgba(${c},${(0.15 + 0.13 * Math.max(b.lit, b.fire)).toFixed(3)})`);
-        g.addColorStop(0.5, `rgba(${c},.045)`);
-        g.addColorStop(1, `rgba(${c},0)`);
-        x.fillStyle = g;
-        x.beginPath();
-        x.arc(px, py, r, 0, 7);
-        x.fill();
-      }
-      x.restore();
-      // The still part of the dial is drawn once. Each frame only adds what the hand just lit.
-      x.drawImage(still, 0, 0, W, H);
-      let last = "";
-      for (const d of dots) {
-        const wake = 1 - behind(d.a) / 1.5;
-        if (wake <= 0.05) continue;
-        if (d.c !== last) {
-          x.fillStyle = `rgb(${d.c})`;
-          last = d.c;
-        }
-        const lit = wake * wake;
-        x.globalAlpha = lit * (0.3 + d.glow * 0.7);
-        const s = d.glow > 0.55 ? 3 : d.glow > 0.16 || lit > 0.75 ? 2 : 1;
-        x.fillRect(d.x, d.y, s, s);
-      }
-      x.globalAlpha = 1;
-      // The bezel warms up as the hand goes by.
-      for (let i = 0; i < 240; i++) {
-        const near = 1 - behind((i / 240) * 6.28319) / 0.5;
-        if (near > 0) tick(x, i, `rgba(${ACCENT},${(0.25 + near * 0.75).toFixed(3)})`);
-      }
-
-      if (typeof x.createConicGradient === "function") {
-        const cg = x.createConicGradient(ang - 1.1, cx, cy);
-        cg.addColorStop(0, `rgba(${ACCENT},0)`);
-        cg.addColorStop(0.175, `rgba(${ACCENT},.17)`);
-        cg.addColorStop(0.1751, `rgba(${ACCENT},0)`);
-        x.fillStyle = cg;
-        x.beginPath();
-        x.arc(cx, cy, Rr, 0, 7);
-        x.fill();
-      }
-      const hx = cx + Math.cos(ang) * Rr;
-      const hy = cy + Math.sin(ang) * Rr;
-      const hand = x.createLinearGradient(cx, cy, hx, hy);
-      hand.addColorStop(0, `rgba(${ACCENT},0)`);
-      hand.addColorStop(0.35, `rgba(${ACCENT},.45)`);
-      hand.addColorStop(1, "rgba(255,214,190,1)");
-      x.strokeStyle = hand;
-      x.lineWidth = 1.5;
-      x.beginPath();
-      x.moveTo(cx, cy);
-      x.lineTo(hx, hy);
-      x.stroke();
-      x.lineWidth = 1;
-      x.strokeStyle = "rgba(255,255,255,.22)";
-      x.beginPath();
-      x.arc(cx, cy, 9 * S, 0, 7);
-      x.stroke();
-      x.fillStyle = `rgb(${ACCENT})`;
-      x.beginPath();
-      x.arc(cx, cy, 2.5 * S, 0, 7);
-      x.fill();
-
-      for (const b of st.blips.values()) {
-        if (behind(b.ang) < 0.05) b.lit = 1;
-        b.lit *= 0.985;
-        const { px, py } = spot(b);
-        const c = colorOf(b);
-        if (b.fire > 0.98) st.ripples.push({ x: px, y: py, k: 0, c });
-        const on = Math.max(b.lit, b.fire);
-        x.fillStyle = "rgba(8,9,10,.85)";
-        x.beginPath();
-        x.arc(px, py, 9 * S, 0, 7);
-        x.fill();
-        x.strokeStyle = `rgba(${c},${(0.45 + on * 0.55).toFixed(3)})`;
-        x.lineWidth = 1.25;
-        x.beginPath();
-        x.arc(px, py, 9 * S, 0, 7);
-        x.stroke();
-        x.fillStyle = `rgb(${c})`;
-        x.beginPath();
-        x.arc(px, py, 3.5 * S, 0, 7);
-        x.fill();
-        x.lineWidth = 1;
-
-        const right = Math.cos(b.ang) >= -0.01;
-        // The name at the bottom gets its label underneath, clear of its neighbours.
-        const under = Math.sin(b.ang) > 0.9;
-        const lx = under ? px : px + (right ? 17 : -17) * S;
-        const ly = under ? py + 29 * S : py;
-        x.textAlign = under ? "center" : right ? "left" : "right";
-        say(b.t.ticker, lx, ly - 2 * S, `600 ${Math.round(15 * S)}px ${sans}`, "#fff");
-        if (b.t.change_pct != null) {
-          const pct = `${b.t.change_pct >= 0 ? "+" : ""}${b.t.change_pct.toFixed(2)}%`;
-          say(pct, lx, ly + 14 * S, `500 ${Math.round(12.5 * S)}px ${sans}`, `rgb(${b.t.change_pct >= 0 ? UP : DN})`);
-        }
-        if (st.live.has(b.t.ticker)) say("Play live", lx, ly + 30 * S, `600 ${Math.round(12 * S)}px ${sans}`, `rgb(${ACCENT})`);
-        b.fire *= 0.97;
-      }
-      for (let i = st.ripples.length - 1; i >= 0; i--) {
-        const r = st.ripples[i];
-        r.k += 0.014;
-        if (r.k > 1) {
-          st.ripples.splice(i, 1);
-          continue;
-        }
-        x.strokeStyle = `rgba(${r.c},${((1 - r.k) * 0.8).toFixed(3)})`;
-        x.beginPath();
-        x.arc(r.x, r.y, (9 + r.k * 70) * S, 0, 7);
-        x.stroke();
-      }
-      if (!reduce) ang += 0.011;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || reduce) return;
+      const r = box.getBoundingClientRect();
+      aimX = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      aimY = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
     };
+    const leave = () => {
+      aimX = 0;
+      aimY = 0;
+    };
+    box.addEventListener("pointermove", move);
+    box.addEventListener("pointerleave", leave);
 
     let raf = 0;
     let visible = true;
     const loop = () => {
+      const began = performance.now();
       frame();
+      // A slow computer gets a coarser grid, not a choppy one.
+      cost = cost * 0.96 + (performance.now() - began) * 0.04;
+      if (cost > 9 && grain > 0.6 && t > 90) {
+        grain -= 0.2;
+        cost = 0;
+      }
       raf = visible && !reduce ? requestAnimationFrame(loop) : 0;
     };
     const io = new IntersectionObserver(([e]) => {
@@ -325,10 +437,19 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     return () => {
       ro.disconnect();
       io.disconnect();
+      box.removeEventListener("pointermove", move);
+      box.removeEventListener("pointerleave", leave);
       cancelAnimationFrame(raf);
       window.clearInterval(slow);
     };
   }, []);
 
-  return <canvas ref={ref} className="nhc-radar" role="img" aria-label="Radar of options flow across the Magnificent 7 and SPX" />;
+  return (
+    <canvas
+      ref={ref}
+      className="nhc-radar"
+      role="img"
+      aria-label={`Landscape of options flow. ${tickers.map((t) => `${t.ticker} ${t.pace > 0 ? perHour(t.pace) : "quiet"}`).join(", ")}`}
+    />
+  );
 }

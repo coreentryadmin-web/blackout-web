@@ -367,7 +367,7 @@ export function NightHawkCommand() {
         <div className="nhc-pan nhc-a-radar">
           <div className="nhc-ph">
             <b>Radar</b>
-            <span>Closer to the rim means faster money</span>
+            <span>Taller means faster money</span>
           </div>
           <div className="nhc-radarbox">
             <div className="nhc-rwrap">
