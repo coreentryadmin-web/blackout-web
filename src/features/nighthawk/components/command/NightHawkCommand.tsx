@@ -176,7 +176,7 @@ export function NightHawkCommand() {
   const { data: scan } = useSWR<ScanPayload>("/api/market/nighthawk/scan", getJson, { refreshInterval: 15_000, keepPreviousData: true });
   const sessionLive = Boolean(board && board.available !== false && board.session?.heat?.state !== "CLOSED");
   const live = useZeroDteLiveMarks(sessionLive);
-  const tonight = useTonight();
+  const { tonight, checking } = useTonight();
   const [chosen, setChosen] = useState<string | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
   const [selKey, setSelKey] = useState<string | null>(null);
@@ -289,7 +289,7 @@ export function NightHawkCommand() {
         </dl>
       </header>
 
-      <TomorrowView tonight={tonight} onPick={pick} />
+      <TomorrowView tonight={tonight} checking={checking} onPick={pick} />
 
       <div className="nhc-main">
         <section className="nhc-pan nhc-a-watch" aria-label="Watchlist">

@@ -593,9 +593,10 @@ function Small({ n, play }: { n: TomorrowName; play: Play | null }) {
 /** The arrival scan plays once per page load. */
 let arrived = false;
 const STEP_MS = 210;
+const HOLD_MS = 10_000;
 
 /** Night Hawk's job in one screen: what it picked for the next session, and how far that day could go. */
-export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onPick: (ticker: string) => void }) {
+export function TomorrowView({ tonight, checking, onPick }: { tonight: Tonight | null; checking: boolean; onPick: (ticker: string) => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const extra = (tonight?.plays ?? []).map(({ p }) => p.ticker).join(",");
   const { data, error } = useSWR<TomorrowPayload>(`/api/market/nighthawk/tomorrow?for=${tonight?.ymd ?? ""}&also=${extra}`, getJson, {
@@ -622,9 +623,10 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
       setStep(99);
       return;
     }
-    const id = setTimeout(() => setStep((v) => v + 1), STEP_MS);
+    // Hold on the last name until the plays are in, so the scan never lands on "no play" by mistake.
+    const id = setTimeout(() => setStep((v) => v + 1), checking && step === total - 1 ? HOLD_MS : STEP_MS);
     return () => clearTimeout(id);
-  }, [total, scanning, step]);
+  }, [total, scanning, step, checking]);
   // Runs in from the far end, so it finishes on the name Night Hawk picked.
   const scan = useMemo(() => (scanning ? names.slice(total - 1 - step).reverse() : null), [scanning, names, total, step]);
   const scene = useMemo<Scene | null>(() => {
@@ -663,7 +665,9 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
   if (won != null) facts.push(["Stock went our way, 90 days", `${won} of ${graded}`]);
   const why = play
     ? play.why
-    : plays.size
+    : checking
+      ? "Night Hawk's plays are slow to load. This updates on its own."
+      : plays.size
       ? `Night Hawk scanned ${n.ticker} and passed.`
       : tonight?.ymd === data.day
         ? `Nothing passed every check for ${day}.`
@@ -675,7 +679,7 @@ export function TomorrowView({ tonight, onPick }: { tonight: Tonight | null; onP
         <div className="nhc-tm-call">
           <CompanyIcon key={head.ticker} ticker={head.ticker} />
           <div>
-            <p>{scanning ? `Scanning ${step + 1} of ${total}` : play ? `Night Hawk's play for ${day}` : `No play for ${day}`}</p>
+            <p>{scanning ? `Scanning ${step + 1} of ${total}` : play ? `Night Hawk's play for ${day}` : checking ? `Loading the play for ${day}` : `No play for ${day}`}</p>
             <h2>
               {head.ticker} {play && !scanning ? <span className={play.up ? "nhc-up" : "nhc-dn"}>{play.up ? "UP" : "DOWN"}</span> : null}
             </h2>
