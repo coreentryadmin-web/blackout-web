@@ -1,4 +1,5 @@
 /** Pure builders for the Night Hawk Mag 7 radar payload. */
+import { isTradingDayEt, previousTradingDayEt } from "@/features/nighthawk/lib/session";
 
 export type RadarFlowRow = {
   ticker: string;
@@ -33,9 +34,11 @@ export type RadarTicker = {
   candles: number[][];
   /** The session's biggest option trades, to pin on those candles. */
   marks: RadarMark[];
+  /** Money in the session's big option trades, by candle: [unix seconds, bullish $, bearish $]. */
+  flow: number[][];
 };
 
-export type RadarMark = { t: number; usd: number; contract: string; bias: "bull" | "bear" };
+export type RadarMark = { t: number; usd: number; contract: string; expiry: string; bias: "bull" | "bear" };
 
 export type RadarSignal = {
   ticker: string;
@@ -114,6 +117,7 @@ export function buildRadarTicker(
     last_print_at: last,
     candles: [],
     marks: [],
+    flow: [],
   };
 }
 
@@ -185,27 +189,43 @@ export function sessionCandles(bars: { t?: number; o: number; h: number; l: numb
   return out;
 }
 
-/** The biggest contracts traded during these candles, one mark per contract and candle. */
-export function biggestMarks(rows: RadarFlowRow[], candles: number[][], limit: number): RadarMark[] {
+/** The candle each trade belongs to. Trades from outside these candles are left out. */
+function onCandles(rows: RadarFlowRow[], candles: number[][]): { t: number; r: RadarFlowRow }[] {
   if (!candles.length) return [];
   const from = candles[0][0];
   const to = candles[candles.length - 1][0];
-  const by = new Map<string, RadarMark>();
-  for (const r of rows) {
+  return rows.flatMap((r) => {
     const ms = Date.parse(printAt(r));
-    if (!Number.isFinite(ms) || !(r.premium > 0)) continue;
+    if (!Number.isFinite(ms) || !(r.premium > 0)) return [];
     const s = Math.floor(ms / 1000 / CANDLE_S) * CANDLE_S;
-    if (s < from || s > to + 2 * 3600) continue;
     // Prices can run behind the option tape, so the newest trades sit on the newest candle.
-    const t = Math.min(s, to);
+    return s < from || s > to + 2 * 3600 ? [] : [{ t: Math.min(s, to), r }];
+  });
+}
+
+/** The biggest contracts traded during these candles, one mark per contract and candle. */
+export function biggestMarks(rows: RadarFlowRow[], candles: number[][], limit: number): RadarMark[] {
+  const by = new Map<string, RadarMark>();
+  for (const { t, r } of onCandles(rows, candles)) {
     const bias = isBull(r) ? "bull" : "bear";
     const contract = `${r.strike}${r.option_type.toLowerCase().startsWith("c") ? "C" : "P"}`;
-    const key = [t, contract, bias].join();
+    const key = [t, contract, r.expiry, bias].join();
     const had = by.get(key);
     if (had) had.usd += r.premium;
-    else by.set(key, { t, usd: r.premium, contract, bias });
+    else by.set(key, { t, usd: r.premium, contract, expiry: r.expiry, bias });
   }
   return [...by.values()].sort((a, b) => b.usd - a.usd).slice(0, limit).sort((a, b) => a.t - b.t);
+}
+
+/** Bullish and bearish option money on each candle that had any. */
+export function moneyByCandle(rows: RadarFlowRow[], candles: number[][]): number[][] {
+  const by = new Map<number, number[]>();
+  for (const { t, r } of onCandles(rows, candles)) {
+    const at = by.get(t) ?? [t, 0, 0];
+    at[isBull(r) ? 1 : 2] += Math.round(r.premium);
+    by.set(t, at);
+  }
+  return [...by.values()].sort((a, b) => a[0] - b[0]);
 }
 
 /** Evenly sample up to `n` closes from minute bars. */
@@ -216,12 +236,9 @@ export function sampleCloses(bars: { c: number }[], n: number): number[] {
   return Array.from({ length: n }, (_, i) => closes[Math.round(i * step)]);
 }
 
-/** The most recent weekday on or before `now` in New York, as YYYY-MM-DD (holidays fall back to empty bars). */
+/** The most recent session that has opened, as YYYY-MM-DD in New York. Skips weekends and market holidays. */
 export function lastSessionDate(now: Date): string {
-  const ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-  // Before the open, the last full session is the previous trading day.
-  if (ny.getHours() < 9 || (ny.getHours() === 9 && ny.getMinutes() < 30)) ny.setDate(ny.getDate() - 1);
-  while (ny.getDay() === 0 || ny.getDay() === 6) ny.setDate(ny.getDate() - 1);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${ny.getFullYear()}-${p(ny.getMonth() + 1)}-${p(ny.getDate())}`;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+  // Before the open, the last session is the previous trading day.
+  return isTradingDayEt(today) && etMinute(now.getTime()) >= 570 ? today : previousTradingDayEt(today);
 }
