@@ -90,7 +90,7 @@ function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
   const up = (t.change_pct ?? 0) >= 0;
   const state = live ? "Play live" : t.prints === 0 ? "Quiet" : t.heat > 0.6 ? "Heavy flow" : t.heat > 0.3 ? "Steady flow" : "Light flow";
   return (
-    <div className={`nhc-tile${live ? " nhc-fire" : ""}`}>
+    <div className={`nhc-tile ${up ? "nhc-t-up" : "nhc-t-dn"}${live ? " nhc-fire" : ""}`}>
       <div className="nhc-tk">
         <b>{t.ticker}</b>
         <span className={up ? "nhc-up" : "nhc-dn"}>{pct(t.change_pct, 2)}</span>
@@ -311,6 +311,8 @@ export function NightHawkCommand() {
   const best = rows.reduce<PlayRow | null>((b, r) => ((rowPnl(r) ?? -Infinity) > (b ? rowPnl(b) ?? -Infinity : -Infinity) ? r : b), null);
   const liveTickers = new Set(rows.filter((r) => LIVE.has(r.status)).map((r) => (r.ticker === "SPXW" ? "SPX" : r.ticker)));
 
+  const topPremium = Math.max(1, ...(radar?.signals ?? []).map((s) => s.premium));
+
   const nums: { label: string; value: string; up?: boolean }[] = [
     { label: "0DTE plays", value: String(rows.length) },
     ...(rows.length > 0
@@ -384,8 +386,8 @@ export function NightHawkCommand() {
       <div className="nhc-desk">
         <div className="nhc-pan nhc-a-radar">
           <div className="nhc-ph nhc-mono">
-            <b>MAG 7 RADAR</b>
-            <span>the further out, the faster money is coming in</span>
+            <b>Radar</b>
+            <span>the longer the beam, the faster money is coming in</span>
           </div>
           <div className="nhc-radarbox">
             <div className="nhc-rwrap">
@@ -413,7 +415,7 @@ export function NightHawkCommand() {
           <div className="nhc-tabs nhc-mono" role="tablist">
             {(["all", "open", "watch", "closed", "passed"] as Tab[]).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} className={`nhc-tab${tab === t ? " nhc-on" : ""}`} onClick={() => setTab(t)}>
-                {t.toUpperCase()}
+                {t[0].toUpperCase() + t.slice(1)}
                 <b>{counts[t]}</b>
               </button>
             ))}
@@ -443,15 +445,16 @@ export function NightHawkCommand() {
         </div>
           <div className="nhc-pan nhc-sigs">
             <div className="nhc-ph">
-              <b>SIGNALS</b>
+              <b>Signals</b>
               <span>the latest big option trades</span>
               <div className="nhc-r">
-                <span className="nhc-pill">{!radar ? "…" : clock.inSession ? "LIVE" : "CLOSED"}</span>
+                <span className="nhc-pill">{!radar ? "…" : clock.inSession ? "Live" : "Closed"}</span>
               </div>
             </div>
             <ul className="nhc-feed">
               {(radar?.signals ?? []).map((s) => (
-                <li key={`${s.at}-${s.ticker}-${s.strike}-${s.side}-${s.expiry}`} className={`nhc-sig${liveTickers.has(s.ticker) ? " nhc-hot" : ""}`}>
+                <li key={`${s.at}-${s.ticker}-${s.strike}-${s.side}-${s.expiry}`} className={`nhc-sig${liveTickers.has(s.ticker) ? " nhc-hot" : ""}`}
+                  style={{ ["--w" as string]: `${Math.max(2, Math.sqrt(s.premium / topPremium) * 100)}%`, ["--c" as string]: s.bias === "bull" ? "52,211,153" : "251,113,133" }}>
                   <b>
                     {s.ticker} {s.strike}
                     {s.side}

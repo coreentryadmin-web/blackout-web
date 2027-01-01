@@ -8,11 +8,11 @@ const UP = "#34d399";
 const DN = "#fb7185";
 const NEUTRAL = "#cbd5e1";
 
-type Blip = { t: RadarTicker; ang: number; lit: number; fire: number };
+type Blip = { t: RadarTicker; ang: number; lit: number; fire: number; run: number };
 
 /**
- * Canvas radar for the Mag 7 + SPX. Distance from the center is how fast options money
- * is hitting a name (outer ring = fastest); color is the flow bias. Names with a live
+ * Canvas radar for the Mag 7 + SPX. Each name sits at the end of a beam; the length of the beam is how fast options money
+ * is hitting a name (touching the rim = fastest); color is the flow bias. Names with a live
  * Night Hawk play glow orange, and each new print sends a ripple out from its name.
  */
 export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; live: Set<string>; latest: RadarSignal | null }) {
@@ -30,7 +30,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     tickers.forEach((t, i) => {
       const b = st.blips.get(t.ticker);
       if (b) b.t = t;
-      else st.blips.set(t.ticker, { t, ang: -Math.PI / 2 + (i * Math.PI * 2) / Math.max(1, tickers.length), lit: 0, fire: 0 });
+      else st.blips.set(t.ticker, { t, ang: -Math.PI / 2 + (i * Math.PI * 2) / Math.max(1, tickers.length), lit: 0, fire: 0, run: i / 8 });
     });
     st.live = live;
   }, [tickers, live]);
@@ -90,6 +90,55 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       x.lineWidth = 1;
     };
     const sans = "Inter,system-ui,sans-serif";
+    // The hawk's eye. It follows the sweep.
+    const eye = () => {
+      const r = 34 * S;
+      x.fillStyle = "#060607";
+      x.beginPath();
+      x.arc(cx, cy, r + 6, 0, 7);
+      x.fill();
+      const iris = x.createRadialGradient(cx, cy, r * 0.2, cx, cy, r);
+      iris.addColorStop(0, "#ffe2a8");
+      iris.addColorStop(0.45, "#ff9a3d");
+      iris.addColorStop(0.8, HAWK);
+      iris.addColorStop(1, "#8a2c08");
+      x.fillStyle = iris;
+      x.beginPath();
+      x.arc(cx, cy, r, 0, 7);
+      x.fill();
+      x.strokeStyle = "rgba(90,24,0,.45)";
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * 6.283;
+        x.beginPath();
+        x.moveTo(cx + Math.cos(a) * r * 0.58, cy + Math.sin(a) * r * 0.58);
+        x.lineTo(cx + Math.cos(a) * r * 0.94, cy + Math.sin(a) * r * 0.94);
+        x.stroke();
+      }
+      const ox = cx + Math.cos(ang) * r * 0.2;
+      const oy = cy + Math.sin(ang) * r * 0.2;
+      x.fillStyle = "#060202";
+      x.beginPath();
+      x.arc(ox, oy, r * 0.46, 0, 7);
+      x.fill();
+      x.fillStyle = "rgba(255,255,255,.95)";
+      x.beginPath();
+      x.arc(ox + r * 0.15, oy - r * 0.05, r * 0.08, 0, 7);
+      x.fill();
+      // A heavy brow, so it glares instead of staring.
+      x.save();
+      x.beginPath();
+      x.arc(cx, cy, r + 1, 0, 7);
+      x.clip();
+      x.fillStyle = "#060607";
+      x.beginPath();
+      x.moveTo(cx - r * 1.1, cy - r * 1.1);
+      x.lineTo(cx + r * 1.1, cy - r * 1.1);
+      x.lineTo(cx + r * 1.1, cy - r * 0.72);
+      x.quadraticCurveTo(cx, cy - r * 0.42, cx - r * 1.1, cy - r * 0.12);
+      x.closePath();
+      x.fill();
+      x.restore();
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(box);
@@ -100,8 +149,8 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       x.clearRect(0, 0, W, H);
       if (Rr <= 0) return;
       let g = x.createRadialGradient(cx, cy, 0, cx, cy, Rr * 1.1);
-      g.addColorStop(0, "rgba(255,107,43,.10)");
-      g.addColorStop(0.7, "rgba(255,107,43,.03)");
+      g.addColorStop(0, "rgba(255,107,43,.26)");
+      g.addColorStop(0.55, "rgba(255,107,43,.07)");
       g.addColorStop(1, "rgba(0,0,0,0)");
       x.fillStyle = g;
       x.beginPath();
@@ -110,8 +159,8 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       for (let i = 1; i <= 5; i++) {
         x.beginPath();
         x.arc(cx, cy, (Rr * i) / 5, 0, 7);
-        x.strokeStyle = `rgba(255,140,80,${i === 5 ? 0.6 : 0.2})`;
-        x.lineWidth = i === 5 ? 1.4 : 1;
+        x.strokeStyle = `rgba(255,140,80,${i === 5 ? 0.85 : 0.17})`;
+        x.lineWidth = i === 5 ? 2 : 1;
         x.stroke();
       }
       x.lineWidth = 1;
@@ -126,18 +175,10 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         x.lineTo(cx + Math.cos(a) * (Rr + l), cy + Math.sin(a) * (Rr + l));
         x.stroke();
       }
-      x.strokeStyle = "rgba(255,140,80,.13)";
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * 6.283;
-        x.beginPath();
-        x.moveTo(cx, cy);
-        x.lineTo(cx + Math.cos(a) * Rr, cy + Math.sin(a) * Rr);
-        x.stroke();
-      }
       if (typeof x.createConicGradient === "function") {
         const cg = x.createConicGradient(ang - 1.4, cx, cy);
         cg.addColorStop(0, "rgba(255,107,43,0)");
-        cg.addColorStop(0.22, "rgba(255,107,43,.32)");
+        cg.addColorStop(0.22, "rgba(255,107,43,.42)");
         cg.addColorStop(0.2228, "rgba(255,107,43,0)");
         x.fillStyle = cg;
         x.beginPath();
@@ -166,15 +207,29 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         if (b.fire > 0.98) st.ripples.push({ x: px, y: py, k: 0, c: b.t.bias === "bear" ? DN : UP });
         const isLive = st.live.has(b.t.ticker);
         const col = isLive ? HAWK : b.t.bias === "bull" ? UP : b.t.bias === "bear" ? DN : NEUTRAL;
-        if (isLive) {
-          x.strokeStyle = "rgba(255,107,43,.35)";
-          x.setLineDash([3, 4]);
+        const beam = x.createLinearGradient(cx, cy, px, py);
+        beam.addColorStop(0, `${col}00`);
+        beam.addColorStop(1, `${col}b3`);
+        x.strokeStyle = beam;
+        x.lineWidth = (2 + b.t.heat * 4) * S;
+        x.lineCap = "round";
+        x.beginPath();
+        x.moveTo(cx, cy);
+        x.lineTo(px, py);
+        x.stroke();
+        x.lineWidth = 1;
+        x.lineCap = "butt";
+        // Money running out along the beam, faster for a busier name.
+        if (!reduce) b.run = (b.run + 0.0015 + b.t.heat * 0.007) % 1;
+        x.fillStyle = "#fff";
+        for (let i = 0; i < 3; i++) {
+          const k = (b.run + i / 3) % 1;
+          x.globalAlpha = 0.75 * Math.sin(k * Math.PI);
           x.beginPath();
-          x.moveTo(cx, cy);
-          x.lineTo(px, py);
-          x.stroke();
-          x.setLineDash([]);
+          x.arc(cx + (px - cx) * k, cy + (py - cy) * k, 1.6 * S, 0, 7);
+          x.fill();
         }
+        x.globalAlpha = 1;
         const a = 0.35 + 0.65 * Math.max(b.lit, b.fire, isLive ? 0.7 : 0);
         x.fillStyle = col;
         x.globalAlpha = 0.16 * a;
@@ -197,14 +252,14 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         // The name at the bottom gets its label underneath, clear of its neighbours.
         const under = Math.sin(b.ang) > 0.9;
         const lx = under ? px : px + (right ? 15 : -15) * S;
-        const ly = under ? py + 26 * S : py;
+        const ly = under ? py + 28 * S : py;
         x.textAlign = under ? "center" : right ? "left" : "right";
-        say(b.t.ticker, lx, ly - 2 * S, `800 ${Math.round(14 * S)}px ${sans}`, "#fff");
+        say(b.t.ticker, lx, ly - 2 * S, `800 ${Math.round(16 * S)}px ${sans}`, "#fff");
         if (b.t.change_pct != null) {
           const pct = `${b.t.change_pct >= 0 ? "+" : ""}${b.t.change_pct.toFixed(2)}%`;
-          say(pct, lx, ly + 13 * S, `700 ${Math.round(12.5 * S)}px ${sans}`, b.t.change_pct >= 0 ? UP : DN);
+          say(pct, lx, ly + 14 * S, `700 ${Math.round(13 * S)}px ${sans}`, b.t.change_pct >= 0 ? UP : DN);
         }
-        if (isLive) say("Play live", lx, ly + 28 * S, `700 ${Math.round(12 * S)}px ${sans}`, HAWK);
+        if (isLive) say("Play live", lx, ly + 30 * S, `700 ${Math.round(12 * S)}px ${sans}`, HAWK);
         b.fire *= 0.97;
       }
       for (let i = st.ripples.length - 1; i >= 0; i--) {
@@ -223,14 +278,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         x.globalAlpha = 1;
         x.lineWidth = 1;
       }
-      x.fillStyle = "#0b0c0e";
-      x.strokeStyle = "rgba(255,140,80,.6)";
-      x.beginPath();
-      x.arc(cx, cy, 26 * S, 0, 7);
-      x.fill();
-      x.stroke();
-      x.textAlign = "center";
-      say("HAWK", cx, cy + 5 * S, `800 ${Math.round(13 * S)}px ${sans}`, "#fff");
+      eye();
       if (!reduce) ang += 0.018;
     };
 
