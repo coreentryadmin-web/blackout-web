@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, sessionCandles, signalKind, withHeat } from "./radar-build";
+import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, moneyByCandle, sampleCloses, sessionCandles, signalKind, withHeat } from "./radar-build";
 
 const row = (o: Partial<Parameters<typeof buildRadarTicker>[2][number]>) => ({
   ticker: "NVDA", premium: 1_000_000, option_type: "call", strike: 150, expiry: "2026-12-18", direction: "bullish", alerted_at: "2026-12-18T15:00:00Z", ...o,
@@ -63,6 +63,8 @@ test("sampleCloses and lastSessionDate", () => {
   assert.equal(lastSessionDate(new Date("2026-12-21T13:00:00Z")), "2026-12-18");
   // Monday after the open → Monday
   assert.equal(lastSessionDate(new Date("2026-12-21T16:00:00Z")), "2026-12-21");
+  // New Year's Day is a Friday with no session.
+  assert.equal(lastSessionDate(new Date("2027-01-01T16:00:00Z")), "2026-12-31");
 });
 
 test("candles cover regular hours only and carry VWAP", () => {
@@ -92,4 +94,11 @@ test("marks keep the biggest trades and pin late ones to the newest candle", () 
   );
   assert.deepEqual(got.map((m) => [m.t - t0, m.usd, m.contract]), [[0, 11, "150C"], [180, 9, "160C"]]);
   assert.deepEqual(biggestMarks([row({})], [], 5), []);
+});
+
+test("option money splits by side and ignores other sessions", () => {
+  const t0 = Date.parse("2026-12-18T15:00:00Z") / 1000;
+  const candles = [[t0, 1, 1, 1, 1, 0, 0], [t0 + 180, 1, 1, 1, 1, 0, 0]];
+  const got = moneyByCandle([row({ premium: 5 }), row({ premium: 7, direction: "bearish" }), row({ premium: 99, alerted_at: "2026-12-17T15:00:00Z" })], candles);
+  assert.deepEqual(got, [[t0, 5, 7]]);
 });

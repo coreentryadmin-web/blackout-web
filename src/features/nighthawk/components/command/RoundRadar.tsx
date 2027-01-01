@@ -24,9 +24,12 @@ export function RoundRadar({
   onPick: (ticker: string) => void;
 }) {
   const angle = (i: number) => -Math.PI / 2 + ((i + 0.5) * 2 * Math.PI) / Math.max(1, tickers.length);
-  const reach = (t: RadarTicker) => (t.prints === 0 ? 0.24 : 0.3 + t.heat * 0.54);
+  const reach = (t: RadarTicker) => (t.prints === 0 ? 0.4 : 0.42 + t.heat * 0.38);
   const max = Math.max(1, ...signals.map((s) => s.premium));
   const first = signals[0];
+  // Where the money on all eight names leans together.
+  const all = tickers.reduce((s, t) => s + (t.bull_pct == null ? 0 : t.premium), 0);
+  const lean = all > 0 ? Math.round(tickers.reduce((s, t) => s + (t.bull_pct ?? 0) * t.premium, 0) / all) : null;
   return (
     <div className="nhc-scope">
       <svg viewBox="-106 -106 212 212" aria-hidden="true">
@@ -55,6 +58,12 @@ export function RoundRadar({
             />
           );
         })}
+        {lean == null ? null : (
+          <p className={`nhc-core ${lean >= 50 ? "nhc-up" : "nhc-dn"}`}>
+            <b>{lean >= 50 ? lean : 100 - lean}%</b>
+            <small>{lean >= 50 ? "bullish" : "bearish"}</small>
+          </p>
+        )}
         {tickers.map((t, i) => {
           const a = angle(i);
           const size = 11 + t.heat * 13;

@@ -9,7 +9,7 @@ import {
 import { isEtCashRth } from "@/lib/et-market-hours";
 import { getFlowTape } from "@/lib/platform/flow-service";
 import { etStamp } from "@/lib/largo/temporal/bar-session-date";
-import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, sampleCloses, sessionCandles, withHeat, type RadarFlowRow, type RadarPayload } from "./radar-build";
+import { biggestMarks, buildRadarTicker, buildSignals, lastSessionDate, moneyByCandle, sampleCloses, sessionCandles, withHeat, type RadarFlowRow, type RadarPayload } from "./radar-build";
 
 /** The names on the Night Hawk radar: the Magnificent 7 plus SPX. */
 export const RADAR_TICKERS = ["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "SPX"] as const;
@@ -58,13 +58,30 @@ async function sessionCloses(day: string): Promise<Record<string, SessionClose |
   return out;
 }
 
+let bigCache: { day: string; at: number; data: Map<string, RadarFlowRow[]> } | null = null;
+
+/** Each name's largest trades of the session. The newest-first tape can't answer that: SPX alone fills it in minutes. */
+async function bigTrades(day: string): Promise<Map<string, RadarFlowRow[]>> {
+  if (bigCache && bigCache.day === day && Date.now() - bigCache.at < 60_000) return bigCache.data;
+  const hours = Math.ceil((Date.now() - Date.parse(`${day}T13:30:00Z`)) / 3_600_000) + 1;
+  const got = await Promise.all(
+    RADAR_TICKERS.map(async (t) => [t, await within(getFlowTape({ ticker: t === "SPX" ? "SPXW" : t, since_hours: hours, limit: 250, order: "premium" }), 6_000)] as const)
+  );
+  // A name that failed keeps what it had.
+  const had = bigCache?.day === day ? bigCache.data : null;
+  const data = new Map(got.map(([t, rows]) => [t as string, (rows as RadarFlowRow[] | null) ?? had?.get(t) ?? []]));
+  bigCache = { day, at: Date.now(), data };
+  return data;
+}
+
 async function build(): Promise<RadarPayload> {
   const day = lastSessionDate(new Date());
   const stocks = RADAR_TICKERS.filter((t) => !INDEX.has(t));
-  const [sq, iq, spark, flows] = await Promise.all([
+  const [sq, iq, spark, big, flows] = await Promise.all([
     within(fetchStockSnapshots([...stocks]), 6_000),
     within(fetchIndexSnapshots(["I:SPX"]), 6_000),
     sessionBars(day),
+    bigTrades(day),
     Promise.all(
       RADAR_TICKERS.map(async (t) => {
         // SPX options print as SPXW on the tape.
@@ -86,7 +103,7 @@ async function build(): Promise<RadarPayload> {
         : snap ? { price: snap.price, change_pct: snap.change_pct ?? null } : null;
     const rows = flowBy.get(t) ?? [];
     const candles = spark[t]?.candles ?? [];
-    return { ...buildRadarTicker(t, quote, rows, spark[t]?.spark ?? []), candles, marks: biggestMarks(rows, candles, 12) };
+    return { ...buildRadarTicker(t, quote, rows, spark[t]?.spark ?? []), candles, marks: biggestMarks(big.get(t) ?? [], candles, 12), flow: moneyByCandle(big.get(t) ?? [], candles) };
   });
   return { as_of: etStamp(Date.now()) ?? "", session_date: day, tickers: withHeat(tickers), signals: buildSignals(flows.flatMap(([t, rows]) => rows.map((r) => ({ ...r, radar: t }))), 24) };
 }

@@ -24,8 +24,24 @@
 .nhc .nhc-top dd{font-size:15px;font-weight:600}
 .nhc .nhc-clock{margin-left:auto}
 
+/* the day's headlines */
+.nhc .nhc-moments{display:flex;flex-wrap:wrap;gap:1px;margin-top:1px}
+.nhc .nhc-moment{--t:255,255,255;position:relative;flex:1 1 230px;min-width:0;padding:15px 20px 16px;background:linear-gradient(100deg,rgba(var(--t),.15),rgba(var(--t),.02) 62%),var(--pan);overflow:hidden;transition:background .2s}
+.nhc .nhc-m-up{--t:38,194,129}.nhc .nhc-m-dn{--t:240,82,95}.nhc .nhc-m-hawk{--t:255,122,61}
+.nhc .nhc-moment:hover{background:linear-gradient(100deg,rgba(var(--t),.26),rgba(var(--t),.06) 70%),var(--pan)}
+.nhc .nhc-moment small,.nhc .nhc-moment strong,.nhc .nhc-moment span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nhc .nhc-moment small{font-size:13px;color:var(--soft)}
+.nhc .nhc-moment strong{font-size:clamp(24px,1.35vw,40px);font-weight:650;letter-spacing:-.035em;line-height:1.2;color:#fff}
+.nhc .nhc-m-up strong{color:#41dc9b}.nhc .nhc-m-dn strong{color:#ff7582}.nhc .nhc-m-hawk strong{color:#ff8f5a}
+.nhc .nhc-moment span{color:var(--soft);white-space:normal}
+
+/* a price lights up when it moves */
+.nhc .nhc-rose{animation:nhc-rose 1.1s ease-out}.nhc .nhc-fell{animation:nhc-fell 1.1s ease-out}
+@keyframes nhc-rose{from{color:#41dc9b;text-shadow:0 0 14px rgba(38,194,129,.9)}}
+@keyframes nhc-fell{from{color:#ff7582;text-shadow:0 0 14px rgba(240,82,95,.9)}}
+
 /* watchlist, chart, radar */
-.nhc .nhc-main{display:grid;grid-template-columns:clamp(240px,17vw,360px) minmax(0,1fr) clamp(340px,23vw,660px);grid-template-areas:"watch chart radar";grid-template-rows:clamp(470px,calc(100vh - 590px),900px);gap:1px;margin-top:1px}
+.nhc .nhc-main{display:grid;grid-template-columns:clamp(240px,17vw,360px) minmax(0,1fr) clamp(376px,23vw,660px);grid-template-areas:"watch chart radar";grid-template-rows:clamp(470px,calc(100vh - 690px),900px);gap:1px;margin-top:1px}
 .nhc .nhc-a-watch{grid-area:watch;display:grid;grid-auto-rows:minmax(0,1fr)}
 .nhc .nhc-a-chart{grid-area:chart;display:flex;flex-direction:column}
 .nhc .nhc-a-radar{grid-area:radar;display:flex;flex-direction:column}
@@ -47,7 +63,19 @@
 .nhc .nhc-lean p{display:flex;justify-content:space-between;color:var(--soft)}
 .nhc .nhc-lean div{height:4px;margin-top:5px;border-radius:2px;overflow:hidden;background:var(--dn)}
 .nhc .nhc-lean i{display:block;height:100%;background:var(--up);box-shadow:2px 0 0 var(--pan)}
-.nhc .nhc-chart{flex:1;min-height:0;padding-left:6px}
+.nhc .nhc-quote dl{display:flex;gap:4px 18px;margin-left:10px;font-size:13px}
+.nhc .nhc-quote dl div{display:flex;gap:6px}.nhc .nhc-quote dt{color:var(--mut)}.nhc .nhc-quote dd{color:var(--soft)}
+.nhc .nhc-chart{position:relative;flex:1;min-height:0;margin-left:6px}
+.nhc .nhc-chart>div:first-child{position:absolute;inset:0}
+.nhc .nhc-flags{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
+.nhc .nhc-flag{--c:var(--up);position:absolute;left:0;top:0;padding:3px 9px 4px;border-radius:6px;background:var(--c);color:#04130c;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 2px 14px rgba(0,0,0,.55)}
+.nhc .nhc-flag b{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.nhc .nhc-flag-bear{--c:var(--dn);color:#1a0407}
+.nhc .nhc-flag::after{content:"";position:absolute;left:var(--x);bottom:100%;width:2px;margin-left:-1px;height:var(--stem,0);background:var(--c);opacity:.7}
+.nhc .nhc-flag-bear::after{bottom:auto;top:100%}
+.nhc .nhc-now{position:absolute;left:0;top:0;width:0;height:0}
+.nhc .nhc-now::before,.nhc .nhc-now::after{content:"";position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff}
+.nhc .nhc-now::after{animation:nhc-ping 1.8s ease-out infinite}
 .nhc .nhc-key{display:flex;flex-wrap:wrap;gap:4px 20px;padding:6px 20px 12px;font-size:12.5px;color:var(--mut)}
 .nhc .nhc-key i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
 .nhc .nhc-key .nhc-b-vwap{height:2px;width:14px;border-radius:0;vertical-align:3px}
@@ -83,13 +111,18 @@
 .nhc .nhc-name[aria-pressed=true] span{background:#2a2e37}
 .nhc .nhc-name:focus-visible{outline:0}.nhc .nhc-name:focus-visible span{outline:2px solid var(--hawk)}
 
+.nhc .nhc-core{position:absolute;left:50%;top:50%;z-index:1;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
+.nhc .nhc-core b,.nhc .nhc-core small{display:block}
+.nhc .nhc-core b{font-size:clamp(26px,9cqmin,62px);font-weight:650;letter-spacing:-.045em}
+.nhc .nhc-core small{font-size:clamp(12.5px,2.5cqmin,16px);color:var(--soft)}
+
 /* the four lists */
 .nhc .nhc-below{display:flex;flex-wrap:wrap;gap:1px;margin-top:1px}
 .nhc .nhc-below>.nhc-pan{flex:1 1 560px;display:flex;flex-direction:column}
 .nhc .nhc-rows>li+li,.nhc .nhc-rows>.nhc-line+.nhc-line{border-top:1px solid var(--line)}
 .nhc .nhc-line{display:grid;grid-template-columns:minmax(128px,.8fr) minmax(0,1.5fr) minmax(104px,auto);gap:22px;align-items:center;width:100%;min-height:62px;padding:8px 20px}
 .nhc .nhc-skip{grid-template-columns:minmax(0,1fr) auto}
-.nhc button.nhc-line:hover,.nhc .nhc-sig:hover{background:var(--hover)}
+.nhc button.nhc-line:hover{background:var(--hover)}.nhc .nhc-sig:hover b{text-decoration:underline;text-underline-offset:3px}
 .nhc .nhc-who b,.nhc .nhc-who small,.nhc .nhc-pnl b,.nhc .nhc-pnl small{display:block}
 .nhc .nhc-who b{font-size:15px;white-space:nowrap}
 .nhc .nhc-pnl{text-align:right;white-space:nowrap}
@@ -109,7 +142,9 @@
 .nhc .nhc-tabs button{padding:5px 9px;border-radius:6px;color:var(--mut)}
 .nhc .nhc-tabs button:hover{color:#fff}
 .nhc .nhc-tabs button[aria-selected=true]{color:#fff;background:#20242c}
-.nhc .nhc-sig{display:grid;grid-template-columns:8px minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.9fr) 74px;gap:14px;align-items:center;width:100%;height:40px;padding:0 20px;color:var(--mut)}
+.nhc .nhc-sig{display:grid;grid-template-columns:8px minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.9fr) 74px;gap:14px;align-items:center;width:100%;height:40px;padding:0 20px;color:var(--mut);background:linear-gradient(90deg,rgba(var(--c),.04),rgba(var(--c),.13)) no-repeat 0/var(--w) 100%}
+.nhc .nhc-whale{background-image:linear-gradient(90deg,rgba(var(--c),.07),rgba(var(--c),.34))}
+.nhc .nhc-whale b:nth-of-type(2){font-size:18px;letter-spacing:-.02em;color:#fff}
 .nhc .nhc-sig i{width:7px;height:7px;border-radius:50%}
 .nhc .nhc-sig b{color:#eef0f4;white-space:nowrap}
 .nhc .nhc-sig b:nth-of-type(2),.nhc .nhc-sig time{text-align:right}
@@ -123,6 +158,8 @@
 .nhc .nhc-main{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"chart chart" "watch radar";grid-template-rows:480px 480px}
 }
 @media (max-width:760px){
+.nhc .nhc-moment{flex-basis:calc(50% - 1px);padding:12px 14px}.nhc .nhc-moment strong{font-size:21px}.nhc .nhc-moment span{white-space:normal}
+.nhc .nhc-quote dl{margin-left:0;width:100%}.nhc .nhc-flag:nth-child(n+4){display:none}
 .nhc{border-radius:0;border-inline:0;margin-inline:0}
 .nhc .nhc-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"chart" "watch" "radar";grid-template-rows:470px auto auto}
 .nhc .nhc-a-watch{grid-auto-rows:54px}
@@ -136,4 +173,4 @@
 .nhc .nhc-sig{grid-template-columns:8px minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.7fr) 66px;gap:10px}
 .nhc .nhc-sig span:nth-of-type(2){display:none}
 }
-@media (prefers-reduced-motion:reduce){.nhc .nhc-sweep,.nhc .nhc-name u{animation:none}}
+@media (prefers-reduced-motion:reduce){.nhc .nhc-sweep,.nhc .nhc-name u,.nhc .nhc-rose,.nhc .nhc-fell,.nhc .nhc-now::after{animation:none}}

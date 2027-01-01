@@ -2,12 +2,15 @@
 
 import { playLevels, TonightPlays, useTonight } from "@/features/nighthawk/components/TonightPlays";
 import useSWR from "swr";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
 import { useZeroDteLiveMarks } from "@/features/nighthawk/hooks/useZeroDteLiveMarks";
+import { marketClock } from "@/features/nighthawk/lib/market-clock";
+import type { RunnerHuntPayload } from "@/lib/nighthawk/runner-hunt";
 import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
+import { Moments, type Moment } from "./Moments";
 import { PriceChart, type ChartLevel } from "./PriceChart";
 import { RoundRadar } from "./RoundRadar";
 import "./nighthawk-command.css";
@@ -41,28 +44,30 @@ function whyPassed(r: PlayRow): string[] {
   return passReasons(blocks);
 }
 
-function useEtClock() {
+function useMarketClock() {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  if (!now) return { time: "—", toClose: "—", sessionPct: 0, inSession: false };
-  const ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-  const secs = ny.getHours() * 3600 + ny.getMinutes() * 60 + ny.getSeconds();
-  const open = 9.5 * 3600;
-  const close = 16 * 3600;
-  const weekday = ny.getDay() > 0 && ny.getDay() < 6;
-  const inSession = weekday && secs >= open && secs < close;
-  const left = close - secs;
-  const p = (n: number) => String(n).padStart(2, "0");
-  return {
-    time: `${p(ny.getHours())}:${p(ny.getMinutes())}:${p(ny.getSeconds())}`,
-    toClose: inSession ? `${Math.floor(left / 3600)}h ${p(Math.floor((left % 3600) / 60))}m` : "Closed",
-    sessionPct: inSession ? ((secs - open) / (close - open)) * 100 : secs >= close && weekday ? 100 : 0,
-    inSession,
-  };
+  return useMemo(() => (now ? marketClock(now) : { time: "—", inSession: false, label: "Opens in", left: "—" }), [now]);
+}
+
+/** A number that lights up green or red for a moment when it changes. */
+function Tick({ value, children }: { value: number | null; children: React.ReactNode }) {
+  const was = useRef(value);
+  const [hit, setHit] = useState({ n: 0, up: true });
+  useEffect(() => {
+    const before = was.current;
+    was.current = value;
+    if (value != null && before != null && value !== before) setHit((h) => ({ n: h.n + 1, up: value > before }));
+  }, [value]);
+  return (
+    <b key={hit.n} className={hit.n ? (hit.up ? "nhc-rose" : "nhc-fell") : undefined}>
+      {children}
+    </b>
+  );
 }
 
 function Spark({ data, up }: { data: number[]; up: boolean }) {
@@ -90,7 +95,7 @@ function WatchRow({ t, live, on, onPick }: { t: RadarTicker; live: boolean; on: 
       </span>
       <Spark data={t.spark} up={up} />
       <span>
-        <b>{num(t.price)}</b>
+        <Tick value={t.price}>{num(t.price)}</Tick>
         <small className={up ? "nhc-up" : "nhc-dn"}>{pctOf(t.change_pct)}</small>
       </span>
     </button>
@@ -189,13 +194,14 @@ function ZeroDteRow({ r, open, onPick, why }: { r: PlayRow; open: boolean; onPic
 
 /** The Night Hawk desk: a chart with the big option trades on it, the flow radar, and every play. */
 export function NightHawkCommand() {
-  const clock = useEtClock();
+  const clock = useMarketClock();
   const { data: board } = useSWR<BoardResponse>("/api/market/zerodte/board", getJson, {
     refreshInterval: (d) => (d?.session?.heat?.state === "CLOSED" ? 60_000 : 10_000),
   });
   const { data: radar } = useSWR<RadarPayload>("/api/market/nighthawk/radar", getJson, { refreshInterval: 10_000 });
   const sessionLive = Boolean(board && board.available !== false && board.session?.heat?.state !== "CLOSED");
   const live = useZeroDteLiveMarks(sessionLive);
+  const { data: hunt } = useSWR<RunnerHuntPayload | null>("/api/market/nighthawk/runners", getJson, { refreshInterval: 20_000 });
   const tonight = useTonight();
   const [chosen, setChosen] = useState<string | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
@@ -268,9 +274,38 @@ export function NightHawkCommand() {
       { price: v.stop, label: "Stop", tone: "stop" },
     ];
   }, [play]);
+  const top = Math.max(1, ...(radar?.signals ?? []).slice(0, 10).map((s) => s.premium));
   const last = t?.candles.at(-1)?.[0] ?? null;
   const behind = clock.inSession && last ? Math.round(Date.now() / 60_000 - last / 60) - 3 : 0;
   const up = (t?.change_pct ?? 0) >= 0;
+  const day = t?.candles.length ? { high: Math.max(...t.candles.map((c) => c[2])), low: Math.min(...t.candles.map((c) => c[3])), vwap: t.candles.at(-1)![6] } : null;
+
+  // The day's headlines, each straight from the numbers below.
+  const moments: Moment[] = [];
+  const whale = names.flatMap((n) => n.marks.map((m) => ({ n, m }))).sort((a, b) => b.m.usd - a.m.usd)[0];
+  if (whale) {
+    const { n, m } = whale;
+    moments.push({
+      label: "Biggest trade of the day",
+      value: money(m.usd),
+      note: `${n.ticker} ${m.contract}, ${shortDay(m.expiry)}, ${m.bias === "bull" ? "bullish" : "bearish"}, ${etTime(new Date(m.t * 1000).toISOString()).replace(/:\d\d /, " ")}`,
+      tone: m.bias === "bull" ? "up" : "dn",
+      ticker: n.ticker,
+    });
+  }
+  const fast = [...names].sort((a, b) => b.pace - a.pace)[0];
+  if (fast?.pace > 0) moments.push({ label: "Fastest money", value: `${money(fast.pace)}/hr`, note: `${fast.ticker}, ${fast.bull_pct}% bullish`, tone: fast.bias === "bear" ? "dn" : fast.bias === "bull" ? "up" : "flat", ticker: fast.ticker });
+  const sided = names.filter((n) => n.bull_pct != null && n.ticker !== fast?.ticker).sort((a, b) => Math.abs(b.bull_pct! - 50) - Math.abs(a.bull_pct! - 50))[0];
+  if (sided) {
+    const bull = sided.bull_pct! >= 50;
+    moments.push({ label: "Most one-sided", value: `${bull ? sided.bull_pct : 100 - sided.bull_pct!}% ${bull ? "bullish" : "bearish"}`, note: `${sided.ticker}, ${money(sided.premium)} in its latest trades`, tone: bull ? "up" : "dn", ticker: sided.ticker });
+  }
+  const hot = rows.filter((r) => LIVE.has(r.status) && rowPnl(r) != null).sort((a, b) => rowPnl(b)! - rowPnl(a)!)[0];
+  const mover = names.filter((n) => n.change_pct != null).sort((a, b) => Math.abs(b.change_pct!) - Math.abs(a.change_pct!))[0];
+  if (hot) moments.push({ label: "Night Hawk play, live", value: pct(rowPnl(hot)), note: `${contractOf(hot)}, in at $${num(hot.entry_premium)}`, tone: "hawk", ticker: hot.ticker });
+  else if (mover) moments.push({ label: "Biggest move", value: pctOf(mover.change_pct), note: `${mover.ticker} at ${num(mover.price)}`, tone: mover.change_pct! >= 0 ? "up" : "dn", ticker: mover.ticker });
+  const ran = [...(hunt?.today?.length ? hunt.today : (hunt?.recent ?? []))].filter((a) => (a.peak_multiple ?? 0) >= 2 && a.peak_price != null).sort((a, b) => b.peak_multiple! - a.peak_multiple!)[0];
+  if (ran) moments.push({ label: hunt?.today?.length ? "Top runner today" : "Top recent runner", value: `$${num(ran.entry_price)} → $${num(ran.peak_price)}`, note: `${ran.underlying} ${ran.strike}${ran.side}, ${ran.peak_multiple!.toFixed(1)}x at its best`, tone: "up", ticker: ran.underlying });
 
   return (
     <div className="nhc">
@@ -294,11 +329,13 @@ export function NightHawkCommand() {
             <dd>{clock.time}</dd>
           </div>
           <div>
-            <dt>To close</dt>
-            <dd>{clock.toClose}</dd>
+            <dt>{clock.label}</dt>
+            <dd>{clock.left}</dd>
           </div>
         </dl>
       </header>
+
+      {moments.length ? <Moments list={moments} onPick={pick} /> : null}
 
       <div className="nhc-main">
         <section className="nhc-pan nhc-a-watch" aria-label="Watchlist">
@@ -312,9 +349,29 @@ export function NightHawkCommand() {
             <>
               <header className="nhc-quote">
                 <h2>{t.ticker}</h2>
-                <b>{num(t.price)}</b>
+                <Tick key={t.ticker} value={t.price}>
+                  {num(t.price)}
+                </Tick>
                 <span className={up ? "nhc-up" : "nhc-dn"}>{pctOf(t.change_pct)}</span>
                 {behind >= 5 ? <small>Candles run about {behind} minutes behind</small> : null}
+                {day ? (
+                  <dl>
+                    <div>
+                      <dt>High</dt>
+                      <dd>{num(day.high)}</dd>
+                    </div>
+                    <div>
+                      <dt>Low</dt>
+                      <dd>{num(day.low)}</dd>
+                    </div>
+                    {day.vwap ? (
+                      <div>
+                        <dt>VWAP</dt>
+                        <dd>{num(day.vwap)}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                ) : null}
                 <div className="nhc-lean">
                   <p>
                     <span>{t.bull_pct == null ? "No trades yet" : `${t.bull_pct}% bullish`}</span>
@@ -325,7 +382,7 @@ export function NightHawkCommand() {
                   </div>
                 </div>
               </header>
-              {t.candles.length ? <PriceChart t={t} levels={levels} /> : <p className="nhc-lead">No candles for {t.ticker} yet.</p>}
+              {t.candles.length ? <PriceChart t={t} levels={levels} live={clock.inSession} /> : <p className="nhc-lead">No candles for {t.ticker} yet.</p>}
               <p className="nhc-key">
                 <span>
                   <i className="nhc-b-up" />
@@ -341,6 +398,7 @@ export function NightHawkCommand() {
                     VWAP
                   </span>
                 ) : null}
+                <span>Bars underneath: money in big option trades, bullish up, bearish down</span>
               </p>
             </>
           ) : null}
@@ -349,7 +407,7 @@ export function NightHawkCommand() {
         <section className="nhc-pan nhc-a-radar" aria-label="Radar">
           <header className="nhc-ph">
             <h2>Radar</h2>
-            <span>outer edge is the fastest money</span>
+            <span>edge is fastest money</span>
             <em className={clock.inSession ? "nhc-on" : ""}>{clock.inSession ? "Live" : "Closed"}</em>
           </header>
           <div className="nhc-scopebox">
@@ -411,7 +469,7 @@ export function NightHawkCommand() {
           <ul className="nhc-rows">
             {(radar?.signals ?? []).slice(0, 10).map((s) => (
               <li key={`${s.at}-${s.ticker}-${s.strike}-${s.side}-${s.expiry}-${s.bias}`}>
-                <button type="button" className="nhc-sig" onClick={() => pick(s.ticker)}>
+                <button type="button" className={`nhc-sig${s.premium >= 1e6 ? " nhc-whale" : ""}`} style={{ "--w": `${Math.max(3, Math.sqrt(s.premium / top) * 100)}%`, "--c": s.bias === "bull" ? "38,194,129" : "240,82,95" } as React.CSSProperties} onClick={() => pick(s.ticker)}>
                   <i className={s.bias === "bull" ? "nhc-b-up" : "nhc-b-dn"} aria-hidden="true" />
                   <b>
                     {s.ticker} {s.strike}
