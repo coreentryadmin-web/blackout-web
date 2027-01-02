@@ -9,6 +9,10 @@ import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
 import { MagRadar } from "./MagRadar";
+import { NameDetail } from "./NameDetail";
+import { fetchNightHawkEdition } from "@/lib/api";
+import { editionRefreshMs } from "@/features/nighthawk/lib/edition-status";
+import type { NightHawkEdition } from "@/features/nighthawk/lib/types";
 import { marketClock } from "@/features/nighthawk/lib/market-clock";
 import "./nighthawk-command.css";
 
@@ -62,7 +66,7 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   const mn = Math.min(...data);
   const mx = Math.max(...data);
   const pts = data.map((v, i) => `${(i / (data.length - 1)) * w},${h - 2 - ((v - mn) / (mx - mn || 1)) * (h - 4)}`).join(" ");
-  const col = up ? "#34d399" : "#fb7185";
+  const col = up ? "#34d399" : "#ff7fae";
   const id = `sg${up ? "u" : "d"}`;
   return (
     <svg className="nhc-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
@@ -95,7 +99,7 @@ function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
       </div>
       <div className="nhc-meter">
         <i style={{ width: `${t.bull_pct ?? 50}%`, background: t.bull_pct == null ? "rgba(255,255,255,.12)" : "#34d399" }} />
-        <i style={{ width: `${100 - (t.bull_pct ?? 50)}%`, background: t.bull_pct == null ? "rgba(255,255,255,.06)" : "#fb7185" }} />
+        <i style={{ width: `${100 - (t.bull_pct ?? 50)}%`, background: t.bull_pct == null ? "rgba(255,255,255,.06)" : "#ff7fae" }} />
       </div>
       <span className="nhc-stt nhc-mono">{state}</span>
     </div>
@@ -306,6 +310,10 @@ export function NightHawkCommand() {
   const avg = closed.length ? closed.reduce((s, r) => s + (rowPnl(r) ?? 0), 0) / closed.length : null;
   const best = rows.reduce<PlayRow | null>((b, r) => ((rowPnl(r) ?? -Infinity) > (b ? rowPnl(b) ?? -Infinity : -Infinity) ? r : b), null);
   const liveTickers = new Set(rows.filter((r) => LIVE.has(r.status)).map((r) => (r.ticker === "SPXW" ? "SPX" : r.ticker)));
+  const [tapped, setTapped] = useState<string | null>(null);
+  const { data: edition } = useSWR<NightHawkEdition>("nighthawk-edition", () => fetchNightHawkEdition(), { refreshInterval: editionRefreshMs });
+  const inside = radar?.tickers.find((t) => t.ticker === tapped) ?? null;
+  const editionDay = edition?.served_for ?? edition?.edition_for ?? null;
   const spx = radar?.tickers.find((t) => t.ticker === "SPX");
   const heat = board?.session?.heat?.state ?? null;
 
@@ -404,25 +412,33 @@ export function NightHawkCommand() {
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
             <b>MAG 7 RADAR</b>
-            <span>· bigger means more money</span>
+            <span>· tap a name</span>
             <div className="nhc-r">
               <span className="nhc-pill nhc-on">MAG 7 + SPX</span>
             </div>
           </div>
           <div className="nhc-radarbox">
             <div className="nhc-rwrap">
-              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} />
+              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} picked={inside?.ticker ?? null} onPick={setTapped} />
+              {inside ? (
+                <NameDetail
+                  t={inside}
+                  play={(edition?.available ? edition.plays : [])?.find((p) => p.ticker === inside.ticker && !p.pulled) ?? null}
+                  day={editionDay ? new Date(`${editionDay}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : ""}
+                  onClose={() => setTapped(null)}
+                />
+              ) : null}
               <div className="nhc-legend nhc-mono">
                 <span>
                   <i style={{ background: "#34d399" }} />
                   BULL FLOW
                 </span>
                 <span>
-                  <i style={{ background: "#fb7185" }} />
+                  <i style={{ background: "#ff7fae" }} />
                   BEAR FLOW
                 </span>
                 <span>
-                  <i style={{ background: "#ff6b2b" }} />
+                  <i style={{ background: "#ffc23d" }} />
                   PLAY LIVE
                 </span>
               </div>
