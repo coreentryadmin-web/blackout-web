@@ -8,8 +8,6 @@ const UP = "52,211,153";
 const DN = "251,113,133";
 const NEUTRAL = "203,213,225";
 const TAU = Math.PI * 2;
-/** How thick the base is, in dial radii. */
-const THICK = 0.085;
 
 type Blip = { t: RadarTicker; ang: number; r: number; lit: number; fire: number; beat: number; due: number };
 /** A bit of money on its way in from the edge to its name. */
@@ -21,8 +19,8 @@ const tone = (b: Lean | RadarTicker["bias"]) => (b === "bull" ? UP : b === "bear
 const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `$${Math.max(1, Math.round(n / 1e3))}K`);
 
 /**
- * The Mag 7 + SPX on an orange radar, laid on a turning base and seen from an angle. Each name is a light
- * standing on the base: the farther out, the faster options money is hitting it, and its color is the way
+ * The Mag 7 + SPX on an orange radar, thrown up as a hologram: thin rings floating over
+ * each other, turning against each other, seen from an angle. Each name is a light standing on it: the farther out, the faster options money is hitting it, and its color is the way
  * that money leans (orange when a Night Hawk play is live). Money streams in from the edge to each name,
  * and the sweep wakes a name and calls out its biggest trade. Plain 2D canvas, no graphics library.
  */
@@ -61,6 +59,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     const box = cv.parentElement ?? cv;
     const st = state.current;
     const sans = `${getComputedStyle(cv).fontFamily || "Inter"}, system-ui, sans-serif`;
+    const mono = `${getComputedStyle(cv).getPropertyValue("--font-jetbrains") || "JetBrains Mono"}, ui-monospace, monospace`;
     const sparks: Spark[] = [];
     let W = 0;
     let H = 0;
@@ -85,7 +84,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       cv.style.left = `${(Math.ceil(r.left * dpr) / dpr - r.left) / zoom}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
       const small = W < 560;
-      R = Math.min(W * (small ? 0.44 : 0.43), (H - 110) / 1.5);
+      R = Math.min(W * (small ? 0.415 : 0.405), (H - 110) / 1.5);
       S = Math.max(0.8, Math.min(1.25, R / 340));
       cx = W / 2;
       cy = H / 2 - R * 0.15;
@@ -138,157 +137,175 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
     };
     const behind = (a: number) => (((ang - a) % TAU) + TAU) % TAU;
 
-    /** The turning base: a thick disc with a lit edge, the scope on top of it. */
+    // The floor is a field of points on rings, lit as the sweep goes by.
+    const grid: { a: number; r: number }[] = [];
+    for (let j = 3; j <= 23; j++) {
+      const n = Math.round(j * 5.2);
+      for (let i = 0; i < n; i++) grid.push({ a: (i / n) * TAU, r: j / 24 });
+    }
+
+    const arcs = (r: number, h: number, turn: number, parts: number, fill: number, color: string, width: number) => {
+      x.strokeStyle = color;
+      x.lineWidth = width;
+      for (let i = 0; i < parts; i++) {
+        path(r, h, turn + (i / parts) * TAU, turn + ((i + fill) / parts) * TAU);
+        x.stroke();
+      }
+    };
+
+    /** The hologram: rings floating under the scope, then the scope itself. */
     const base = () => {
-      // light spilling out underneath
-      put(0, 0, -THICK * 2.2);
-      const g0 = x.createRadialGradient(ox, oy, R * 0.5, ox, oy, R * 1.35);
-      g0.addColorStop(0, `rgba(${HAWK},.2)`);
+      x.globalCompositeOperation = "lighter";
+      // light thrown up from below
+      put(0, 0, -0.34);
+      const g0 = x.createRadialGradient(0, 0, 0, 0, 0, R * 1.1);
+      g0.addColorStop(0, `rgba(${HAWK},.3)`);
+      g0.addColorStop(0.5, `rgba(${HAWK},.09)`);
       g0.addColorStop(1, `rgba(${HAWK},0)`);
       x.save();
       x.translate(ox, oy);
-      x.scale(1, 0.62);
-      x.translate(-ox, -oy);
+      x.scale(1, ct1);
       x.fillStyle = g0;
-      x.fillRect(ox - R * 1.4, oy - R * 1.4, R * 2.8, R * 2.8);
+      x.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
       x.restore();
 
-      // outer ring, a step lower, with the ticks that show it turning
-      path(1.13, -THICK);
-      x.fillStyle = "#0c0a0a";
-      x.fill();
-      ring(1.13, -THICK, `rgba(${HAWK},.34)`, 1);
-      const back = -spin * 2.6;
-      for (let i = 0; i < 180; i++) {
-        const a = (i / 180) * TAU + back;
-        const near = Math.max(0, 1 - behind(a) / 0.7);
-        const big = i % 15 === 0;
-        x.strokeStyle = `rgba(255,${Math.round(140 + near * 70)},${Math.round(85 + near * 80)},${Math.min(1, (big ? 0.8 : i % 5 === 0 ? 0.4 : 0.2) + near * 0.5).toFixed(2)})`;
-        x.lineWidth = big ? 2 * S : 1;
-        spoke(a, big ? 1.06 : 1.085, 1.115, -THICK);
-      }
-      x.lineWidth = 3.5 * S;
-      x.strokeStyle = `rgba(${HAWK},.75)`;
-      for (let i = 0; i < 4; i++) {
-        path(1.155, -THICK, back + (i / 4) * TAU, back + (i / 4) * TAU + 0.5);
-        x.stroke();
-      }
+      const back = -spin * 3;
+      ring(0.6, -0.3, `rgba(${HAWK},.4)`, 1);
+      arcs(0.66, -0.3, spin * 5, 3, 0.6, `rgba(${HAWK},.75)`, 2 * S);
+      ring(0.84, -0.2, `rgba(${HAWK},.28)`, 1);
+      arcs(0.88, -0.2, back * 1.6, 36, 0.55, `rgba(${HAWK},.55)`, 2 * S);
 
-      // the wall of the disc, facing us
-      const front = Math.PI / 2 - yaw;
-      path(1, 0, front - Math.PI / 2 - 0.12, front + Math.PI / 2 + 0.12);
-      path(1, -THICK, front + Math.PI / 2 + 0.12, front - Math.PI / 2 - 0.12, true);
-      x.closePath();
-      polar(front, 1, 0);
-      const top = oy;
-      polar(front, 1, -THICK);
-      const wall = x.createLinearGradient(0, top, 0, oy);
-      wall.addColorStop(0, "#8a3715");
-      wall.addColorStop(0.16, "#4a1d0e");
-      wall.addColorStop(0.7, "#1c0d09");
-      wall.addColorStop(1, "#3a170b");
-      x.fillStyle = wall;
-      x.fill();
-      x.lineWidth = 1;
-      for (let i = 0; i < 90; i++) {
-        const a = (i / 90) * TAU;
-        if (Math.sin(a + yaw) < 0.02) continue;
-        polar(a, 1, -0.02);
-        x.strokeStyle = `rgba(255,150,95,${i % 15 === 0 ? 0.9 : 0.26})`;
+      // the compass ring: fine ticks and bearings, turning the other way
+      ring(1.07, -0.1, `rgba(${HAWK},.5)`, 1);
+      ring(1.17, -0.1, `rgba(${HAWK},.2)`, 1);
+      for (let i = 0; i < 240; i++) {
+        const a = (i / 240) * TAU + back;
+        const near = Math.max(0, 1 - behind(a) / 0.8);
+        const big = i % 20 === 0;
+        x.strokeStyle = `rgba(255,${Math.round(125 + near * 90)},${Math.round(65 + near * 120)},${Math.min(1, (big ? 0.9 : i % 5 === 0 ? 0.5 : 0.24) + near * 0.55).toFixed(2)})`;
+        x.lineWidth = big ? 1.6 * S : 1;
+        spoke(a, 1.07, big ? 1.125 : i % 5 === 0 ? 1.1 : 1.088, -0.1);
+      }
+      arcs(1.21, -0.1, back, 4, 0.34, `rgba(${HAWK},.95)`, 2.2 * S);
+      if (W >= 560) {
+        x.font = `500 ${Math.round(10 * S)}px ${mono}`;
+        x.textAlign = "center";
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * TAU + back;
+          polar(a, 1.145, -0.1);
+          x.fillStyle = `rgba(255,170,125,${(0.55 + Math.max(0, 1 - behind(a) / 0.8) * 0.45).toFixed(2)})`;
+          x.fillText(String(i * 30).padStart(3, "0"), ox, oy + 3);
+        }
+      }
+      // thin struts holding the layers together
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * TAU;
+        polar(a, 1, 0);
+        const ax = ox;
+        const ay = oy;
+        polar(a, 0.84, -0.2);
+        const st = x.createLinearGradient(ax, ay, ox, oy);
+        st.addColorStop(0, `rgba(${HAWK},.42)`);
+        st.addColorStop(1, `rgba(${HAWK},0)`);
+        x.strokeStyle = st;
+        x.lineWidth = 1;
         x.beginPath();
-        x.moveTo(ox, oy);
-        polar(a, 1, -THICK + 0.012);
+        x.moveTo(ax, ay);
         x.lineTo(ox, oy);
         x.stroke();
       }
+      x.globalCompositeOperation = "source-over";
 
-      // the sheen where light catches the edge
-      const sheen = x.createLinearGradient(cx - R, 0, cx + R, 0);
-      sheen.addColorStop(0.18, "rgba(255,190,150,0)");
-      sheen.addColorStop(0.34, "rgba(255,190,150,.3)");
-      sheen.addColorStop(0.46, "rgba(255,190,150,0)");
-      path(1, 0, front - Math.PI / 2, front + Math.PI / 2);
-      path(1, -THICK, front + Math.PI / 2, front - Math.PI / 2, true);
-      x.closePath();
-      x.fillStyle = sheen;
-      x.fill();
-
-      // the face
+      // the scope: a sheet of black glass
       path(1, 0);
-      x.fillStyle = "#0d0a0a";
+      x.fillStyle = "rgba(6,6,8,.86)";
       x.fill();
       put(0, 0, 0);
-      const g = x.createRadialGradient(ox, oy, 0, ox, oy, R * 1.05);
-      g.addColorStop(0, `rgba(${HAWK},.2)`);
-      g.addColorStop(0.65, `rgba(${HAWK},.075)`);
-      g.addColorStop(1, `rgba(${HAWK},.05)`);
+      const g = x.createRadialGradient(ox, oy, 0, ox, oy, R * 1.02);
+      g.addColorStop(0, `rgba(${HAWK},.1)`);
+      g.addColorStop(0.7, `rgba(${HAWK},.015)`);
+      g.addColorStop(1, `rgba(${HAWK},.1)`);
       x.fillStyle = g;
       x.fill();
-      const glass = x.createLinearGradient(cx - R * 0.7, cy - R * 0.5, cx + R * 0.3, cy + R * 0.5);
-      glass.addColorStop(0, "rgba(255,255,255,.07)");
-      glass.addColorStop(0.45, "rgba(255,255,255,.012)");
-      glass.addColorStop(0.46, "rgba(255,255,255,0)");
-      x.fillStyle = glass;
-      x.fill();
-      // Overlapping wedges that all end at the hand: brightest beside it, gone a quarter turn back.
-      for (let i = 1; i <= 30; i++) {
-        path(1, 0, ang - (i / 30) ** 1.3 * 1.7, ang);
+      x.globalCompositeOperation = "lighter";
+      for (let i = 1; i <= 26; i++) {
+        path(0.965, 0, ang - (i / 26) ** 1.4 * 1.5, ang);
         put(0, 0, 0);
         x.lineTo(ox, oy);
         x.closePath();
-        x.fillStyle = `rgba(${HAWK},.027)`;
+        x.fillStyle = `rgba(${HAWK},.017)`;
         x.fill();
       }
-      for (let i = 1; i < 10; i++) ring(i / 10, 0, `rgba(255,140,80,${i % 2 ? 0.07 : 0.22})`);
-      x.strokeStyle = "rgba(255,140,80,.15)";
-      x.lineWidth = 1;
-      for (let i = 0; i < 8; i++) spoke((i / 8) * TAU, 0.1, 1);
-      for (let i = 0; i < 120; i++) {
-        x.strokeStyle = `rgba(255,150,95,${i % 10 === 0 ? 0.6 : 0.24})`;
-        spoke((i / 120) * TAU, i % 10 === 0 ? 0.955 : 0.975, 1);
+      for (const p of grid) {
+        const d = behind(p.a);
+        const wake = d < 1.9 ? (1 - d / 1.9) ** 2 : 0;
+        polar(p.a, p.r);
+        x.fillStyle = wake > 0.02 ? `rgba(255,${Math.round(130 + wake * 100)},${Math.round(75 + wake * 130)},${(0.2 + wake * 0.8).toFixed(2)})` : "rgba(255,130,75,.2)";
+        const q = (wake > 0.45 ? 2.2 : 1.3) * S;
+        x.fillRect(ox - q / 2, oy - q / 2, q, q);
       }
-      ring(1, 0, `rgba(${HAWK},.22)`, 9 * S);
-      ring(1, 0, `rgb(${HAWK})`, 2 * S);
+      for (const q of [0.25, 0.5, 0.75]) ring(q, 0, `rgba(${HAWK},.34)`, 1);
+      arcs(0.5, 0, spin * 4, 2, 0.16, `rgba(${HAWK},.9)`, 1.6 * S);
+      arcs(0.75, 0, back * 1.4, 3, 0.1, `rgba(${HAWK},.9)`, 1.6 * S);
+      x.strokeStyle = `rgba(${HAWK},.2)`;
+      x.lineWidth = 1;
+      for (let i = 0; i < 4; i++) spoke((i / 4) * TAU, 0.13, 0.965);
+
+      // the rim: a band of cells that fire as the sweep goes by
+      for (let i = 0; i < 120; i++) {
+        const a = (i / 120) * TAU;
+        const d = behind(a);
+        const wake = d < 2.4 ? (1 - d / 2.4) ** 2 : 0;
+        x.strokeStyle = `rgba(255,${Math.round(107 + wake * 110)},${Math.round(43 + wake * 150)},${(0.26 + wake * 0.74).toFixed(2)})`;
+        x.lineWidth = 4.5 * S;
+        path(0.982, 0, a, a + (TAU / 120) * 0.6);
+        x.stroke();
+      }
+      x.shadowColor = `rgb(${HAWK})`;
+      x.shadowBlur = 14 * S;
+      ring(1, 0, `rgb(${HAWK})`, 1.5 * S);
 
       // the hand
-      polar(ang, 1);
+      polar(ang, 0.975);
       const ex = ox;
       const ey = oy;
-      put(0, 0, 0);
-      x.strokeStyle = "rgb(255,214,184)";
-      x.lineWidth = 2.2 * S;
-      x.shadowColor = `rgb(${HAWK})`;
-      x.shadowBlur = 18 * S;
+      polar(ang, 0.13);
+      const hg = x.createLinearGradient(ox, oy, ex, ey);
+      hg.addColorStop(0, `rgba(${HAWK},.3)`);
+      hg.addColorStop(1, "rgb(255,232,214)");
+      x.strokeStyle = hg;
+      x.lineWidth = 1.6 * S;
       x.beginPath();
       x.moveTo(ox, oy);
       x.lineTo(ex, ey);
       x.stroke();
-      path(1, 0, ang - 0.24, ang);
-      x.stroke();
       x.shadowBlur = 0;
       x.lineWidth = 1;
+      x.globalCompositeOperation = "source-over";
     };
 
     /** The sweep as a standing sheet of light, brightest along the floor. */
     const curtain = () => {
-      const tall = 0.2;
-      const steps = 8;
-      for (let i = 0; i < steps; i++) {
-        const h0 = (i / steps) * tall;
-        const h1 = ((i + 1) / steps) * tall;
+      const tall = 0.24;
+      x.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 22; i++) {
+        const h = (i / 22) * tall;
+        const fade = (1 - i / 22) ** 1.7;
+        polar(ang, 0.13, h);
+        const ax = ox;
+        const ay = oy;
+        polar(ang, 0.975, h);
+        const g = x.createLinearGradient(ax, ay, ox, oy);
+        g.addColorStop(0, `rgba(${HAWK},0)`);
+        g.addColorStop(1, `rgba(255,160,110,${(fade * 0.55).toFixed(3)})`);
+        x.strokeStyle = g;
+        x.lineWidth = 1;
         x.beginPath();
-        polar(ang, 0.1, h0);
-        x.moveTo(ox, oy);
-        polar(ang, 1, h0);
+        x.moveTo(ax, ay);
         x.lineTo(ox, oy);
-        polar(ang, 1, h1);
-        x.lineTo(ox, oy);
-        polar(ang, 0.1, h1);
-        x.lineTo(ox, oy);
-        x.closePath();
-        x.fillStyle = `rgba(255,140,80,${(0.34 * (1 - i / steps) ** 2).toFixed(3)})`;
-        x.fill();
+        x.stroke();
       }
+      x.globalCompositeOperation = "source-over";
     };
 
     let before = performance.now();
@@ -363,31 +380,50 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
           continue;
         }
         const show = Math.min(1, p.k * 5, (1 - p.k) * 8);
-        x.fillStyle = `rgb(${p.c})`;
-        for (let j = 7; j >= 0; j--) {
-          const e = Math.max(0, p.k - j * 0.014) ** 2;
-          polar(p.b.ang + p.off * (1 - e), 1 + (p.b.r - 1) * e, 0.006);
-          x.globalAlpha = show * (j ? 0.34 * (1 - j / 8) : 1);
-          x.beginPath();
-          x.arc(ox, oy, (j ? 1.6 - j * 0.12 : 2) * S, 0, TAU);
-          x.fill();
-        }
+        const on = (k: number) => {
+          const e = Math.max(0, k) ** 2;
+          polar(p.b.ang + p.off * (1 - e), 0.965 + (p.b.r - 0.965) * e, 0.004);
+        };
+        on(p.k - 0.11);
+        const ax = ox;
+        const ay = oy;
+        on(p.k);
+        const tail = x.createLinearGradient(ax, ay, ox, oy);
+        tail.addColorStop(0, `rgba(${p.c},0)`);
+        tail.addColorStop(1, `rgba(${p.c},.95)`);
+        x.globalAlpha = show;
+        x.strokeStyle = tail;
+        x.lineWidth = 1.3 * S;
+        x.beginPath();
+        x.moveTo(ax, ay);
+        x.lineTo(ox, oy);
+        x.stroke();
+        x.fillStyle = "#fff";
+        x.fillRect(ox - S, oy - S, 2 * S, 2 * S);
       }
       x.globalAlpha = 1;
 
       put(0, 0, 0);
-      const hub = R * 0.1;
-      x.fillStyle = "#0b0c0e";
-      x.strokeStyle = `rgb(${HAWK})`;
-      x.lineWidth = 1.6 * S;
-      x.beginPath();
-      x.ellipse(ox, oy, hub, hub * ct1, 0, 0, TAU);
-      x.fill();
-      x.stroke();
-      x.textAlign = "center";
-      x.font = `800 ${Math.max(9, R * 0.042)}px ${sans}`;
+      const core = x.createRadialGradient(0, 0, 0, 0, 0, R * 0.15);
+      core.addColorStop(0, `rgba(${HAWK},.6)`);
+      core.addColorStop(1, `rgba(${HAWK},0)`);
+      x.save();
+      x.translate(ox, oy);
+      x.scale(1, ct1);
+      x.fillStyle = core;
+      x.fillRect(-R * 0.15, -R * 0.15, R * 0.3, R * 0.3);
+      x.restore();
+      ring(0.125, 0.01, `rgba(${HAWK},.5)`, 1);
+      arcs(0.105, 0.02, spin * 20, 3, 0.62, `rgb(${HAWK})`, 2 * S);
+      arcs(0.075, 0.035, -spin * 28, 2, 0.7, "rgba(255,205,175,.9)", 1.4 * S);
+      put(0, 0, 0.05);
       x.fillStyle = "#fff";
-      x.fillText("HAWK", ox, oy + R * 0.015);
+      x.shadowColor = `rgb(${HAWK})`;
+      x.shadowBlur = 16 * S;
+      x.beginPath();
+      x.arc(ox, oy, 3.4 * S, 0, TAU);
+      x.fill();
+      x.shadowBlur = 0;
 
       // the names, far ones first
       const order = [...st.blips].sort((a, b) => Math.sin(a.ang + yaw) * a.r - Math.sin(b.ang + yaw) * b.r);
@@ -412,7 +448,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         x.translate(fx, fy);
         x.scale(1, ct1);
         const g = x.createRadialGradient(0, 0, 0, 0, 0, pool);
-        g.addColorStop(0, `rgba(${c},${(0.55 + hot * 0.4).toFixed(2)})`);
+        g.addColorStop(0, `rgba(${c},${(0.3 + hot * 0.45).toFixed(2)})`);
         g.addColorStop(1, `rgba(${c},0)`);
         x.fillStyle = g;
         x.beginPath();
@@ -437,12 +473,15 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
         if (b.t.bull_pct != null) {
           const from = -Math.PI / 2 - yaw;
           const cut = from + (b.t.bull_pct / 100) * TAU;
-          x.lineWidth = 3 * S;
+          x.lineWidth = 1.8 * S;
           x.strokeStyle = `rgb(${UP})`;
           flat(wide, from, cut);
           x.strokeStyle = `rgb(${DN})`;
           flat(wide, cut, from + TAU);
         }
+        x.strokeStyle = `rgba(${c},.45)`;
+        x.lineWidth = 1;
+        flat(wide * 0.62, 0, TAU);
         // a live play is locked on
         if (isLive) {
           x.strokeStyle = `rgb(${HAWK})`;
@@ -455,83 +494,135 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
           spoke(b.ang, 0.11, b.r - wide - 0.05);
           x.setLineDash([]);
         }
-        // the beam it stands on
-        polar(b.ang, b.r, 0.13);
-        const size = (6.5 + b.t.heat * 3.5) * S * (1 + pulse * 0.1 + hot * 0.25);
-        const beam = x.createLinearGradient(fx, fy, ox, oy);
-        beam.addColorStop(0, `rgba(${c},.75)`);
-        beam.addColorStop(1, `rgba(${c},.12)`);
+        // the beam it stands on, with a mark every so often, and a cut light at the top
+        const high = 0.17;
+        const size = (5.5 + b.t.heat * 2.5) * S * (1 + pulse * 0.08 + hot * 0.25);
+        polar(b.ang, b.r, high);
+        x.globalCompositeOperation = "lighter";
+        const beam = x.createLinearGradient(0, fy, 0, oy);
+        beam.addColorStop(0, `rgba(${c},.5)`);
+        beam.addColorStop(1, `rgba(${c},0)`);
         x.fillStyle = beam;
         x.beginPath();
-        x.moveTo(fx - size * 0.95, fy);
-        x.lineTo(ox - size * 0.5, oy);
-        x.lineTo(ox + size * 0.5, oy);
-        x.lineTo(fx + size * 0.95, fy);
+        x.moveTo(fx - R * wide * 0.62, fy);
+        x.lineTo(ox - size * 0.3, oy);
+        x.lineTo(ox + size * 0.3, oy);
+        x.lineTo(fx + R * wide * 0.62, fy);
         x.closePath();
         x.fill();
-        x.strokeStyle = `rgba(255,255,255,.75)`;
+        x.strokeStyle = `rgba(${c},.95)`;
         x.lineWidth = 1.2 * S;
         x.beginPath();
         x.moveTo(fx, fy);
         x.lineTo(ox, oy);
         x.stroke();
+        x.lineWidth = 1;
+        for (let j = 1; j < 4; j++) {
+          const q = reduce ? j / 4 : (j / 4 + now / 3200) % 1;
+          x.strokeStyle = `rgba(${c},${(0.75 * (1 - q)).toFixed(2)})`;
+          x.beginPath();
+          const w = wide * 0.62 * (1 - q * 0.8);
+          for (let m = 0; m <= 24; m++) {
+            put(gx + Math.cos((m / 24) * TAU) * w, gy + Math.sin((m / 24) * TAU) * w, q * high);
+            if (m) x.lineTo(ox, oy);
+            else x.moveTo(ox, oy);
+          }
+          x.stroke();
+        }
+        polar(b.ang, b.r, high);
+        x.globalCompositeOperation = "source-over";
         x.shadowColor = `rgb(${c})`;
-        x.shadowBlur = (16 + hot * 20) * S;
+        x.shadowBlur = (18 + hot * 22) * S;
         x.fillStyle = `rgb(${c})`;
         x.beginPath();
-        x.arc(ox, oy, size, 0, TAU);
+        x.moveTo(ox, oy - size * 1.25);
+        x.lineTo(ox + size, oy);
+        x.lineTo(ox, oy + size * 1.25);
+        x.lineTo(ox - size, oy);
+        x.closePath();
         x.fill();
         x.shadowBlur = 0;
         x.fillStyle = "#fff";
         x.beginPath();
-        x.arc(ox, oy, size * 0.38, 0, TAU);
+        x.moveTo(ox, oy - size * 0.55);
+        x.lineTo(ox + size * 0.44, oy);
+        x.lineTo(ox, oy + size * 0.55);
+        x.lineTo(ox - size * 0.44, oy);
+        x.closePath();
         x.fill();
-        return { b, isLive, px: ox, py: oy - size };
+        return { b, isLive, px: ox, py: oy - size * 1.25 };
       });
 
       if (!drawn) curtain();
 
       const small = W < 560;
-      const line = Math.round((small ? 15 : 18) * S);
-      const name = `800 ${Math.round((small ? 14.5 : 18) * S)}px ${sans}`;
-      const sub = `600 ${Math.round((small ? 12.5 : 14) * S)}px ${sans}`;
+      const line = Math.round((small ? 14 : 18) * S);
+      const name = `700 ${Math.round((small ? 14 : 18) * S)}px ${sans}`;
+      const sub = `600 ${Math.round((small ? 11.5 : 13) * S)}px ${mono}`;
       x.textAlign = "left";
       for (const { b, isLive, px, py } of spots) {
+        const c = isLive ? HAWK : tone(b.t.bias);
         const pct = b.t.change_pct == null ? "" : `${b.t.change_pct >= 0 ? "+" : ""}${b.t.change_pct.toFixed(2)}%`;
         const top = b.t.marks.reduce<RadarTicker["marks"][number] | null>((m, t) => (t.usd > (m?.usd ?? 0) ? t : m), null);
         // Awake: its biggest trade. Otherwise what is coming in.
         const call = !small && !isLive && top && b.lit > 0.3 ? `${money(top.usd)} ${top.contract}` : "";
-        const rest = isLive ? "Play live" : b.t.pace > 0 ? `${money(b.t.pace)}/hr` : "";
-        const second = small ? (isLive ? "Play live" : pct) : call || rest;
+        const second = small ? (isLive ? "LIVE" : pct) : call || (isLive ? "PLAY LIVE" : b.t.pace > 0 ? `${money(b.t.pace)}/HR` : "");
         x.font = name;
         const nw = x.measureText(b.t.ticker).width;
         x.font = sub;
-        const pw = small || !pct ? 0 : x.measureText(pct).width + 7;
+        const pw = small || !pct ? 0 : x.measureText(pct).width + 8;
         const tw = Math.max(nw + pw, second ? x.measureText(second).width : 0);
-        // Words lean outward, off the neighbour behind.
+        const pad = (small ? 5 : 8) * S;
+        const bw = tw + pad * 2;
+        const bh = line * (second ? 2 : 1) + pad * 1.2;
+        // Words lean outward, off the neighbour behind, tied to their light by a fine line.
         const out = Math.max(-1, Math.min(1, ((px - cx) / R) * 1.5));
-        const lx = Math.round(Math.max(6, Math.min(W - tw - 6, px - tw / 2 + out * tw * 0.42)));
-        const y = Math.max(line + 2, py - 7 * S - (second ? line : 0) - 4);
-        // A soft plate keeps a neighbour's ring from running through the words.
-        x.fillStyle = "rgba(10,8,8,.6)";
+        const bx = Math.round(Math.max(4, Math.min(W - bw - 4, px - bw / 2 + out * bw * 0.42)));
+        const by = Math.round(Math.max(3, py - bh - (small ? 5 : 11) * S));
+        x.strokeStyle = `rgba(${c},.8)`;
+        x.lineWidth = 1;
         x.beginPath();
-        x.roundRect(lx - 6, y - line + 2, tw + 12, (second ? line * 2 : line) + 4, 6);
-        x.fill();
-        x.shadowColor = "#0a0808";
-        x.shadowBlur = 8 * S;
-        for (let twice = 0; twice < 2; twice++) {
-          x.font = name;
-          x.fillStyle = "#fff";
-          x.fillText(b.t.ticker, lx, y);
-          x.font = sub;
-          x.fillStyle = `rgb(${(b.t.change_pct ?? 0) >= 0 ? UP : DN})`;
-          if (pw) x.fillText(pct, lx + nw + 7, y);
-          if (second === "Play live") x.fillStyle = `rgb(${HAWK})`;
-          else if (call && top) x.fillStyle = `rgb(${tone(top.bias)})`;
-          else if (!small) x.fillStyle = "#c3c7d0";
-          x.fillText(second, lx, y + line);
+        x.moveTo(px, py);
+        x.lineTo(px, by + bh);
+        x.stroke();
+        x.fillStyle = "rgba(8,8,11,.78)";
+        x.fillRect(bx, by, bw, bh);
+        if (b.lit > 0.05 || isLive) {
+          x.fillStyle = `rgba(${c},${Math.min(0.2, 0.06 + b.lit * 0.16).toFixed(3)})`;
+          x.fillRect(bx, by, bw, bh);
         }
-        x.shadowBlur = 0;
+        // corners
+        const q = 6 * S;
+        x.strokeStyle = `rgba(${c},.95)`;
+        x.lineWidth = 1.4 * S;
+        x.beginPath();
+        x.moveTo(bx, by + q);
+        x.lineTo(bx, by);
+        x.lineTo(bx + q, by);
+        x.moveTo(bx + bw - q, by);
+        x.lineTo(bx + bw, by);
+        x.lineTo(bx + bw, by + q);
+        x.stroke();
+        // the bottom edge is the split: green share, red share
+        const share = b.t.bull_pct == null ? null : (b.t.bull_pct / 100) * bw;
+        x.fillStyle = share == null ? `rgba(${NEUTRAL},.6)` : `rgb(${UP})`;
+        x.fillRect(bx, by + bh - 1, share ?? bw, 2);
+        if (share != null) {
+          x.fillStyle = `rgb(${DN})`;
+          x.fillRect(bx + share, by + bh - 1, bw - share, 2);
+        }
+        const tx = bx + pad;
+        const y = by + line;
+        x.font = name;
+        x.fillStyle = "#fff";
+        x.fillText(b.t.ticker, tx, y);
+        x.font = sub;
+        x.fillStyle = `rgb(${(b.t.change_pct ?? 0) >= 0 ? UP : DN})`;
+        if (pw) x.fillText(pct, tx + nw + 8, y);
+        if (isLive) x.fillStyle = `rgb(${HAWK})`;
+        else if (call && top) x.fillStyle = `rgb(${tone(top.bias)})`;
+        else if (!small) x.fillStyle = "#b9bec9";
+        x.fillText(second, tx, y + line);
       }
     };
 
