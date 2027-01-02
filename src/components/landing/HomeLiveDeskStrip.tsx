@@ -40,11 +40,21 @@ function postureLabel(posture: PublicGexSnapshot["posture"]): string {
  * backend recovering, with nothing on the client ever correcting it. `HomeGammaPromo` (the
  * academy-section gamma panel) already carries this exact self-heal — fetch immediately on
  * mount, then poll every 5s while the tab is visible — this component now matches it.
+ *
+ * The self-heal introduced its own regression (found 2026-12-27, live-measured CLS 0.17-0.28
+ * on mobile — NEEDS-IMPROVEMENT/POOR, with a smaller but real desktop shift in the sibling
+ * `HeroGammaLadder`): the "warming up" state rendered a single short chip ("GEX snapshot
+ * initializing") while the loaded state renders up to six, so the strip's width — and on
+ * mobile, its wrapped line count — changed the instant the mount-fetch resolved, a few seconds
+ * after first paint. The fixed chip set (ticker+spot, posture, flip, call wall, put wall,
+ * freshness) is now ALWAYS rendered, each already null-safe via `fmtLevel`/`postureLabel`
+ * (showing "—" rather than inventing a number, the same convention those helpers already use)
+ * — so the strip's shape never changes once the mount-fetch resolves; only the text inside
+ * existing chips updates. `degraded` stays a genuine extra signal, shown only when true.
  */
 export function HomeLiveDeskStrip({ gamma: initial }: { gamma: PublicGexSnapshot }) {
   const gamma = usePublicGex(initial);
 
-  const hasGamma = gamma.spot != null && (gamma.available || gamma.degraded);
   const ageSec = gamma.snapshot_data_age_seconds;
   const freshness =
     ageSec == null
@@ -59,30 +69,18 @@ export function HomeLiveDeskStrip({ gamma: initial }: { gamma: PublicGexSnapshot
   return (
     <div className="home-live-strip" aria-label="Live desk snapshot">
       <div className="w home-live-strip-inner">
-        {hasGamma ? (
-          <>
-            <span className="home-live-chip home-live-chip--accent">
-              <span className="gamma-live-dot" aria-hidden />
-              {gamma.ticker} {fmtLevel(gamma.spot)}
-            </span>
-            <span className="home-live-chip">{postureLabel(gamma.posture)}</span>
-            {gamma.flip != null ? (
-              <span className="home-live-chip">FLIP {fmtLevel(gamma.flip)}</span>
-            ) : null}
-            {gamma.call_wall != null ? (
-              <span className="home-live-chip">CALL {fmtLevel(gamma.call_wall)}</span>
-            ) : null}
-            {gamma.put_wall != null ? (
-              <span className="home-live-chip">PUT {fmtLevel(gamma.put_wall)}</span>
-            ) : null}
-            <span className="home-live-chip home-live-chip--muted">{freshness}</span>
-            {gamma.degraded ? (
-              <span className="home-live-chip home-live-chip--warn">CACHED READ</span>
-            ) : null}
-          </>
-        ) : (
-          <span className="home-live-chip home-live-chip--warn">GEX snapshot initializing</span>
-        )}
+        <span className="home-live-chip home-live-chip--accent">
+          <span className="gamma-live-dot" aria-hidden />
+          {gamma.ticker || "SPX"} {fmtLevel(gamma.spot)}
+        </span>
+        <span className="home-live-chip">{postureLabel(gamma.posture)}</span>
+        <span className="home-live-chip">FLIP {fmtLevel(gamma.flip)}</span>
+        <span className="home-live-chip">CALL {fmtLevel(gamma.call_wall)}</span>
+        <span className="home-live-chip">PUT {fmtLevel(gamma.put_wall)}</span>
+        <span className="home-live-chip home-live-chip--muted">{freshness}</span>
+        {gamma.degraded ? (
+          <span className="home-live-chip home-live-chip--warn">CACHED READ</span>
+        ) : null}
         <span className="home-live-divider" aria-hidden />
         {modules.map((m) => (
           <Link key={m.id} href={m.href} prefetch={false} className={`home-live-chip home-live-chip--link ${LIVE_CHIP_COLOR[m.href] ?? ""}`}>
