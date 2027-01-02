@@ -1,6 +1,5 @@
 "use client";
 
-import { TonightPlays } from "@/features/nighthawk/components/TonightPlays";
 import useSWR from "swr";
 import { useEffect, useMemo, useState } from "react";
 import { mergePlays, overlayLiveMark, type BoardResponse, type PlayRow } from "@/features/nighthawk/components/ZeroDteBoard";
@@ -8,11 +7,7 @@ import { useZeroDteLiveMarks } from "@/features/nighthawk/hooks/useZeroDteLiveMa
 import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
-import { MagRadar } from "./MagRadar";
-import { NameDetail } from "./NameDetail";
-import { fetchNightHawkEdition } from "@/lib/api";
-import { editionRefreshMs } from "@/features/nighthawk/lib/edition-status";
-import type { NightHawkEdition } from "@/features/nighthawk/lib/types";
+import { PlayAhead } from "./PlayAhead";
 import { marketClock } from "@/features/nighthawk/lib/market-clock";
 import "./nighthawk-command.css";
 
@@ -49,14 +44,14 @@ function useEtClock() {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  if (!now) return { time: "—", label: "TO CLOSE", left: "—", sessionPct: 0, inSession: false };
+  if (!now) return { time: "—", label: "To close", left: "—", sessionPct: 0, inSession: false };
   const ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
   const secs = ny.getHours() * 3600 + ny.getMinutes() * 60 + ny.getSeconds();
   const open = 9.5 * 3600;
   const close = 16 * 3600;
   // Knows holidays and early closes.
   const { time, inSession, label, left } = marketClock(now);
-  return { time, label: label.toUpperCase(), left, inSession, sessionPct: inSession ? Math.min(100, ((secs - open) / (close - open)) * 100) : 0 };
+  return { time, label, left, inSession, sessionPct: inSession ? Math.min(100, ((secs - open) / (close - open)) * 100) : 0 };
 }
 
 function Spark({ data, up }: { data: number[]; up: boolean }) {
@@ -84,7 +79,7 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
 
 function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
   const up = (t.change_pct ?? 0) >= 0;
-  const state = live ? "PLAY LIVE" : t.prints === 0 ? "QUIET" : t.heat > 0.6 ? "HEAVY FLOW" : t.heat > 0.3 ? "STEADY FLOW" : "LIGHT FLOW";
+  const state = live ? "Play live" : t.prints === 0 ? "Quiet" : t.heat > 0.6 ? "Heavy flow" : t.heat > 0.3 ? "Steady flow" : "Light flow";
   return (
     <div className={`nhc-tile${live ? " nhc-fire" : ""}`}>
       <div className="nhc-tk">
@@ -94,8 +89,8 @@ function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
       <div className="nhc-px nhc-mono">{num(t.price)}</div>
       <Spark data={t.spark} up={up} />
       <div className="nhc-row nhc-mono">
-        <span>{t.bull_pct == null ? "NO PRINTS" : `${t.bull_pct}% BULL`}</span>
-        <span>{t.pace > 0 ? `${money(t.pace)}/HR` : ""}</span>
+        <span>{t.bull_pct == null ? "No trades" : `${t.bull_pct}% bullish`}</span>
+        <span>{t.pace > 0 ? `${money(t.pace)}/hr` : ""}</span>
       </div>
       <div className="nhc-meter">
         <i style={{ width: `${t.bull_pct ?? 50}%`, background: t.bull_pct == null ? "rgba(255,255,255,.12)" : "#34d399" }} />
@@ -125,8 +120,8 @@ function Progress({ r }: { r: PlayRow }) {
         <span className="nhc-pin" style={{ left: `${pos}%` }} />
       </div>
       <div className="nhc-lv nhc-mono">
-        <span>STOP {num(stop)}</span>
-        <span>TARGET {num(target)}</span>
+        <span>Stop {num(stop)}</span>
+        <span>Target {num(target)}</span>
       </div>
     </div>
   );
@@ -144,7 +139,7 @@ function PlayRowView({ r, sel, onSel, why }: { r: PlayRow; sel: boolean; onSel: 
         {why ? <span className="nhc-why">{why}</span> : null}
       </div>
       <div className="nhc-px2 nhc-mono">
-        <small>ENTRY → MARK</small>
+        <small>Entry to now</small>
         <b>
           {num(r.entry_premium)} → {num(r.last_mark)}
         </b>
@@ -167,7 +162,7 @@ function PassedRow({ r, sel, onSel }: { r: PlayRow; sel: boolean; onSel: () => v
       </div>
       <div className="nhc-pnl">
         <b>{Math.round(r.score)}</b>
-        <span className="nhc-mono">SCORE</span>
+        <span className="nhc-mono">Score</span>
       </div>
     </button>
   );
@@ -186,7 +181,7 @@ function PassedDetail({ r }: { r: PlayRow }) {
         </div>
       </div>
       <div className="nhc-thesis">
-        <small className="nhc-mono">WHY IT PASSED</small>
+        <small className="nhc-mono">Why it passed</small>
         <ul>
           {why.map((w) => (
             <li key={w}>{w}</li>
@@ -222,31 +217,31 @@ function Detail({ r, why }: { r: PlayRow | null; why: string | null }) {
       <Progress r={r} />
       <div className="nhc-checks">
         <div className="nhc-chk">
-          <small className="nhc-mono">PEAK</small>
+          <small className="nhc-mono">Peak</small>
           <b>{pct(r.peak_pnl_pct)}</b>
         </div>
         <div className="nhc-chk">
-          <small className="nhc-mono">STOP FLOOR</small>
+          <small className="nhc-mono">Stop floor</small>
           <b>{r.floor_pnl_pct != null ? pct(r.floor_pnl_pct) : "−50%"}</b>
         </div>
         <div className="nhc-chk">
-          <small className="nhc-mono">SCORE</small>
+          <small className="nhc-mono">Score</small>
           <b>{Math.round(r.score)}</b>
         </div>
         <div className="nhc-chk">
-          <small className="nhc-mono">FLOW FILL</small>
+          <small className="nhc-mono">Flow fill</small>
           <b>{num(r.flow_avg_fill)}</b>
         </div>
       </div>
       {why ? (
         <div className="nhc-thesis">
-          <small className="nhc-mono">WHY NIGHT HAWK FLAGGED IT</small>
+          <small className="nhc-mono">Why Night Hawk flagged it</small>
           <p>{why}</p>
         </div>
       ) : null}
       {factors.length > 0 ? (
         <div className="nhc-factors">
-          <small className="nhc-mono">GRADE FACTORS</small>
+          <small className="nhc-mono">Grade factors</small>
           {factors.map((f) => (
             <div key={f.label} className={`nhc-factor nhc-${f.direction}`}>
               <i />
@@ -259,7 +254,7 @@ function Detail({ r, why }: { r: PlayRow | null; why: string | null }) {
       ) : null}
       {r.exit_detail ? (
         <div className="nhc-thesis nhc-exit">
-          <small className="nhc-mono">EXIT</small>
+          <small className="nhc-mono">Exit</small>
           <p>{r.exit_detail}</p>
         </div>
       ) : null}
@@ -310,10 +305,6 @@ export function NightHawkCommand() {
   const avg = closed.length ? closed.reduce((s, r) => s + (rowPnl(r) ?? 0), 0) / closed.length : null;
   const best = rows.reduce<PlayRow | null>((b, r) => ((rowPnl(r) ?? -Infinity) > (b ? rowPnl(b) ?? -Infinity : -Infinity) ? r : b), null);
   const liveTickers = new Set(rows.filter((r) => LIVE.has(r.status)).map((r) => (r.ticker === "SPXW" ? "SPX" : r.ticker)));
-  const [tapped, setTapped] = useState<string | null>(null);
-  const { data: edition } = useSWR<NightHawkEdition>("nighthawk-edition", () => fetchNightHawkEdition(), { refreshInterval: editionRefreshMs });
-  const inside = radar?.tickers.find((t) => t.ticker === tapped) ?? null;
-  const editionDay = edition?.served_for ?? edition?.edition_for ?? null;
   const spx = radar?.tickers.find((t) => t.ticker === "SPX");
   const heat = board?.session?.heat?.state ?? null;
 
@@ -327,17 +318,16 @@ export function NightHawkCommand() {
             </svg>
           </div>
           <div>
-            <h1 className="nhc-disp">NIGHT HAWK</h1>
-            <small className="nhc-mono">0DTE COMMAND</small>
+            <h1 className="nhc-disp">Night Hawk</h1>
           </div>
         </div>
         <div className={`nhc-mode nhc-mono${clock.inSession ? "" : " nhc-off"}`}>
           <i />
-          {clock.inSession ? "SCANNING · LIVE" : heat ? `MARKET ${heat}` : "MARKET CLOSED"}
+          {clock.inSession ? "Scanning live" : "Market closed"}
         </div>
         <div className="nhc-clock">
           <div className="nhc-ck">
-            <small className="nhc-mono">NEW YORK</small>
+            <small className="nhc-mono">New York</small>
             <b className="nhc-mono">{clock.time}</b>
           </div>
           <div className="nhc-ck">
@@ -345,7 +335,7 @@ export function NightHawkCommand() {
             <b className="nhc-mono">{clock.left}</b>
           </div>
           <div className="nhc-ck nhc-sess">
-            <small className="nhc-mono">SESSION</small>
+            <small className="nhc-mono">Session</small>
             <div className="nhc-bar">
               <i style={{ width: `${clock.sessionPct}%` }} />
             </div>
@@ -358,11 +348,11 @@ export function NightHawkCommand() {
         </div>
       </div>
 
-      <TonightPlays />
+      <PlayAhead radar={radar} live={liveTickers} />
 
       <div className="nhc-stats">
         <div className="nhc-st">
-          <small className="nhc-mono">PLAYS TODAY</small>
+          <small className="nhc-mono">Plays today</small>
           <b>{rows.length}</b>
           <span>
             {counts.open} open · {counts.watch} watch · {counts.closed} closed
@@ -371,17 +361,17 @@ export function NightHawkCommand() {
         {rows.length > 0 ? (
           <>
           <div className="nhc-st" style={{ ["--c" as string]: "#34d399" }}>
-            <small className="nhc-mono">WIN RATE</small>
+            <small className="nhc-mono">Win rate</small>
             <b>{closed.length ? `${Math.round((wins / closed.length) * 100)}%` : "—"}</b>
             <span>{closed.length ? `${wins} of ${closed.length} closed` : "no closed plays yet"}</span>
           </div>
           <div className="nhc-st" style={{ ["--c" as string]: "#34d399" }}>
-            <small className="nhc-mono">AVG P&amp;L</small>
+            <small className="nhc-mono">Average P&amp;L</small>
             <b className={avg == null ? "" : avg >= 0 ? "nhc-up" : "nhc-dn"}>{avg == null ? "—" : pct(avg)}</b>
             <span>across closed plays</span>
           </div>
           <div className="nhc-st" style={{ ["--c" as string]: "#fbbf24" }}>
-            <small className="nhc-mono">BEST</small>
+            <small className="nhc-mono">Best</small>
             <b>{best && rowPnl(best) != null ? pct(rowPnl(best)) : "—"}</b>
             <span>{best ? contractOf(best) : "waiting on the first play"}</span>
           </div>
@@ -389,12 +379,12 @@ export function NightHawkCommand() {
         ) : (
           <>
             <div className="nhc-st" style={{ ["--c" as string]: "#fbbf24" }}>
-              <small className="nhc-mono">NAMES CHECKED</small>
+              <small className="nhc-mono">Names checked</small>
               <b>{checked ?? "—"}</b>
               <span>so far this session</span>
             </div>
             <div className="nhc-st" style={{ ["--c" as string]: "#fbbf24" }}>
-              <small className="nhc-mono">PASSED ON RIGHT NOW</small>
+              <small className="nhc-mono">Passed on right now</small>
               <b>{board ? passed.length : "—"}</b>
               <span>{passed.length ? "the reasons are below" : "nothing waiting"}</span>
             </div>
@@ -411,75 +401,10 @@ export function NightHawkCommand() {
       <div className="nhc-main">
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
-            <b>MAG 7 RADAR</b>
-            <span>· tap a name</span>
+            <b>Board</b>
+            <span>Price, money and lean for each name</span>
             <div className="nhc-r">
-              <span className="nhc-pill nhc-on">MAG 7 + SPX</span>
-            </div>
-          </div>
-          <div className="nhc-radarbox">
-            <div className="nhc-rwrap">
-              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} picked={inside?.ticker ?? null} onPick={setTapped} />
-              {inside ? (
-                <NameDetail
-                  t={inside}
-                  play={(edition?.available ? edition.plays : [])?.find((p) => p.ticker === inside.ticker && !p.pulled) ?? null}
-                  day={editionDay ? new Date(`${editionDay}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : ""}
-                  onClose={() => setTapped(null)}
-                />
-              ) : null}
-              <div className="nhc-legend nhc-mono">
-                <span>
-                  <i style={{ background: "#34d399" }} />
-                  Bullish
-                </span>
-                <span>
-                  <i style={{ background: "#f5728a" }} />
-                  Bearish
-                </span>
-                <span>
-                  <i style={{ background: "#ffc23d" }} />
-                  Play live
-                </span>
-              </div>
-            </div>
-            <div className="nhc-sigs">
-              <div className="nhc-ph nhc-mono">
-                <b>SIGNALS</b>
-                <div className="nhc-r">
-                  <span className="nhc-pill">{!radar ? "…" : clock.inSession ? "LIVE" : "LAST SESSION"}</span>
-                </div>
-              </div>
-              <div className="nhc-feed">
-                {(radar?.signals ?? []).slice(0, 14).map((s, i) => {
-                  const hot = liveTickers.has(s.ticker);
-                  return (
-                    <div key={`${s.at}-${s.ticker}-${s.strike}-${i}`} className={`nhc-sig${hot ? " nhc-hot" : ""}`}>
-                      <div className="nhc-t">
-                        <span>{s.ticker}</span>
-                        <em className={s.bias === "bull" ? "nhc-bull" : s.bias === "bear" ? "nhc-bear" : "nhc-flat"}>{s.kind}</em>
-                        <time className="nhc-mono">{etTime(s.at)}</time>
-                      </div>
-                      <p>
-                        {s.strike}
-                        {s.side} {s.zero_dte ? "0DTE" : s.expiry.slice(5)} · {money(s.premium)}
-                        {s.prints > 1 ? ` in ${s.prints} hits` : ""}
-                        {hot ? <b> · PLAY LIVE</b> : null}
-                      </p>
-                    </div>
-                  );
-                })}
-                {radar && radar.signals.length === 0 ? <p className="nhc-empty">No large prints yet this session.</p> : null}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="nhc-pan">
-          <div className="nhc-ph nhc-mono">
-            <b>MAG 7 BOARD</b>
-            <span>· price, flow and bias per name</span>
-            <div className="nhc-r">
-              <span className="nhc-pill">0DTE ONLY</span>
+              <span className="nhc-pill">0DTE only</span>
             </div>
           </div>
           <div className="nhc-mag">
@@ -487,6 +412,35 @@ export function NightHawkCommand() {
               <Tile key={t.ticker} t={t} live={liveTickers.has(t.ticker)} />
             ))}
             {!radar ? Array.from({ length: 8 }, (_, i) => <div key={i} className="nhc-tile nhc-skel" />) : null}
+          </div>
+        </div>
+        <div className="nhc-pan">
+          <div className="nhc-ph nhc-mono">
+            <b>Signals</b>
+            <div className="nhc-r">
+              <span className="nhc-pill">{!radar ? "…" : clock.inSession ? "Live" : "Last session"}</span>
+            </div>
+          </div>
+          <div className="nhc-feed">
+            {(radar?.signals ?? []).slice(0, 14).map((s, i) => {
+              const hot = liveTickers.has(s.ticker);
+              return (
+                <div key={`${s.at}-${s.ticker}-${s.strike}-${i}`} className={`nhc-sig${hot ? " nhc-hot" : ""}`}>
+                  <div className="nhc-t">
+                    <span>{s.ticker}</span>
+                    <em className={s.bias === "bull" ? "nhc-bull" : s.bias === "bear" ? "nhc-bear" : "nhc-flat"}>{s.kind}</em>
+                    <time className="nhc-mono">{etTime(s.at)}</time>
+                  </div>
+                  <p>
+                    {s.strike}
+                    {s.side} {s.zero_dte ? "0DTE" : s.expiry.slice(5)} · {money(s.premium)}
+                    {s.prints > 1 ? ` in ${s.prints} hits` : ""}
+                    {hot ? <b>, play live</b> : null}
+                  </p>
+                </div>
+              );
+            })}
+            {radar && radar.signals.length === 0 ? <p className="nhc-empty">No large prints yet this session.</p> : null}
           </div>
         </div>
       </div>
@@ -497,7 +451,7 @@ export function NightHawkCommand() {
           <div className="nhc-tabs nhc-mono" role="tablist">
             {(["all", "open", "watch", "closed", "passed"] as Tab[]).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} className={`nhc-tab${tab === t ? " nhc-on" : ""}`} onClick={() => setTab(t)}>
-                {t.toUpperCase()}
+                {t[0].toUpperCase() + t.slice(1)}
                 <b>{counts[t]}</b>
               </button>
             ))}
@@ -525,8 +479,8 @@ export function NightHawkCommand() {
         </div>
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
-            <b>PLAY BREAKDOWN</b>
-            <div className="nhc-r">{selected ? <span className="nhc-pill">{selected.status === "SKIP" ? "PASSED" : selected.status}</span> : null}</div>
+            <b>Play breakdown</b>
+            <div className="nhc-r">{selected ? <span className="nhc-pill">{selected.status === "SKIP" ? "Passed" : selected.status[0] + selected.status.slice(1).toLowerCase()}</span> : null}</div>
           </div>
           <Detail r={selected} why={selected ? whyBy.get(selected.ticker) ?? null : null} />
         </div>

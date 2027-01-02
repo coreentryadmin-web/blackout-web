@@ -13,9 +13,6 @@ const TAU = Math.PI * 2;
 
 type Blip = { t: RadarTicker; ang: number; r: number; lit: number; fire: number; beat: number };
 const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `$${Math.round(n / 1e3)}K`);
-/** How far apart each next trade sits around a name, so they never line up. */
-const GOLDEN = 2.39996;
-
 type Ripple = { ang: number; r: number; k: number; c: string };
 
 const reach = (heat: number) => 0.52 + heat * 0.36;
@@ -25,8 +22,8 @@ const tone = (b: RadarTicker["bias"]) => (b === "bull" ? UP : b === "bear" ? DN 
  * The Mag 7 + SPX on a red radar, laid on a slowly turning base and seen from an angle. Kept simple on
  * purpose: one light per name and one color per name. Farther out and bigger means more options money is
  * coming in; the color and the words under the name say which way it leans; gold means a play is live.
- * The sweep wakes each name as it goes by. Tap a name and the base turns to it and moves in close, with its
- * biggest trades around it. Plain 2D canvas, no graphics library.
+ * The sweep wakes each name as it goes by. Tap a name and the base turns until it
+ * faces the picture of its next day, which opens out of it. Plain 2D canvas, no graphics library.
  */
 export function MagRadar({
   tickers,
@@ -34,18 +31,23 @@ export function MagRadar({
   latest,
   picked,
   onPick,
+  onAnchor,
 }: {
   tickers: RadarTicker[];
   live: Set<string>;
   latest: RadarSignal | null;
   picked: string | null;
-  onPick: (ticker: string | null) => void;
+  onPick: (ticker: string) => void;
+  /** Where the picked name comes to rest, in CSS pixels from the radar's corner. */
+  onAnchor: (x: number, y: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const pickRef = useRef(onPick);
+  const anchorRef = useRef(onAnchor);
   useEffect(() => {
     pickRef.current = onPick;
-  }, [onPick]);
+    anchorRef.current = onAnchor;
+  }, [onPick, onAnchor]);
   const state = useRef<{ blips: Blip[]; ripples: Ripple[]; live: Set<string>; lastSig: string; picked: string | null; spots: { ticker: string; x: number; y: number }[]; paint: () => void }>({
     blips: [],
     ripples: [],
@@ -121,12 +123,10 @@ export function MagRadar({
       rest = small ? 0.8 : 0.96;
     };
 
-    // Moving in on a name: how far in, and how much the view has slid to hold it in the middle.
-    let near = 0;
-    let zoomed = 1;
-    let dx = 0;
-    let dy = 0;
-    let held: Blip | null = null;
+    let toldX = -1;
+    let toldY = -1;
+    /** The graduated edge creeps round on its own, so the base is never quite still. */
+    let drift = 0;
     let spin = 0.2;
     let yaw = 0.2;
     /** Phones look down on it more steeply, so the names have room. */
@@ -147,8 +147,8 @@ export function MagRadar({
       const X = gx * cyw - gy * sy;
       const Y = gx * sy + gy * cyw;
       const k = 3.1 / (3.1 - Y * st1 - h * ct1);
-      ox = cx + dx + X * k * R * zoomed;
-      oy = cy + dy + (Y * ct1 - h * st1) * k * R * zoomed;
+      ox = cx + X * k * R;
+      oy = cy + (Y * ct1 - h * st1) * k * R;
     };
     const polar = (a: number, r: number, h = 0) => put(Math.cos(a) * r, Math.sin(a) * r, h);
     const path = (r: number, h: number, a0 = 0, a1 = TAU, go = false) => {
@@ -198,7 +198,7 @@ export function MagRadar({
     };
     /** The base: a slab of black glass with a strip of light in its side, lit by the sweep. */
     const base = () => {
-      const Z = R * zoomed;
+      const Z = R;
       // light falling on what is under it, strongest on the side the sweep is on
       polar(ang - 0.35, 0.45, DEEP * 2);
       const under = x.createRadialGradient(0, 0, 0, 0, 0, Z * 1.12);
@@ -219,7 +219,7 @@ export function MagRadar({
       x.closePath();
       x.fillStyle = "#0c0c0f";
       x.fill();
-      const run = x.createLinearGradient(cx + dx - Z, 0, cx + dx + Z, 0);
+      const run = x.createLinearGradient(cx - Z, 0, cx + Z, 0);
       run.addColorStop(0.08, "rgba(255,225,228,0)");
       run.addColorStop(0.24, "rgba(255,225,228,.16)");
       run.addColorStop(0.36, "rgba(255,225,228,0)");
@@ -264,7 +264,7 @@ export function MagRadar({
       const trail = x.createConicGradient(at, 0, 0);
       trail.addColorStop(0, `rgba(${HAWK},0)`);
       trail.addColorStop(0.58, `rgba(${HAWK},0)`);
-      for (let i = 1; i <= 10; i++) trail.addColorStop(0.58 + (0.4195 * i) / 10, `rgba(${HAWK},${(0.4 * (1 - near * 0.55) * (i / 10) ** 2.4).toFixed(3)})`);
+      for (let i = 1; i <= 10; i++) trail.addColorStop(0.58 + (0.4195 * i) / 10, `rgba(${HAWK},${(0.4 * (i / 10) ** 2.4).toFixed(3)})`);
       trail.addColorStop(1, `rgba(${HAWK},0)`);
       x.fillStyle = trail;
       x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
@@ -272,7 +272,7 @@ export function MagRadar({
 
       for (const q of [0.34, 0.56, 0.78]) hotRing(q, 0, 72, 0.115, 1, 1.1 * S);
       for (let i = 0; i < 180; i++) {
-        const a = (i / 180) * TAU;
+        const a = (i / 180) * TAU + drift;
         const w = wake(a, 1.8);
         const big = i % 15 === 0;
         polar(a, big ? 0.925 : 0.95);
@@ -344,57 +344,6 @@ export function MagRadar({
       x.restore();
     };
 
-    /** A name's biggest trades, set around it: the bigger the trade, the bigger the dot. The top three are named. */
-    const trades = (b: Blip, now: number) => {
-      const list = [...b.t.marks].sort((p, q) => q.usd - p.usd);
-      const most = list[0]?.usd ?? 1;
-      const gx = Math.cos(b.ang) * b.r;
-      const gy = Math.sin(b.ang) * b.r;
-      const around = (rr: number, q: number) => put(gx + Math.cos(q) * rr, gy + Math.sin(q) * rr, 0);
-      x.globalAlpha = near;
-      for (const rr of [0.17, 0.27]) {
-        x.strokeStyle = "rgba(255,255,255,.16)";
-        x.lineWidth = 1;
-        x.beginPath();
-        for (let j = 0; j <= 60; j++) {
-          around(rr, (j / 60) * TAU);
-          if (j) x.lineTo(ox, oy);
-          else x.moveTo(ox, oy);
-        }
-        x.stroke();
-      }
-      const turn = reduce ? 0 : now / 16000;
-      const said: [number, number, string, string][] = [];
-      list.forEach((m, i) => {
-        // the top three go left, right and in front, where there is room for their words
-        const q = i < 3 ? [Math.PI * 0.86, Math.PI * 0.14, Math.PI * 0.5][i] - yaw : i * GOLDEN + turn;
-        around(i < 3 ? 0.27 : 0.17, q);
-        const c = tone(m.bias === "flat" ? "neutral" : m.bias);
-        const z = (2.4 + Math.sqrt(m.usd / most) * 5.5) * S;
-        x.shadowColor = `rgb(${c})`;
-        x.shadowBlur = 0;
-        x.fillStyle = `rgb(${c})`;
-        x.beginPath();
-        x.arc(ox, oy, z, 0, TAU);
-        x.fill();
-        x.shadowBlur = 0;
-        if (i < 3) said.push([ox, oy + z + 15 * S, `${money(m.usd)} ${m.contract}`, c]);
-      });
-      x.textAlign = "center";
-      x.font = `600 ${Math.round(13 * S)}px ${sans}`;
-      x.lineWidth = 4 * S;
-      x.lineJoin = "round";
-      x.strokeStyle = "rgba(6,6,8,.85)";
-      for (const [px, py, t, c] of said) {
-        const half = x.measureText(t).width / 2 + 6;
-        const tx = Math.max(half, Math.min(W - half, px));
-        x.strokeText(t, tx, py);
-        x.fillStyle = `rgb(${c})`;
-        x.fillText(t, tx, py);
-      }
-      x.globalAlpha = 1;
-    };
-
     let before = performance.now();
     const frame = () => {
       const now = performance.now();
@@ -406,17 +355,23 @@ export function MagRadar({
         ang = (ang + dt * 1.05) % TAU;
       }
       const want = st.blips.find((b) => b.t.ticker === st.picked) ?? null;
-      if (want) held = want;
-      const ease = reduce ? 1 : 1 - Math.exp(-dt * 4);
-      near += ((want ? 1 : 0) - near) * ease;
-      if (near < 0.002) held = null;
       if (want) {
-        // turn the shorter way until the name faces us
-        const off = (((Math.PI / 2 - want.ang - spin) % TAU) + TAU * 1.5) % TAU;
-        spin += (off - Math.PI) * ease;
+        // turn the shorter way until the name faces the picture of its day: to the right, or toward us on a phone
+        const rest = W < 560 ? Math.PI / 2 : 0;
+        const off = (((rest - want.ang - spin) % TAU) + TAU * 1.5) % TAU;
+        spin += (off - Math.PI) * (reduce ? 1 : 1 - Math.exp(-dt * 3.2));
+        // its light floats a little above the glass
+        const ax = W < 560 ? cx : cx + reach(want.t.heat) * R;
+        const ay = W < 560 ? cy : cy - (6 + want.t.heat * 5) * S * 0.7;
+        if (Math.abs(ax - toldX) + Math.abs(ay - toldY) > 0.5) {
+          toldX = ax;
+          toldY = ay;
+          anchorRef.current(ax, ay);
+        }
       }
-      lean += (aimX * 0.22 * (1 - near) - lean) * 0.06;
-      tilt += (rest + aimY * 0.08 - tilt) * 0.06;
+      drift += reduce ? 0 : dt * 0.035;
+      lean += ((st.picked ? 0 : aimX * 0.22) - lean) * 0.06;
+      tilt += (rest + (st.picked ? 0 : aimY * 0.08) - tilt) * 0.06;
       yaw = spin + lean;
       sy = Math.sin(yaw);
       cyw = Math.cos(yaw);
@@ -424,16 +379,6 @@ export function MagRadar({
       ct1 = Math.cos(tilt);
       x.clearRect(0, 0, W, H);
       if (R <= 20) return;
-      zoomed = 1;
-      dx = 0;
-      dy = 0;
-      if (held) {
-        zoomed = 1 + near * 0.9;
-        polar(held.ang, held.r);
-        // beside the details on a wide screen, in the middle on a phone
-        dx = (cx + (W < 560 ? 0 : Math.min(130, W * 0.13)) - ox) * near;
-        dy = (H * 0.56 - oy) * near;
-      }
       base();
 
       for (const b of st.blips) {
@@ -470,27 +415,24 @@ export function MagRadar({
         x.stroke();
       }
 
-      if (held && near > 0.05) trades(held, now);
-
       // the names, far ones first
       st.spots = [];
       const order = [...st.blips].sort((a, b) => Math.sin(a.ang + yaw) * a.r - Math.sin(b.ang + yaw) * b.r);
       const small = W < 560;
-      const name = Math.round((small ? 14.5 : 18) * S);
-      const sub = Math.round((small ? 12 : 13.5) * S);
+      const name = Math.round(small ? 15.5 * S : Math.max(19, 21 * S));
+      const sub = Math.round(small ? 12.5 * S : Math.max(14, 15 * S));
       x.textAlign = "center";
       const labels: { b: Blip; c: string; px: number; py: number; size: number; isLive: boolean; dim: number }[] = [];
       for (const b of order) {
-        const mine = b === held;
-        x.globalAlpha = mine ? 1 : 1 - near * 0.82;
+        const mine = b.t.ticker === st.picked;
         const isLive = st.live.has(b.t.ticker);
         const c = isLive ? LIVE : tone(b.t.bias);
         const pulse = reduce ? 0 : (Math.sin(b.beat) + 1) / 2;
         const hot = Math.max(b.lit, b.fire);
         polar(b.ang, b.r);
-        const size = (6 + b.t.heat * 5) * S * (1 + hot * 0.1) * (mine ? 1 + near * 0.35 : 1);
+        const size = (6 + b.t.heat * 5) * S * (1 + hot * 0.1) * (mine ? 1.25 : 1);
         st.spots.push({ ticker: b.t.ticker, x: ox, y: oy - size });
-        const pool = R * zoomed * (0.085 + b.t.heat * 0.04) * (1 + hot * 0.25);
+        const pool = R * (0.085 + b.t.heat * 0.04) * (1 + hot * 0.25);
         x.save();
         x.translate(ox, oy);
         x.scale(1, ct1);
@@ -527,16 +469,20 @@ export function MagRadar({
         x.globalAlpha = dim;
         const bull = b.t.bull_pct;
         const words = isLive ? "Play live" : bull == null ? "Quiet" : b.t.bias === "bull" ? `${bull}% ${small ? "bull" : "bullish"}` : b.t.bias === "bear" ? `${100 - bull}% ${small ? "bear" : "bearish"}` : "Mixed";
-        const y = py - size - sub - 11 * S;
+        // the picked name's day opens to its right, so its words go on its left
+        const aside = !small && b.t.ticker === st.picked;
+        x.textAlign = aside ? "right" : "center";
+        const tx = aside ? px - size - 14 * S : px;
+        const y = aside ? py - 1 * S : py - size - sub - 11 * S;
         x.shadowColor = "#050506";
         x.shadowBlur = 8 * S;
         for (let twice = 0; twice < 2; twice++) {
           x.font = `650 ${name}px ${sans}`;
           x.fillStyle = "#fff";
-          x.fillText(b.t.ticker, px, y);
+          x.fillText(b.t.ticker, tx, y);
           x.font = `500 ${sub}px ${sans}`;
           x.fillStyle = `rgb(${c})`;
-          x.fillText(words, px, y + sub + 3 * S);
+          x.fillText(words, tx, y + sub + 3 * S);
         }
         x.shadowBlur = 0;
       }
@@ -573,7 +519,7 @@ export function MagRadar({
           hit = p.ticker;
         }
       }
-      pickRef.current(st.picked ? null : hit);
+      if (hit) pickRef.current(hit);
     };
     cv.addEventListener("click", tap);
     box.addEventListener("pointermove", move);
@@ -610,7 +556,7 @@ export function MagRadar({
       {/* the same picks for a keyboard or a screen reader */}
       <div className="nhc-picks">
         {tickers.map((t) => (
-          <button key={t.ticker} type="button" aria-pressed={picked === t.ticker} onClick={() => onPick(picked === t.ticker ? null : t.ticker)}>
+          <button key={t.ticker} type="button" aria-pressed={picked === t.ticker} onClick={() => onPick(t.ticker)}>
             {t.ticker}
           </button>
         ))}

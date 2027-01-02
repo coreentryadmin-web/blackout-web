@@ -88,8 +88,113 @@
 @media (min-width:3000px){.nhc{zoom:1.25}}
 @media (min-width:4000px){.nhc{zoom:1.5}}
 @media (min-width:6000px){.nhc{zoom:2.35}}
-@media (max-width:1900px){.nhc .nhc-radarbox{grid-template-columns:minmax(0,1fr)}.nhc .nhc-sigs{border-left:0;border-top:1px solid var(--line)}.nhc .nhc-feed{max-height:300px}}
-@media (min-width:1101px) and (max-width:1900px){.nhc .nhc-mag{grid-template-columns:1fr 1fr}.nhc .nhc-feed{display:grid;grid-template-columns:1fr 1fr;max-height:216px;align-content:start}}
 @media (max-width:760px){.nhc .nhc-scope{height:372px}.nhc .nhc-feed{max-height:260px}.nhc .nhc-ph .nhc-pill,.nhc .nhc-ph b{white-space:nowrap}}
 @media (max-width:760px){.nhc .nhc-name{position:relative;left:auto;top:auto;width:auto;margin:12px}.nhc .nhc-name dl{grid-template-columns:1fr 1fr}.nhc .nhc-radarbox{min-width:0}}
 .nhc .nhc-legend{font-family:inherit;letter-spacing:0;text-transform:none;font-size:12.5px;color:#9aa0ac}
+
+/* ── the finish: one typeface, surfaces instead of outlines, hairlines instead of boxes ── */
+.nhc{--bg:#050507;--pan:#0c0c0f;--pan2:#0c0c0f;--line:rgba(255,255,255,.075);--mut:#8f95a1;font-size:14px}
+.nhc .nhc-bgfx::after{display:none}
+.nhc .nhc-mono,.nhc small.nhc-mono,.nhc .nhc-ck b.nhc-mono{font-family:inherit;letter-spacing:0}
+.nhc .nhc-disp{font-family:inherit;font-weight:650;letter-spacing:-.025em}
+.nhc .nhc-top{padding:10px 4px 16px;border:0;border-radius:0;background:none}
+.nhc .nhc-brand h1{font-size:28px;letter-spacing:-.03em}
+.nhc .nhc-logo{width:38px;height:38px;border-radius:10px;background:#db1329;box-shadow:none}.nhc .nhc-logo svg{fill:#fff;width:20px;height:20px}
+.nhc .nhc-mode,.nhc .nhc-mode.nhc-off{padding:0;border:0;background:none;letter-spacing:0;font-size:14px;color:var(--mut)}
+.nhc .nhc-mode{color:#fff}.nhc .nhc-mode i{box-shadow:none;width:7px;height:7px}
+.nhc .nhc-ck small{font-size:12.5px;letter-spacing:0}.nhc .nhc-ck b{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.nhc .nhc-sess .nhc-bar{height:3px;margin-top:9px}.nhc .nhc-sess .nhc-bar i{background:#db1329;box-shadow:none}.nhc .nhc-sess .nhc-ticks{font-size:11.5px;color:var(--mut)}
+
+.nhc .nhc-pan{border:0;border-radius:18px;background:var(--pan)}
+.nhc .nhc-ph{padding:16px 20px;border:0;font-size:13.5px;letter-spacing:0;color:var(--mut)}
+.nhc .nhc-ph b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.nhc .nhc-pill,.nhc .nhc-pill.nhc-on{padding:0;border:0;background:none;font-size:13px;font-weight:500;letter-spacing:0;color:var(--mut)}
+.nhc .nhc-pill.nhc-on{color:#ff6673}
+
+/* numbers across the top: one line, no boxes */
+.nhc .nhc-stats{gap:0;margin:6px 0 20px}
+.nhc .nhc-st{padding:4px 24px;border:0;border-left:1px solid var(--line);border-radius:0;background:none}
+.nhc .nhc-st:first-child{border-left:0;padding-left:4px}.nhc .nhc-st::before{display:none}
+.nhc .nhc-st small{font-size:13px;letter-spacing:0}.nhc .nhc-st b,.nhc .nhc-st b[style]{font-size:30px!important;font-weight:600;letter-spacing:-.03em;margin-top:2px;line-height:1.25}.nhc .nhc-st span{font-size:13px}
+
+/* radar panel: signals as a list */
+.nhc .nhc-rwrap{background:var(--pan)}
+.nhc .nhc-sigs .nhc-ph{border:0;padding:14px 18px 8px}
+.nhc .nhc-feed{padding:0 18px 12px;gap:0}
+.nhc .nhc-sig,.nhc .nhc-sig.nhc-hot{padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.nhc .nhc-sig .nhc-t{font-size:14px;font-weight:600}
+.nhc .nhc-sig .nhc-t em{padding:0;background:none;font-size:12.5px;font-weight:500;text-transform:lowercase}.nhc .nhc-sig .nhc-t em::first-letter{text-transform:uppercase}
+.nhc .nhc-sig .nhc-t em.nhc-bull{color:var(--up)}.nhc .nhc-sig .nhc-t em.nhc-bear{color:var(--dn)}.nhc .nhc-sig .nhc-t em.nhc-flat{color:#cbd5e1;background:none}
+.nhc .nhc-sig .nhc-t time{font-size:12.5px;color:var(--mut)}.nhc .nhc-sig p{font-size:13px;color:var(--mut);margin-top:2px}.nhc .nhc-sig b{color:#ffc23d}
+
+/* board: names in a ruled grid */
+.nhc .nhc-mag{gap:0;padding:0 20px 8px;column-gap:32px}
+.nhc .nhc-tile,.nhc .nhc-tile.nhc-fire{padding:16px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+.nhc .nhc-tile.nhc-fire::after{display:none}
+.nhc .nhc-tile .nhc-tk b{font-size:16px;font-weight:600}.nhc .nhc-tile .nhc-tk span{font-size:14px;font-weight:600}
+.nhc .nhc-tile .nhc-px{font-size:14px}
+.nhc .nhc-tile .nhc-row{font-size:13px;color:var(--mut)}.nhc .nhc-meter{height:3px;margin-top:6px;gap:2px;background:none}
+.nhc .nhc-tile .nhc-stt,.nhc .nhc-tile.nhc-fire .nhc-stt{padding:0;border:0;background:none;font-size:13px;font-weight:500;letter-spacing:0;color:var(--mut);margin-top:6px}
+.nhc .nhc-tile.nhc-fire .nhc-stt{color:#ffc23d}
+
+/* plays */
+.nhc .nhc-tabs{padding:14px 20px 12px;gap:20px;border:0}
+.nhc .nhc-tab,.nhc .nhc-tab.nhc-on{padding:2px 0 6px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;font-size:14px;font-weight:500;letter-spacing:0;color:var(--mut)}
+.nhc .nhc-tab.nhc-on{color:#fff;border-bottom-color:#db1329}.nhc .nhc-tab b{font-weight:500;color:inherit;opacity:.7}
+.nhc .nhc-plays{padding:0 20px 14px;gap:0}
+.nhc .nhc-play{padding:16px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.nhc .nhc-play:hover{background:none}.nhc .nhc-play.nhc-sel{background:linear-gradient(90deg,rgba(255,255,255,.045),transparent);box-shadow:-20px 0 0 rgba(255,255,255,.045)}
+.nhc .nhc-gr{width:40px;height:40px;border-radius:50%;font-family:inherit;font-size:17px;font-weight:650;box-shadow:none}.nhc .nhc-gr-big{width:50px;height:50px;font-size:21px}
+.nhc .nhc-gA{background:rgba(52,211,153,.14);color:var(--up)}.nhc .nhc-gB{background:rgba(255,194,61,.14);color:#ffc23d}.nhc .nhc-gC{background:rgba(96,165,250,.14);color:#8bbcff}.nhc .nhc-gF{background:rgba(245,114,138,.14);color:var(--dn)}
+.nhc .nhc-ct b{font-size:16px;font-weight:600}.nhc .nhc-ct span{font-size:13px}.nhc .nhc-why{color:#b9bec9}
+.nhc .nhc-px2 small{font-size:12.5px;letter-spacing:0}.nhc .nhc-px2 b{font-size:15px;font-weight:600}
+.nhc .nhc-prog{height:4px}.nhc .nhc-prog .nhc-pin{width:11px;height:11px;box-shadow:0 0 0 3px var(--pan)}.nhc .nhc-lv{font-size:12.5px;letter-spacing:0;color:var(--mut);margin-top:9px}
+.nhc .nhc-pnl b{font-weight:600;letter-spacing:-.02em}.nhc .nhc-pnl span{font-size:12.5px;letter-spacing:0;display:inline-block;text-transform:lowercase}.nhc .nhc-pnl span::first-letter{text-transform:uppercase}
+.nhc .nhc-none{border:0;padding:30px 20px 40px}.nhc .nhc-none b{font-weight:600}.nhc .nhc-none p{font-size:14px}
+.nhc .nhc-det{padding:6px 20px 22px}.nhc .nhc-dh h2{font-size:32px;line-height:1.1}.nhc .nhc-dh p{font-size:13px}
+.nhc .nhc-checks{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:20px}.nhc .nhc-chk{border:0;background:none;border-radius:0;padding:13px 0}.nhc .nhc-chk small{font-size:12.5px;letter-spacing:0}.nhc .nhc-chk b{font-size:17px;font-weight:600;margin-top:2px}
+.nhc .nhc-thesis,.nhc .nhc-exit{padding:0;border:0;background:none;margin-top:18px}.nhc .nhc-thesis small,.nhc .nhc-factors small{font-size:13px;letter-spacing:0;color:var(--mut)}.nhc .nhc-thesis p{font-size:15px;margin-top:3px}
+.nhc .nhc-factor{font-size:14px}.nhc .nhc-factor i{box-shadow:none!important;width:7px;height:7px}
+/* nothing to break down when there are no plays */
+.nhc .nhc-boardwrap:has(.nhc-none){grid-template-columns:1fr}.nhc .nhc-boardwrap:has(.nhc-none)>.nhc-pan:has(.nhc-det-empty){display:none}
+
+/* runner hunt */
+.nhc .nhc-rh-stats{gap:0;padding:4px 20px 18px}.nhc .nhc-rh-stats>div{padding:0 24px;border:0;border-left:1px solid var(--line);border-radius:0;background:none}.nhc .nhc-rh-stats>div:first-child{border-left:0;padding-left:0}
+.nhc .nhc-rh-stats small{font-size:13px;letter-spacing:0}.nhc .nhc-rh-stats b{font-size:26px;font-weight:600;letter-spacing:-.03em;margin-top:1px}.nhc .nhc-rh-stats span{font-size:13px}
+.nhc .nhc-rh-list{padding:0 20px 8px;gap:0}.nhc .nhc-rh-cap{font-size:13px;letter-spacing:0;margin:0 0 8px}
+.nhc .nhc-rh-row,.nhc .nhc-rh-hit{padding:14px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.nhc .nhc-rh-ct b{font-size:15.5px;font-weight:600}.nhc .nhc-rh-ct span{font-size:13px}.nhc .nhc-rh-px small{font-size:12.5px;letter-spacing:0}.nhc .nhc-rh-px b{font-size:14.5px;font-weight:600}
+.nhc .nhc-rh-prog{height:auto;padding-bottom:9px;background:none;border-radius:0;overflow:visible}.nhc .nhc-rh-prog::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px;background:rgba(255,255,255,.08)}
+.nhc .nhc-rh-prog i{top:auto;height:3px;border-radius:3px;background:#db1329}.nhc .nhc-rh-hit .nhc-rh-prog i{background:var(--up)}.nhc .nhc-rh-prog span{padding:0;font-size:13.5px;letter-spacing:0;line-height:1.4}
+.nhc .nhc-rh-st,.nhc .nhc-rh-3x .nhc-rh-st,.nhc .nhc-rh-hit .nhc-rh-st,.nhc .nhc-rh-live .nhc-rh-st{padding:0;border:0;background:none;font-size:13.5px;font-weight:500;letter-spacing:0;text-align:right;color:var(--mut)}.nhc .nhc-rh-3x .nhc-rh-st,.nhc .nhc-rh-hit .nhc-rh-st{color:var(--up)}.nhc .nhc-rh-live .nhc-rh-st{color:#fff}
+.nhc .nhc-rh-foot,.nhc .nhc-note{font-size:12.5px;color:#737985;padding:10px 20px 18px}
+
+/* the play, and how far its day could go */
+.nhc .nhc-ah{margin-bottom:20px;padding:22px 0 14px}
+.nhc .nhc-ah-wait{min-height:520px;display:grid;place-items:center;margin-bottom:20px;color:var(--mut)}
+.nhc .nhc-ah header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 44px;padding:0 26px}
+.nhc .nhc-ah header p{font-size:15px;color:#a9afba}
+.nhc .nhc-ah h2{font-size:56px;font-weight:620;letter-spacing:-.045em;line-height:1.05}
+.nhc .nhc-ah-facts{display:grid;gap:10px;justify-items:end;margin-left:auto}
+.nhc .nhc-ah dl{display:flex;flex-wrap:wrap;margin:0}.nhc .nhc-ah dd{margin:0;white-space:nowrap}
+.nhc .nhc-ah-main{gap:8px 40px}.nhc .nhc-ah-main dt{font-size:14px;color:#a9afba}.nhc .nhc-ah-main dd{font-size:34px;font-weight:620;letter-spacing:-.035em;line-height:1.15}
+.nhc .nhc-ah-rest{gap:4px 24px;font-size:14px}.nhc .nhc-ah-rest div{display:flex;gap:7px}.nhc .nhc-ah-rest dt{color:var(--mut)}.nhc .nhc-ah-rest dd{font-weight:600}
+.nhc .nhc-ah-say{flex:0 0 100%;display:grid}.nhc .nhc-ah-say>div{grid-area:1/1;display:grid;gap:10px;align-content:start}.nhc .nhc-ah-say>[aria-hidden]{visibility:hidden}
+.nhc .nhc-ah .ntp-card__warn{margin:0;padding:0 0 0 12px;border:0;border-left:2px solid #ffc23d;border-radius:0;background:none;color:#e9d9b4;font-size:14px}
+.nhc .nhc-ah-stage{position:relative;height:clamp(430px,34vw,620px);margin:10px 26px 0;touch-action:pan-y}
+.nhc .nhc-ah-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.nhc .nhc-ah-stage .nhc-scope{position:absolute;left:0;top:0;width:min(47%,900px);height:100%}
+.nhc .nhc-ah-stage .nhc-radar{width:auto;height:auto}
+.nhc .nhc-ah-alone .nhc-scope{width:100%}
+.nhc .nhc-ah-fan{position:absolute;inset:0;pointer-events:none}
+.nhc .nhc-ah nav{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%;padding:14px 26px 0}
+.nhc .nhc-ah nav button{padding:7px 14px;border:0;border-radius:999px;background:rgba(255,255,255,.05);font-size:14px;font-weight:600;cursor:pointer}
+.nhc .nhc-ah nav button[aria-pressed=true]{background:rgba(255,255,255,.14)}.nhc .nhc-ah nav button:focus-visible{outline:2px solid #fff}
+.nhc .nhc-main{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
+.nhc .nhc-ah-foot{padding:6px 26px 4px;font-size:12.5px;line-height:1.5;color:#737985}
+@media (max-width:760px){.nhc .nhc-stats{grid-template-columns:1fr 1fr;row-gap:16px}.nhc .nhc-st,.nhc .nhc-st:first-child{padding:0 4px 0 14px;border-left:1px solid var(--line)}.nhc .nhc-st:nth-child(odd){border-left:0;padding-left:4px}.nhc .nhc-st b,.nhc .nhc-st b[style]{font-size:26px!important}.nhc .nhc-ph,.nhc .nhc-tabs{padding-left:16px;padding-right:16px}.nhc .nhc-mag{padding:0 16px 8px;column-gap:22px}.nhc .nhc-plays,.nhc .nhc-rh-list{padding-left:16px;padding-right:16px}.nhc .nhc-rh-stats{padding:4px 16px 16px;row-gap:16px}.nhc .nhc-rh-stats>div{padding:0 0 0 14px}.nhc .nhc-rh-stats>div:nth-child(odd){border-left:0;padding-left:0}.nhc .nhc-ah header{padding:0 16px}.nhc .nhc-ah h2{font-size:44px}.nhc .nhc-ah-facts{margin-left:0;justify-items:start}.nhc .nhc-ah-main{gap:8px 28px}.nhc .nhc-ah-main dd{font-size:26px}.nhc .nhc-ah-rest{gap:3px 18px;min-height:66px;align-content:start}.nhc .nhc-ah-stage{height:auto;margin:8px 8px 0 8px}.nhc .nhc-ah-stage .nhc-scope{position:relative;width:100%;height:330px}.nhc .nhc-ah-fan{position:relative;inset:auto;height:370px;margin-left:6px}.nhc .nhc-ah-foot{padding:6px 16px}.nhc .nhc-ah nav{padding:12px 16px 0}}
+@media (min-width:2000px){.nhc .nhc-ah h2{font-size:64px}.nhc .nhc-ah-stage{height:600px}}
+@media (max-width:760px){.nhc .nhc-ph>span{display:none}}
+.nhc .nhc-feed{display:flex;max-height:322px;overflow-y:auto;scrollbar-width:none}
+@media (max-width:1100px){.nhc .nhc-main{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:2000px){.nhc .nhc-cols>.nhc-main{grid-template-columns:minmax(0,1fr)}.nhc .nhc-ah-stage{height:640px}}
