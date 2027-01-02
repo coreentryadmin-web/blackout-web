@@ -66,7 +66,7 @@ function Spark({ data, up }: { data: number[]; up: boolean }) {
   const mn = Math.min(...data);
   const mx = Math.max(...data);
   const pts = data.map((v, i) => `${(i / (data.length - 1)) * w},${h - 2 - ((v - mn) / (mx - mn || 1)) * (h - 4)}`).join(" ");
-  const col = up ? "#34d399" : "#ff7fae";
+  const col = up ? "#34d399" : "#f5728a";
   const id = `sg${up ? "u" : "d"}`;
   return (
     <svg className="nhc-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
@@ -99,7 +99,7 @@ function Tile({ t, live }: { t: RadarTicker; live: boolean }) {
       </div>
       <div className="nhc-meter">
         <i style={{ width: `${t.bull_pct ?? 50}%`, background: t.bull_pct == null ? "rgba(255,255,255,.12)" : "#34d399" }} />
-        <i style={{ width: `${100 - (t.bull_pct ?? 50)}%`, background: t.bull_pct == null ? "rgba(255,255,255,.06)" : "#ff7fae" }} />
+        <i style={{ width: `${100 - (t.bull_pct ?? 50)}%`, background: t.bull_pct == null ? "rgba(255,255,255,.06)" : "#f5728a" }} />
       </div>
       <span className="nhc-stt nhc-mono">{state}</span>
     </div>
@@ -431,15 +431,15 @@ export function NightHawkCommand() {
               <div className="nhc-legend nhc-mono">
                 <span>
                   <i style={{ background: "#34d399" }} />
-                  BULL FLOW
+                  Bullish
                 </span>
                 <span>
-                  <i style={{ background: "#ff7fae" }} />
-                  BEAR FLOW
+                  <i style={{ background: "#f5728a" }} />
+                  Bearish
                 </span>
                 <span>
                   <i style={{ background: "#ffc23d" }} />
-                  PLAY LIVE
+                  Play live
                 </span>
               </div>
             </div>

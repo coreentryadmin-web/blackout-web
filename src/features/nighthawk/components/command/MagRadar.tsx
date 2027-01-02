@@ -3,11 +3,11 @@
 import { useEffect, useRef } from "react";
 import type { RadarSignal, RadarTicker } from "@/lib/nighthawk/radar-build";
 
-const HAWK = "255,36,54";
+const HAWK = "222,38,56";
 /** A live play: gold, so it stands out from the red base. */
 const LIVE = "255,194,61";
 const UP = "52,211,153";
-const DN = "255,127,174";
+const DN = "245,114,138";
 const NEUTRAL = "203,213,225";
 const TAU = Math.PI * 2;
 
@@ -180,9 +180,11 @@ export function MagRadar({
       for (let i = 0; i < parts; i++) {
         const a = from + ((to - from) * i) / parts;
         // judged at its leading end, so nothing lights up ahead of the hand; solid color, so joins don't show
-        const w = wake(a + (to - from) / parts, 4.4);
-        const v = dim + w * (1 - dim);
-        x.strokeStyle = `rgb(${Math.round(255 * v)},${Math.round((30 + w ** 2 * 190) * v)},${Math.round((48 + w ** 2 * 175) * v)})`;
+        const w = wake(a + (to - from) / parts, 3.6);
+        // from a quiet grey to red, only a little lighter at the hand
+        const grey = 255 * dim;
+        const m = Math.min(1, w * 1.7);
+        x.strokeStyle = `rgb(${Math.round(grey + (236 - grey) * m)},${Math.round(grey + (44 + w * 48 - grey) * m)},${Math.round(grey * 1.03 + (60 + w * 46 - grey) * m)})`;
         x.lineWidth = thin + w * (thick - thin);
         x.beginPath();
         polar(a, rr, h);
@@ -194,21 +196,14 @@ export function MagRadar({
         x.stroke();
       }
     };
-    // A fine weave in the glass that only shows while the sweep's light is on it.
-    const weave: { a: number; r: number }[] = [];
-    for (let j = 4; j <= 27; j++) {
-      const n = Math.round(j * 6);
-      for (let i = 0; i < n; i++) weave.push({ a: ((i + (j % 2) / 2) / n) * TAU, r: j / 29 });
-    }
-
     /** The base: a slab of black glass with a strip of light in its side, lit by the sweep. */
     const base = () => {
       const Z = R * zoomed;
       // light falling on what is under it, strongest on the side the sweep is on
       polar(ang - 0.35, 0.45, DEEP * 2);
       const under = x.createRadialGradient(0, 0, 0, 0, 0, Z * 1.12);
-      under.addColorStop(0, `rgba(${HAWK},.2)`);
-      under.addColorStop(0.5, `rgba(${HAWK},.075)`);
+      under.addColorStop(0, `rgba(${HAWK},.1)`);
+      under.addColorStop(0.5, `rgba(${HAWK},.035)`);
       under.addColorStop(1, `rgba(${HAWK},0)`);
       x.save();
       x.translate(ox, oy);
@@ -222,7 +217,7 @@ export function MagRadar({
       path(1, 0, front - Math.PI / 2 - 0.15, front + Math.PI / 2 + 0.15);
       path(1, DEEP, front + Math.PI / 2 + 0.15, front - Math.PI / 2 - 0.15, true);
       x.closePath();
-      x.fillStyle = "#070506";
+      x.fillStyle = "#0c0c0f";
       x.fill();
       const run = x.createLinearGradient(cx + dx - Z, 0, cx + dx + Z, 0);
       run.addColorStop(0.08, "rgba(255,225,228,0)");
@@ -233,15 +228,15 @@ export function MagRadar({
       run.addColorStop(0.92, "rgba(255,225,228,0)");
       x.fillStyle = run;
       x.fill();
-      hotRing(1, DEEP * 0.56, 80, 0.3, 2.2 * S, 4.6 * S, front - Math.PI / 2, front + Math.PI / 2);
+      hotRing(1, DEEP * 0.5, 80, 0.13, 1, 1.6 * S, front - Math.PI / 2, front + Math.PI / 2);
       path(1, DEEP, front - Math.PI / 2, front + Math.PI / 2);
-      x.strokeStyle = "rgba(255,210,214,.22)";
+      x.strokeStyle = "rgba(255,255,255,.16)";
       x.lineWidth = 1;
       x.stroke();
 
       // the top: black glass, catching a little light along the far side
       path(1, 0);
-      x.fillStyle = "#050507";
+      x.fillStyle = "#08080b";
       x.fill();
       polar(front + Math.PI, 1);
       const far = oy;
@@ -269,42 +264,33 @@ export function MagRadar({
       const trail = x.createConicGradient(at, 0, 0);
       trail.addColorStop(0, `rgba(${HAWK},0)`);
       trail.addColorStop(0.58, `rgba(${HAWK},0)`);
-      for (let i = 1; i <= 10; i++) trail.addColorStop(0.58 + (0.4195 * i) / 10, `rgba(${HAWK},${(0.58 * (1 - near * 0.62) * (i / 10) ** 3).toFixed(3)})`);
+      for (let i = 1; i <= 10; i++) trail.addColorStop(0.58 + (0.4195 * i) / 10, `rgba(${HAWK},${(0.4 * (1 - near * 0.55) * (i / 10) ** 2.4).toFixed(3)})`);
       trail.addColorStop(1, `rgba(${HAWK},0)`);
       x.fillStyle = trail;
       x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
       x.restore();
 
-      for (const p of weave) {
-        const w = wake(p.a, 1.7);
-        if (w < 0.03) continue;
-        polar(p.a, p.r);
-        x.fillStyle = `rgba(255,${Math.round(120 + w * 110)},${Math.round(130 + w * 100)},${(w * 0.75).toFixed(2)})`;
-        const q = (0.8 + w * 0.9) * S;
-        x.fillRect(ox - q / 2, oy - q / 2, q, q);
-      }
-      for (const q of [0.34, 0.56, 0.78]) hotRing(q, 0, 72, 0.15, 1, 1.5 * S);
+      for (const q of [0.34, 0.56, 0.78]) hotRing(q, 0, 72, 0.115, 1, 1.1 * S);
       for (let i = 0; i < 180; i++) {
         const a = (i / 180) * TAU;
         const w = wake(a, 1.8);
         const big = i % 15 === 0;
         polar(a, big ? 0.925 : 0.95);
-        x.strokeStyle = `rgba(255,${Math.round(90 + w * 130)},${Math.round(100 + w * 120)},${Math.min(1, (big ? 0.5 : 0.14) + w * 0.8).toFixed(2)})`;
-        x.lineWidth = big ? 1.5 * S : 1;
+        x.strokeStyle = `rgba(255,${Math.round(255 - w * 110)},${Math.round(255 - w * 100)},${Math.min(1, (big ? 0.42 : 0.13) + w * 0.5).toFixed(2)})`;
+        x.lineWidth = 1;
         x.beginPath();
         x.moveTo(ox, oy);
         polar(a, 0.97);
         x.lineTo(ox, oy);
         x.stroke();
       }
-      hotRing(1, 0, 150, 0.42, 1.6 * S, 3.6 * S);
+      hotRing(1, 0, 150, 0.34, 1.4 * S, 2.2 * S);
 
       const hand = x.createLinearGradient(mx, my, ex, ey);
       hand.addColorStop(0, `rgba(${HAWK},.15)`);
-      hand.addColorStop(0.6, "rgba(255,120,130,.9)");
-      hand.addColorStop(1, "rgb(255,244,245)");
+      hand.addColorStop(1, "rgb(255,168,176)");
       x.strokeStyle = hand;
-      x.lineWidth = 2 * S;
+      x.lineWidth = 1.5 * S;
       x.beginPath();
       x.moveTo(mx, my);
       x.lineTo(ex, ey);
@@ -314,12 +300,12 @@ export function MagRadar({
       x.strokeStyle = `rgba(${HAWK},.95)`;
       x.lineWidth = 1.5 * S;
       x.beginPath();
-      x.ellipse(mx, my, Z * 0.045, Z * 0.045 * ct1, 0, 0, TAU);
+      x.ellipse(mx, my, Z * 0.026, Z * 0.026 * ct1, 0, 0, TAU);
       x.fill();
       x.stroke();
       x.fillStyle = "#fff";
       x.beginPath();
-      x.ellipse(mx, my, 2.8 * S, 2.8 * S * ct1, 0, 0, TAU);
+      x.ellipse(mx, my, 2 * S, 2 * S * ct1, 0, 0, TAU);
       x.fill();
       x.lineWidth = 1;
     };
@@ -351,14 +337,12 @@ export function MagRadar({
       x.globalCompositeOperation = "lighter";
       x.imageSmoothingEnabled = true;
       x.imageSmoothingQuality = "high";
-      x.globalAlpha = 0.55;
+      x.globalAlpha = 0.16;
       x.drawImage(soft, 0, 0, cv.width, cv.height);
-      x.globalAlpha = 0.7;
+      x.globalAlpha = 0.2;
       x.drawImage(softer, 0, 0, cv.width, cv.height);
       x.restore();
     };
-
-    const motes = Array.from({ length: 46 }, () => ({ a: Math.random() * TAU, r: Math.sqrt(Math.random()) * 0.97, h: Math.random() * 0.42, v: 0.02 + Math.random() * 0.045, s: 0.8 + Math.random() * 1.1 }));
 
     /** A name's biggest trades, set around it: the bigger the trade, the bigger the dot. The top three are named. */
     const trades = (b: Blip, now: number) => {
@@ -388,7 +372,7 @@ export function MagRadar({
         const c = tone(m.bias === "flat" ? "neutral" : m.bias);
         const z = (2.4 + Math.sqrt(m.usd / most) * 5.5) * S;
         x.shadowColor = `rgb(${c})`;
-        x.shadowBlur = 10 * S;
+        x.shadowBlur = 0;
         x.fillStyle = `rgb(${c})`;
         x.beginPath();
         x.arc(ox, oy, z, 0, TAU);
@@ -397,7 +381,7 @@ export function MagRadar({
         if (i < 3) said.push([ox, oy + z + 15 * S, `${money(m.usd)} ${m.contract}`, c]);
       });
       x.textAlign = "center";
-      x.font = `700 ${Math.round(13 * S)}px ${sans}`;
+      x.font = `600 ${Math.round(13 * S)}px ${sans}`;
       x.lineWidth = 4 * S;
       x.lineJoin = "round";
       x.strokeStyle = "rgba(6,6,8,.85)";
@@ -474,8 +458,8 @@ export function MagRadar({
         }
         const gx = Math.cos(r.ang) * r.r;
         const gy = Math.sin(r.ang) * r.r;
-        x.strokeStyle = `rgba(${r.c},${((1 - r.k) * 0.9).toFixed(3)})`;
-        x.lineWidth = 1.8 * S;
+        x.strokeStyle = `rgba(${r.c},${((1 - r.k) * 0.45).toFixed(3)})`;
+        x.lineWidth = 1.1 * S;
         x.beginPath();
         for (let j = 0; j <= 40; j++) {
           const q = (j / 40) * TAU;
@@ -486,26 +470,14 @@ export function MagRadar({
         x.stroke();
       }
 
-      // dust in the light, drifting up
-      if (!reduce) {
-        for (const m of motes) {
-          m.h += dt * m.v;
-          if (m.h > 0.42) m.h = 0;
-          polar(m.a, m.r, m.h);
-          x.fillStyle = `rgba(255,150,155,${(0.5 * Math.sin((m.h / 0.42) * Math.PI)).toFixed(3)})`;
-          const q = m.s * S;
-          x.fillRect(ox, oy, q, q);
-        }
-      }
-
       if (held && near > 0.05) trades(held, now);
 
       // the names, far ones first
       st.spots = [];
       const order = [...st.blips].sort((a, b) => Math.sin(a.ang + yaw) * a.r - Math.sin(b.ang + yaw) * b.r);
       const small = W < 560;
-      const name = Math.round((small ? 15 : 20) * S);
-      const sub = Math.round((small ? 12 : 14.5) * S);
+      const name = Math.round((small ? 14.5 : 18) * S);
+      const sub = Math.round((small ? 12 : 13.5) * S);
       x.textAlign = "center";
       const labels: { b: Blip; c: string; px: number; py: number; size: number; isLive: boolean; dim: number }[] = [];
       for (const b of order) {
@@ -516,52 +488,36 @@ export function MagRadar({
         const pulse = reduce ? 0 : (Math.sin(b.beat) + 1) / 2;
         const hot = Math.max(b.lit, b.fire);
         polar(b.ang, b.r);
-        const size = (7 + b.t.heat * 7) * S * (1 + pulse * 0.06 + hot * 0.18) * (mine ? 1 + near * 0.35 : 1);
+        const size = (6 + b.t.heat * 5) * S * (1 + hot * 0.1) * (mine ? 1 + near * 0.35 : 1);
         st.spots.push({ ticker: b.t.ticker, x: ox, y: oy - size });
-        const Z = R * zoomed;
-        const pool = Z * (0.1 + b.t.heat * 0.05) * (1 + pulse * 0.08 + hot * 0.45);
+        const pool = R * zoomed * (0.085 + b.t.heat * 0.04) * (1 + hot * 0.25);
         x.save();
         x.translate(ox, oy);
         x.scale(1, ct1);
         x.globalCompositeOperation = "lighter";
         const g = x.createRadialGradient(0, 0, 0, 0, 0, pool);
-        g.addColorStop(0, `rgba(${c},${(0.42 + hot * 0.4).toFixed(2)})`);
-        g.addColorStop(0.35, `rgba(${c},${(0.13 + hot * 0.16).toFixed(2)})`);
+        g.addColorStop(0, `rgba(${c},${(0.22 + hot * 0.2).toFixed(2)})`);
+        g.addColorStop(0.35, `rgba(${c},${(0.07 + hot * 0.07).toFixed(2)})`);
         g.addColorStop(1, `rgba(${c},0)`);
         x.fillStyle = g;
         x.beginPath();
         x.arc(0, 0, pool, 0, TAU);
         x.fill();
         x.globalCompositeOperation = "source-over";
-        x.strokeStyle = `rgba(${c},${isLive ? 1 : 0.5 + hot * 0.5})`;
-        x.lineWidth = (isLive ? 2.4 : 1.2) * S;
+        x.strokeStyle = `rgba(${c},${isLive ? 1 : 0.55 + hot * 0.35})`;
+        x.lineWidth = (isLive ? 1.8 : 1.1) * S;
         x.beginPath();
         x.arc(0, 0, size * 2 + (isLive ? pulse * 3 * S : 0), 0, TAU);
         x.stroke();
         x.restore();
-        // the light itself, floating just above its ring, with a streak of it in the glass below
-        const fy = oy;
-        const streak = x.createLinearGradient(0, fy, 0, fy + size * 3.2);
-        streak.addColorStop(0, `rgba(${c},.5)`);
-        streak.addColorStop(1, `rgba(${c},0)`);
-        x.fillStyle = streak;
+        // the marker: a clean disc with a thin white edge
+        x.fillStyle = `rgb(${c})`;
         x.beginPath();
-        x.ellipse(ox, fy + size * 1.5, size * 0.42, size * 1.7, 0, 0, TAU);
+        x.arc(ox, oy, size * 0.82, 0, TAU);
         x.fill();
-        oy = fy - size * 0.7;
-        const aura = x.createRadialGradient(ox, oy, 0, ox, oy, size * 1.9);
-        aura.addColorStop(0, `rgba(${c},1)`);
-        aura.addColorStop(0.42, `rgba(${c},.85)`);
-        aura.addColorStop(0.55, `rgba(${c},.32)`);
-        aura.addColorStop(1, `rgba(${c},0)`);
-        x.fillStyle = aura;
-        x.beginPath();
-        x.arc(ox, oy, size * 1.9, 0, TAU);
-        x.fill();
-        x.fillStyle = "#fff";
-        x.beginPath();
-        x.arc(ox, oy, size * 0.48, 0, TAU);
-        x.fill();
+        x.strokeStyle = "rgba(255,255,255,.92)";
+        x.lineWidth = 1.5 * S;
+        x.stroke();
         labels.push({ b, c, px: ox, py: oy, size, isLive, dim: x.globalAlpha });
       }
       x.globalAlpha = 1;
@@ -571,14 +527,14 @@ export function MagRadar({
         x.globalAlpha = dim;
         const bull = b.t.bull_pct;
         const words = isLive ? "Play live" : bull == null ? "Quiet" : b.t.bias === "bull" ? `${bull}% ${small ? "bull" : "bullish"}` : b.t.bias === "bear" ? `${100 - bull}% ${small ? "bear" : "bearish"}` : "Mixed";
-        const y = py - size - sub - 9 * S;
+        const y = py - size - sub - 11 * S;
         x.shadowColor = "#050506";
         x.shadowBlur = 8 * S;
         for (let twice = 0; twice < 2; twice++) {
-          x.font = `800 ${name}px ${sans}`;
+          x.font = `650 ${name}px ${sans}`;
           x.fillStyle = "#fff";
           x.fillText(b.t.ticker, px, y);
-          x.font = `600 ${sub}px ${sans}`;
+          x.font = `500 ${sub}px ${sans}`;
           x.fillStyle = `rgb(${c})`;
           x.fillText(words, px, y + sub + 3 * S);
         }
