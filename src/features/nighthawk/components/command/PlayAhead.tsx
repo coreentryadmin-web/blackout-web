@@ -196,7 +196,7 @@ function Future({ scene }: { scene: Scene }) {
       g.globalCompositeOperation = "lighter";
       threads.forEach((q, i) => {
         const z = Math.abs(quantile((i + 0.5) / count));
-        const s = (0.1 + Math.min(1, z * 0.8) * 0.34) * (0.55 + q.speed * 0.8) * (!p ? 0.95 : q.ours ? 1.15 : 0.62);
+        const s = (0.1 + Math.min(1, z * 0.8) * 0.34) * (0.55 + q.speed * 0.8) * (!p ? 0.6 : q.ours ? 0.66 : 0.42);
         const c = g.createLinearGradient(X0, 0, X1, 0);
         c.addColorStop(0, ink(q.c, 0.05));
         c.addColorStop(0.06, ink(q.c, s * 0.35));
@@ -214,9 +214,9 @@ function Future({ scene }: { scene: Scene }) {
       a.imageSmoothingQuality = b.imageSmoothingQuality = g.imageSmoothingQuality = "high";
       a.drawImage(layers[0], 0, 0, layers[1].width, layers[1].height);
       b.drawImage(layers[1], 0, 0, layers[2].width, layers[2].height);
-      g.globalAlpha = 0.35;
+      g.globalAlpha = 0.2;
       g.drawImage(layers[1], 0, 0, W, H);
-      g.globalAlpha = 0.55;
+      g.globalAlpha = 0.3;
       g.drawImage(layers[2], 0, 0, W, H);
       g.globalAlpha = 1;
     };
@@ -259,7 +259,7 @@ function Future({ scene }: { scene: Scene }) {
           const b = q.pts[i];
           const g = x.createLinearGradient(a[0], 0, b[0], 0);
           g.addColorStop(0, ink(q.c, 0));
-          g.addColorStop(1, ink([255, 255, 255], 0.8 * Math.min(1, (1 - u) * 5)));
+          g.addColorStop(1, ink([255, 255, 255], 0.5 * Math.min(1, (1 - u) * 5)));
           x.strokeStyle = g;
           x.lineWidth = 1.4;
           x.beginPath();
@@ -299,7 +299,7 @@ function Future({ scene }: { scene: Scene }) {
           const top = Y(base + (z + 0.05) * sd);
           const g = x.createLinearGradient(X1, 0, X1 + w + 1, 0);
           g.addColorStop(0, ink(c, 0.1));
-          g.addColorStop(1, ink(c, 0.5));
+          g.addColorStop(1, ink(c, 0.34));
           x.fillStyle = g;
           x.fillRect(X1 + 2, top, w, Y(base + z * sd) - top - 1);
         }
@@ -596,25 +596,36 @@ export function PlayAhead({ radar, live }: { radar: RadarPayload | undefined; li
   const day = scene.day === "Today" ? "today" : scene.day;
   const graded = record?.segments?.current?.scoreable ?? 0;
   const won = graded && record?.profitable_rate_edge_pct != null ? Math.round((record.profitable_rate_edge_pct / 100) * graded) : null;
-  const facts: [string, string][] = play
+  // Two things big, the rest small: what to buy and what it costs, or where it closed and how far it could move.
+  const now = play?.now && data.day === data.today ? play.now : null;
+  const main: [string, string][] = play
+    ? [["Buy", play.contract], ...(now ? ([["Option now", usd(now)]] as [string, string][]) : play.paid ? ([["Cost when picked", usd(play.paid)]] as [string, string][]) : [])]
+    : [["Last close", usd(n.base!)], ...(n.move_pct ? ([["Likely move", `±${n.move_pct}%`]] as [string, string][]) : [])];
+  const top = onRadar?.marks.reduce<(typeof onRadar.marks)[number] | null>((b, m) => (m.usd > (b?.usd ?? 0) ? m : b), null);
+  const rest: [string, string][] = play
     ? [
         ["Last close", usd(n.base!)],
-        ["Buy", play.contract],
-        ...(play.paid ? ([["Cost when picked", usd(play.paid)]] as [string, string][]) : []),
-        ...(play.now && data.day === data.today ? ([["Option now", usd(play.now)]] as [string, string][]) : []),
+        ...(now && play.paid ? ([["Cost when picked", usd(play.paid)]] as [string, string][]) : []),
         ["Buy between", play.low === play.high ? usd(play.low) : `${usd(play.low)} - ${usd(play.high)}`],
         ["Grade", play.grade],
+        // This counts the stock, from a fill at the edge of the buy zone to the close. It says nothing about the option.
+        ...(won != null ? ([["Went our way, 90 days", `${won} of ${graded}`]] as [string, string][]) : []),
       ]
     : [
-        ["Last close", usd(n.base!)],
-        ...(n.move_pct ? ([["Likely move", `±${n.move_pct}%`]] as [string, string][]) : []),
         ["Money leans", leans(n.bull_pct)],
+        ...(onRadar && onRadar.pace > 0 ? ([["Coming in", `${money(onRadar.pace)} an hour`]] as [string, string][]) : []),
+        ...(top ? ([["Biggest trade", `${money(top.usd)} ${top.contract}`]] as [string, string][]) : []),
       ];
-  const top = onRadar?.marks.reduce<(typeof onRadar.marks)[number] | null>((b, m) => (m.usd > (b?.usd ?? 0) ? m : b), null);
-  if (!play && onRadar && onRadar.pace > 0) facts.push(["Coming in", `${money(onRadar.pace)} an hour`]);
-  if (!play && top) facts.push(["Biggest trade", `${money(top.usd)} ${top.contract}`]);
-  // This counts the stock, from a fill at the edge of the buy zone to the close. It says nothing about the option.
-  if (play && won != null) facts.push(["Went our way, 90 days", `${won} of ${graded}`]);
+  const list = (items: [string, string][], name: string) => (
+    <dl className={name}>
+      {items.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   const why = play
     ? play.why
     : checking
@@ -634,16 +645,25 @@ export function PlayAhead({ radar, live }: { radar: RadarPayload | undefined; li
             {n.ticker} {play ? <span className={play.up ? "nhc-up" : "nhc-dn"}>{play.up ? "up" : "down"}</span> : null}
           </h2>
         </div>
-        <dl>
-          {facts.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="nhc-ah-why">{why}</p>
-        {play?.warning ? <p className="ntp-card__warn">{play.warning}</p> : null}
+        <div className="nhc-ah-facts">
+          {list(main, "nhc-ah-main")}
+          {list(rest, "nhc-ah-rest")}
+        </div>
+        <div className="nhc-ah-say">
+          <div>
+            <p>{why}</p>
+            {play?.warning ? <p className="ntp-card__warn">{play.warning}</p> : null}
+          </div>
+          {/* every play's words hold their room, so the page stays put when another name is tapped */}
+          {[...plays].map(([t, p]) =>
+            p === play ? null : (
+              <div key={t} aria-hidden="true">
+                <p>{p.why}</p>
+                {p.warning ? <p className="ntp-card__warn">{p.warning}</p> : null}
+              </div>
+            ),
+          )}
+        </div>
       </header>
       {plays.size > 1 ? (
         <nav aria-label="Night Hawk's plays">

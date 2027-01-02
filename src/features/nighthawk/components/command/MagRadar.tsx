@@ -419,8 +419,8 @@ export function MagRadar({
       st.spots = [];
       const order = [...st.blips].sort((a, b) => Math.sin(a.ang + yaw) * a.r - Math.sin(b.ang + yaw) * b.r);
       const small = W < 560;
-      const name = Math.round((small ? 14.5 : 18) * S);
-      const sub = Math.round((small ? 12 : 13.5) * S);
+      const name = Math.round(small ? 15.5 * S : Math.max(19, 21 * S));
+      const sub = Math.round(small ? 12.5 * S : Math.max(14, 15 * S));
       x.textAlign = "center";
       const labels: { b: Blip; c: string; px: number; py: number; size: number; isLive: boolean; dim: number }[] = [];
       for (const b of order) {

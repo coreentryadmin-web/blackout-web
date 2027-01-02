@@ -175,9 +175,11 @@
 .nhc .nhc-ah header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 44px;padding:0 26px}
 .nhc .nhc-ah header p{font-size:15px;color:#a9afba}
 .nhc .nhc-ah h2{font-size:56px;font-weight:620;letter-spacing:-.045em;line-height:1.05}
-.nhc .nhc-ah dl{display:flex;flex-wrap:wrap;gap:10px 36px;margin:0 0 0 auto;padding-top:2px}
-.nhc .nhc-ah dt{font-size:13px;color:var(--mut)}.nhc .nhc-ah dd{margin:1px 0 0;font-size:20px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
-.nhc .nhc-ah-why{flex:0 0 100%}
+.nhc .nhc-ah-facts{display:grid;gap:10px;justify-items:end;margin-left:auto}
+.nhc .nhc-ah dl{display:flex;flex-wrap:wrap;margin:0}.nhc .nhc-ah dd{margin:0;white-space:nowrap}
+.nhc .nhc-ah-main{gap:8px 40px}.nhc .nhc-ah-main dt{font-size:14px;color:#a9afba}.nhc .nhc-ah-main dd{font-size:34px;font-weight:620;letter-spacing:-.035em;line-height:1.15}
+.nhc .nhc-ah-rest{gap:4px 24px;font-size:14px}.nhc .nhc-ah-rest div{display:flex;gap:7px}.nhc .nhc-ah-rest dt{color:var(--mut)}.nhc .nhc-ah-rest dd{font-weight:600}
+.nhc .nhc-ah-say{flex:0 0 100%;display:grid}.nhc .nhc-ah-say>div{grid-area:1/1;display:grid;gap:10px;align-content:start}.nhc .nhc-ah-say>[aria-hidden]{visibility:hidden}
 .nhc .nhc-ah .ntp-card__warn{margin:0;padding:0 0 0 12px;border:0;border-left:2px solid #ffc23d;border-radius:0;background:none;color:#e9d9b4;font-size:14px}
 .nhc .nhc-ah-stage{position:relative;height:clamp(430px,34vw,620px);margin:10px 26px 0;touch-action:pan-y}
 .nhc .nhc-ah-stage canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -190,7 +192,7 @@
 .nhc .nhc-ah nav button[aria-pressed=true]{background:rgba(255,255,255,.14)}.nhc .nhc-ah nav button:focus-visible{outline:2px solid #fff}
 .nhc .nhc-main{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
 .nhc .nhc-ah-foot{padding:6px 26px 4px;font-size:12.5px;line-height:1.5;color:#737985}
-@media (max-width:760px){.nhc .nhc-stats{grid-template-columns:1fr 1fr;row-gap:16px}.nhc .nhc-st,.nhc .nhc-st:first-child{padding:0 4px 0 14px;border-left:1px solid var(--line)}.nhc .nhc-st:nth-child(odd){border-left:0;padding-left:4px}.nhc .nhc-st b,.nhc .nhc-st b[style]{font-size:26px!important}.nhc .nhc-ph,.nhc .nhc-tabs{padding-left:16px;padding-right:16px}.nhc .nhc-mag{padding:0 16px 8px;column-gap:22px}.nhc .nhc-plays,.nhc .nhc-rh-list{padding-left:16px;padding-right:16px}.nhc .nhc-rh-stats{padding:4px 16px 16px;row-gap:16px}.nhc .nhc-rh-stats>div{padding:0 0 0 14px}.nhc .nhc-rh-stats>div:nth-child(odd){border-left:0;padding-left:0}.nhc .nhc-ah header{padding:0 16px}.nhc .nhc-ah h2{font-size:44px}.nhc .nhc-ah dl{margin-left:0;gap:10px 24px}.nhc .nhc-ah dd{font-size:17px}.nhc .nhc-ah-stage{height:auto;margin:8px 8px 0 8px}.nhc .nhc-ah-stage .nhc-scope{position:relative;width:100%;height:330px}.nhc .nhc-ah-fan{position:relative;inset:auto;height:370px;margin-left:6px}.nhc .nhc-ah-foot{padding:6px 16px}.nhc .nhc-ah nav{padding:12px 16px 0}}
+@media (max-width:760px){.nhc .nhc-stats{grid-template-columns:1fr 1fr;row-gap:16px}.nhc .nhc-st,.nhc .nhc-st:first-child{padding:0 4px 0 14px;border-left:1px solid var(--line)}.nhc .nhc-st:nth-child(odd){border-left:0;padding-left:4px}.nhc .nhc-st b,.nhc .nhc-st b[style]{font-size:26px!important}.nhc .nhc-ph,.nhc .nhc-tabs{padding-left:16px;padding-right:16px}.nhc .nhc-mag{padding:0 16px 8px;column-gap:22px}.nhc .nhc-plays,.nhc .nhc-rh-list{padding-left:16px;padding-right:16px}.nhc .nhc-rh-stats{padding:4px 16px 16px;row-gap:16px}.nhc .nhc-rh-stats>div{padding:0 0 0 14px}.nhc .nhc-rh-stats>div:nth-child(odd){border-left:0;padding-left:0}.nhc .nhc-ah header{padding:0 16px}.nhc .nhc-ah h2{font-size:44px}.nhc .nhc-ah-facts{margin-left:0;justify-items:start}.nhc .nhc-ah-main{gap:8px 28px}.nhc .nhc-ah-main dd{font-size:26px}.nhc .nhc-ah-rest{gap:3px 18px;min-height:66px;align-content:start}.nhc .nhc-ah-stage{height:auto;margin:8px 8px 0 8px}.nhc .nhc-ah-stage .nhc-scope{position:relative;width:100%;height:330px}.nhc .nhc-ah-fan{position:relative;inset:auto;height:370px;margin-left:6px}.nhc .nhc-ah-foot{padding:6px 16px}.nhc .nhc-ah nav{padding:12px 16px 0}}
 @media (min-width:2000px){.nhc .nhc-ah h2{font-size:64px}.nhc .nhc-ah-stage{height:600px}}
 @media (max-width:760px){.nhc .nhc-ph>span{display:none}}
 .nhc .nhc-feed{display:flex;max-height:322px;overflow-y:auto;scrollbar-width:none}
