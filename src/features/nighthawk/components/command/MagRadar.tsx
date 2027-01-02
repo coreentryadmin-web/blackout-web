@@ -84,7 +84,7 @@ export function MagRadar({ tickers, live, latest }: { tickers: RadarTicker[]; li
       cv.style.left = `${(Math.ceil(r.left * dpr) / dpr - r.left) / zoom}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
       const small = W < 560;
-      R = Math.min(W * (small ? 0.415 : 0.405), (H - 110) / 1.5);
+      R = Math.min(W * (small ? 0.39 : 0.385), (H - 110) / 1.5);
       S = Math.max(0.8, Math.min(1.25, R / 340));
       cx = W / 2;
       cy = H / 2 - R * 0.15;
