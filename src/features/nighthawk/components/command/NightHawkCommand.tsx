@@ -404,7 +404,7 @@ export function NightHawkCommand() {
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
             <b>MAG 7 RADAR</b>
-            <span>· live flow sweep</span>
+            <span>· bigger means more money</span>
             <div className="nhc-r">
               <span className="nhc-pill nhc-on">MAG 7 + SPX</span>
             </div>
