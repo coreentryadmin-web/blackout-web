@@ -20,12 +20,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      # The validator checks that typescript is installed in apps/blackout-ios (Capacitor needs it to
+      # read capacitor.config.ts), so install that folder's deps first or it always fails.
+      - name: Install iOS shell deps
+        working-directory: apps/blackout-ios
+        run: npm ci || npm install
       - name: Validate iOS config
         run: node apps/blackout-ios/scripts/validate-config.mjs
 
   build-ios:
     needs: validate-config
-    runs-on: macos-14
+    runs-on: macos-15-intel
     if: github.event_name == 'workflow_dispatch'
     defaults:
       run:
