@@ -3,9 +3,11 @@
 import { useEffect, useRef } from "react";
 import type { RadarSignal, RadarTicker } from "@/lib/nighthawk/radar-build";
 
-const HAWK = "255,107,43";
+const HAWK = "255,36,54";
+/** A live play: gold, so it stands out from the red base. */
+const LIVE = "255,194,61";
 const UP = "52,211,153";
-const DN = "251,113,133";
+const DN = "255,127,174";
 const NEUTRAL = "203,213,225";
 const TAU = Math.PI * 2;
 
@@ -20,9 +22,9 @@ const reach = (heat: number) => 0.52 + heat * 0.36;
 const tone = (b: RadarTicker["bias"]) => (b === "bull" ? UP : b === "bear" ? DN : NEUTRAL);
 
 /**
- * The Mag 7 + SPX on an orange radar, laid on a slowly turning base and seen from an angle. Kept simple on
+ * The Mag 7 + SPX on a red radar, laid on a slowly turning base and seen from an angle. Kept simple on
  * purpose: one light per name and one color per name. Farther out and bigger means more options money is
- * coming in; the color and the words under the name say which way it leans; orange means a play is live.
+ * coming in; the color and the words under the name say which way it leans; gold means a play is live.
  * The sweep wakes each name as it goes by. Tap a name and the base turns to it and moves in close, with its
  * biggest trades around it. Plain 2D canvas, no graphics library.
  */
@@ -187,20 +189,20 @@ export function MagRadar({
       const lip = oy;
       polar(front, 1, DEEP);
       const metal = x.createLinearGradient(0, lip - Z * 0.1, 0, oy);
-      metal.addColorStop(0, "#1a100c");
-      metal.addColorStop(0.55, "#2b160d");
-      metal.addColorStop(0.72, "#0d0908");
-      metal.addColorStop(1, "#1d110c");
+      metal.addColorStop(0, "#1a0a0c");
+      metal.addColorStop(0.55, "#330d13");
+      metal.addColorStop(0.72, "#0d0708");
+      metal.addColorStop(1, "#1f0a0d");
       x.fillStyle = metal;
       x.fill();
       // where light runs along the edge
       const run = x.createLinearGradient(cx + dx - Z, 0, cx + dx + Z, 0);
-      run.addColorStop(0.1, "rgba(255,200,165,0)");
-      run.addColorStop(0.28, "rgba(255,200,165,.26)");
-      run.addColorStop(0.4, "rgba(255,200,165,0)");
-      run.addColorStop(0.74, "rgba(255,160,110,0)");
-      run.addColorStop(0.82, "rgba(255,160,110,.14)");
-      run.addColorStop(0.9, "rgba(255,160,110,0)");
+      run.addColorStop(0.1, "rgba(255,190,192,0)");
+      run.addColorStop(0.28, "rgba(255,190,192,.26)");
+      run.addColorStop(0.4, "rgba(255,190,192,0)");
+      run.addColorStop(0.74, "rgba(255,130,135,0)");
+      run.addColorStop(0.82, "rgba(255,130,135,.14)");
+      run.addColorStop(0.9, "rgba(255,130,135,0)");
       x.fillStyle = run;
       x.fill();
       x.lineWidth = 1.5 * S;
@@ -249,7 +251,7 @@ export function MagRadar({
         const lit = Math.max(0, 1 - behind(a) / 1.1) ** 2;
         const big = i % 15 === 0;
         polar(a, big ? 0.925 : i % 5 === 0 ? 0.945 : 0.957);
-        x.strokeStyle = `rgba(255,${Math.round(125 + lit * 90)},${Math.round(65 + lit * 110)},${Math.min(1, (big ? 0.55 : 0.2) + lit * 0.7).toFixed(2)})`;
+        x.strokeStyle = `rgba(255,${Math.round(60 + lit * 140)},${Math.round(72 + lit * 130)},${Math.min(1, (big ? 0.55 : 0.2) + lit * 0.7).toFixed(2)})`;
         x.lineWidth = big ? 1.6 * S : 1;
         x.beginPath();
         x.moveTo(ox, oy);
@@ -289,7 +291,7 @@ export function MagRadar({
       put(0, 0, 0);
       const hand = x.createLinearGradient(ox, oy, ex, ey);
       hand.addColorStop(0, `rgba(${HAWK},.2)`);
-      hand.addColorStop(1, "rgb(255,226,205)");
+      hand.addColorStop(1, "rgb(255,218,220)");
       x.strokeStyle = hand;
       x.lineWidth = 2.2 * S;
       x.beginPath();
@@ -404,7 +406,7 @@ export function MagRadar({
         b.r += (reach(b.t.heat) - b.r) * (1 - Math.exp(-dt * 2));
         if (!reduce && behind(b.ang) < 0.09 && b.lit < 0.9) {
           b.lit = 1;
-          st.ripples.push({ ang: b.ang, r: b.r, k: 0, c: st.live.has(b.t.ticker) ? HAWK : tone(b.t.bias) });
+          st.ripples.push({ ang: b.ang, r: b.r, k: 0, c: st.live.has(b.t.ticker) ? LIVE : tone(b.t.bias) });
         }
         if (b.fire > 0.98) st.ripples.push({ ang: b.ang, r: b.r, k: 0, c: b.t.bias === "bear" ? DN : UP });
         b.lit *= Math.exp(-dt * 0.9);
@@ -440,7 +442,7 @@ export function MagRadar({
           m.h += dt * m.v;
           if (m.h > 0.42) m.h = 0;
           polar(m.a, m.r, m.h);
-          x.fillStyle = `rgba(255,175,130,${(0.5 * Math.sin((m.h / 0.42) * Math.PI)).toFixed(3)})`;
+          x.fillStyle = `rgba(255,150,155,${(0.5 * Math.sin((m.h / 0.42) * Math.PI)).toFixed(3)})`;
           const q = m.s * S;
           x.fillRect(ox, oy, q, q);
         }
@@ -460,7 +462,7 @@ export function MagRadar({
         x.globalAlpha = mine ? 1 : 1 - near * 0.82;
         const isLive = st.live.has(b.t.ticker);
         const bull = b.t.bull_pct;
-        const c = isLive ? HAWK : tone(b.t.bias);
+        const c = isLive ? LIVE : tone(b.t.bias);
         const pulse = reduce ? 0 : (Math.sin(b.beat) + 1) / 2;
         const hot = Math.max(b.lit, b.fire);
         polar(b.ang, b.r);
@@ -478,7 +480,7 @@ export function MagRadar({
         x.arc(0, 0, pool, 0, TAU);
         x.fill();
         if (isLive) {
-          x.strokeStyle = `rgb(${HAWK})`;
+          x.strokeStyle = `rgb(${LIVE})`;
           x.lineWidth = 2.4 * S;
           x.beginPath();
           x.arc(0, 0, size * 2.3 + pulse * 3 * S, 0, TAU);
@@ -508,8 +510,8 @@ export function MagRadar({
         x.arc(ox, oy, size, 0, TAU);
         x.fill();
         x.shadowBlur = 0;
-        // a thin bounce of orange from the base
-        x.strokeStyle = `rgba(255,170,120,.55)`;
+        // a thin bounce of red from the base
+        x.strokeStyle = `rgba(255,140,145,.55)`;
         x.lineWidth = Math.max(1, size * 0.09);
         x.beginPath();
         x.arc(ox, oy, size * 0.9, Math.PI * 0.2, Math.PI * 0.8);
