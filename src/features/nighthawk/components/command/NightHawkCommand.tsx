@@ -334,41 +334,40 @@ export function NightHawkCommand() {
 
   return (
     <div className="nhc">
-      <div className="nhc-top">
-        <div className="nhc-brand">
-          <div className="nhc-logo">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" />
-            </svg>
-          </div>
-          <div>
-            <h1 className="nhc-disp">Night Hawk</h1>
-          </div>
-        </div>
-        <div className={`nhc-mode nhc-mono${clock.inSession ? "" : " nhc-off"}`}>
+      <div className="nhc-head">
+        <div className="nhc-mark" aria-hidden="true">
           <i />
-          {clock.inSession ? "Scanning live" : "Market closed"}
+          <svg viewBox="0 0 24 24">
+            <defs>
+              <linearGradient id="nhc-moon" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stopColor="#fff" />
+                <stop offset=".55" stopColor="#c6cad4" />
+                <stop offset="1" stopColor="#7d828f" />
+              </linearGradient>
+            </defs>
+            <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="url(#nhc-moon)" />
+          </svg>
         </div>
-        <div className="nhc-clock">
-          <div className="nhc-ck">
-            <small className="nhc-mono">New York</small>
-            <b className="nhc-mono">{twelve(clock.time)}</b>
-          </div>
-          <div className="nhc-ck">
-            <small className="nhc-mono">{clock.label}</small>
-            <b className="nhc-mono">{clock.left}</b>
-          </div>
-          <div className="nhc-ck nhc-sess">
-            <small className="nhc-mono">Session</small>
-            <div className="nhc-bar">
-              <i style={{ width: `${clock.sessionPct}%` }} />
-            </div>
-            <div className="nhc-ticks nhc-mono">
-              <span>9:30 AM</span>
-                            <span>4:00 PM</span>
-            </div>
-          </div>
+        <div className="nhc-who">
+          <h1>Night Hawk</h1>
+          <p className={clock.inSession ? "nhc-on-air" : undefined}>
+            <i />
+            <em className={clock.inSession ? undefined : "nhc-shut"}>{clock.inSession ? "Scanning live" : "Market closed"}</em>
+            <span>{clock.inSession ? `${clock.left} left` : `opens in ${clock.left}`}</span>
+          </p>
         </div>
+        <div className="nhc-time">
+          <b>
+            {twelve(clock.time).split(" ")[0]}
+            <small>{twelve(clock.time).split(" ")[1]}</small>
+          </b>
+          <span>New York</span>
+        </div>
+        {clock.inSession ? (
+          <div className="nhc-day" aria-hidden="true">
+            <i style={{ width: `${clock.sessionPct}%` }} />
+          </div>
+        ) : null}
       </div>
 
       <PlayAhead radar={radar} live={liveTickers} />
