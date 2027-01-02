@@ -43,10 +43,9 @@ export function NameDetail({ t, play, day, onClose }: { t: RadarTicker; play: Pl
           <dd>{t.pace > 0 ? `${money(t.pace)} an hour` : "Quiet"}</dd>
         </div>
         <div>
-          <dt>Total</dt>
-          <dd>
-            {money(t.premium)} in {t.prints.toLocaleString("en-US")} trades
-          </dd>
+          {/* The feed reads a name's most recent trades, not its whole day. */}
+          <dt>Latest {t.prints.toLocaleString("en-US")} trades</dt>
+          <dd>{money(t.premium)}</dd>
         </div>
         {top ? (
           <div>
