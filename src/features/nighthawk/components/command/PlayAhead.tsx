@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { parseOptionsContract } from "@/features/nighthawk/lib/option-contract-parse";
 import { publishedAtRef } from "@/features/nighthawk/lib/legacy-play-contract";
 import { isTradingDayEt } from "@/features/nighthawk/lib/session";
 import { playLevels, useTonight, type Tonight } from "@/features/nighthawk/hooks/useTonight";
 import { NIGHT, optionChange, plainWhy, spread, type OptionPlay, type TomorrowName, type TomorrowPayload } from "@/lib/nighthawk/tomorrow-build";
+import type { RadarPayload } from "@/lib/nighthawk/radar-build";
+import { MagRadar } from "./MagRadar";
 import { gateWarning } from "@/features/nighthawk/lib/edition-status";
 
 import { TonightPlays } from "@/features/nighthawk/components/TonightPlays";
@@ -16,11 +18,10 @@ const UP: Rgb = [61, 220, 151];
 const DN: Rgb = [245, 114, 138];
 const ICE: Rgb = [196, 208, 232];
 const DIM: Rgb = [104, 122, 160];
-/** The panel it sits on, so the picture has no edge. */
-const GROUND = "#0c0c0f";
 const ink = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
+const money = (v: number) => (v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `$${Math.round(v / 1e3)}K`);
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
 const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 const clock = (minutes: number) => {
@@ -91,7 +92,7 @@ function quantile(q: number): number {
 }
 
 type Thread = { pts: [number, number][]; c: Rgb; ours: boolean; speed: number; at: number };
-type Scene = { name: TomorrowName; play: Play | null; gains: [number | null, number | null]; prev: string; day: string; minutes: number };
+type Scene = { name: TomorrowName; play: Play | null; gains: [number | null, number | null]; prev: string; day: string; minutes: number; /** Where the name sits on the radar beside it, when it is beside it. */ at: { x: number; y: number } | null };
 
 /**
  * The session before on the left, the one coming on the right. The threads are the ways the day could
@@ -125,6 +126,8 @@ function Future({ scene }: { scene: Scene }) {
     let D = 1;
     let S = 1;
     let small = false;
+    /** On a wide screen the day opens out of the name on the radar; on a phone it stands on its own. */
+    let from: { x: number; y: number } | null = null;
     let X0 = 0;
     let X1 = 0;
     let Y = (v: number) => v;
@@ -153,12 +156,19 @@ function Future({ scene }: { scene: Scene }) {
       S = W > 3400 ? 1.55 : W > 2100 ? 1.25 : 1;
       const base = n.base;
       const sd = ((n.move_pct ?? 0) / 100) * base;
-      X0 = W * (small ? 0.26 : 0.32);
+      from = small ? null : live.current.at;
+      // start at the rim of the name's light, not over it
+      X0 = from ? from.x + 11 * S : W * 0.26;
       X1 = W - (small ? 86 : 220 * S);
-      const prices = [...n.before, ...n.day.map((d) => d[1]), ...(p ? [p.stop - sd * 0.3, p.target + sd * 0.4] : []), base - sd * 2.5, base + sd * 2.5];
+      const prices = [...(from ? [] : n.before), ...n.day.map((d) => d[1]), ...(p ? [p.stop - sd * 0.3, p.target + sd * 0.4] : []), base - sd * 2.5, base + sd * 2.5];
       const lo = Math.min(...prices);
       const hi = Math.max(...prices);
-      Y = (v) => H * 0.06 + ((hi - v) / (hi - lo || 1)) * (H * 0.82);
+      if (from) {
+        // the price it closed at stays level with the name
+        const y = from.y;
+        const k = Math.min((y - H * 0.04) / (hi - base || 1), (H * 0.9 - y) / (base - lo || 1));
+        Y = (v) => y + (base - v) * k;
+      } else Y = (v) => H * 0.06 + ((hi - v) / (hi - lo || 1)) * (H * 0.82);
 
       let seed = 97 + n.ticker.charCodeAt(0) * 31 + n.ticker.charCodeAt(1);
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -182,8 +192,7 @@ function Future({ scene }: { scene: Scene }) {
       g.setTransform(D, 0, 0, D, 0, 0);
       g.globalCompositeOperation = "source-over";
       g.globalAlpha = 1;
-      g.fillStyle = "#000";
-      g.fillRect(0, 0, W, H);
+      g.clearRect(0, 0, W, H);
       g.globalCompositeOperation = "lighter";
       threads.forEach((q, i) => {
         const z = Math.abs(quantile((i + 0.5) / count));
@@ -225,15 +234,14 @@ function Future({ scene }: { scene: Scene }) {
       const base = n.base;
       const sd = ((n.move_pct ?? 0) / 100) * base;
       const y0 = Y(base);
-      const open = 1 - (1 - grow) ** 3;
+      const open = 1 - (1 - Math.max(0, grow)) ** 3;
       const late = Math.max(0, (grow - 0.55) / 0.45);
       const at = (u: number) => X0 + (X1 - X0) * u;
       const when = (m: number) => NIGHT + Math.min(1, m / minutes) * (1 - NIGHT);
       x.setTransform(D, 0, 0, D, 0, 0);
       x.globalAlpha = 1;
       x.globalCompositeOperation = "source-over";
-      x.fillStyle = GROUND;
-      x.fillRect(0, 0, W, H);
+      x.clearRect(0, 0, W, H);
       // the day to come, opening
       x.save();
       x.beginPath();
@@ -265,7 +273,7 @@ function Future({ scene }: { scene: Scene }) {
       // the session before
       const pad = small ? 2 : 4;
       const bx = (i: number) => pad + (i / Math.max(1, n.before.length - 1)) * (X0 - pad);
-      if (n.before.length > 1) {
+      if (!from && n.before.length > 1) {
         x.beginPath();
         n.before.forEach((v, i) => (i ? x.lineTo(bx(i), Y(v)) : x.moveTo(bx(i), Y(v))));
         x.strokeStyle = ink(ICE, 0.95);
@@ -297,19 +305,21 @@ function Future({ scene }: { scene: Scene }) {
         }
       }
 
-      const v = x.createLinearGradient(0, 0, 0, H * 0.92);
-      v.addColorStop(0, ink(ICE, 0));
-      v.addColorStop(0.5, ink([255, 255, 255], 0.75));
-      v.addColorStop(1, ink(ICE, 0));
-      x.strokeStyle = v;
-      x.lineWidth = 1;
-      x.beginPath();
-      x.moveTo(X0, 0);
-      x.lineTo(X0, H * 0.92);
-      x.stroke();
+      if (!from) {
+        const v = x.createLinearGradient(0, 0, 0, H * 0.92);
+        v.addColorStop(0, ink(ICE, 0));
+        v.addColorStop(0.5, ink([255, 255, 255], 0.75));
+        v.addColorStop(1, ink(ICE, 0));
+        x.strokeStyle = v;
+        x.lineWidth = 1;
+        x.beginPath();
+        x.moveTo(X0, 0);
+        x.lineTo(X0, H * 0.92);
+        x.stroke();
+      }
       const f = (small ? 12 : 13.5) * S;
       const foot = H * 0.965;
-      say(prev, font(500, f), "#8f95a1", X0 - 12, foot, "right");
+      if (!from) say(prev, font(500, f), "#8f95a1", X0 - 12, foot, "right");
       say(day, font(600, f), "#fff", X0 + 12, foot);
       if (!small) {
         for (const m of minutes > 300 ? [0, 150, 270, minutes] : [0, 90, minutes]) {
@@ -328,7 +338,8 @@ function Future({ scene }: { scene: Scene }) {
         const y1 = Y(p.high);
         const y2 = Y(p.low);
         const z = x.createLinearGradient(X0, 0, X1, 0);
-        z.addColorStop(0, ink([255, 255, 255], 0.12));
+        z.addColorStop(0, ink([255, 255, 255], from ? 0 : 0.12));
+        z.addColorStop(from ? 0.22 : 0.001, ink([255, 255, 255], from ? 0.09 : 0.12));
         z.addColorStop(1, ink([255, 255, 255], 0.04));
         x.fillStyle = z;
         x.fillRect(X0, y1, X1 - X0, Math.max(2, y2 - y1));
@@ -337,7 +348,7 @@ function Future({ scene }: { scene: Scene }) {
         for (const [yy, c] of [[yt, UP], [ys, DN]] as [number, Rgb][]) {
           x.strokeStyle = ink(c, 0.75);
           x.beginPath();
-          x.moveTo(X0, yy);
+          x.moveTo(from ? at(0.3) : X0, yy);
           x.lineTo(X1 + (small ? 0 : 72 * S), yy);
           x.stroke();
         }
@@ -458,6 +469,8 @@ function Future({ scene }: { scene: Scene }) {
         x.globalAlpha = 1;
       }
 
+      // on the radar, the name's own light is the start
+      if (from) return;
       x.fillStyle = "rgba(255,255,255,.22)";
       x.beginPath();
       x.arc(X0, y0, 10, 0, 7);
@@ -471,7 +484,8 @@ function Future({ scene }: { scene: Scene }) {
     };
 
     redo.current = (fresh) => {
-      if (fresh && !still) grow = 0;
+      // wait for the base to turn before the day opens
+      if (fresh && !still) grow = live.current.at ? -0.4 : 0;
       build();
       draw();
     };
@@ -504,16 +518,18 @@ function Future({ scene }: { scene: Scene }) {
       hand = null;
       if (still) draw();
     };
-    box.addEventListener("pointermove", slide);
-    box.addEventListener("pointerdown", slide);
-    box.addEventListener("pointerleave", leave);
+    // the radar lies under this, so listen on what holds them both
+    const stage = box.parentElement ?? box;
+    stage.addEventListener("pointermove", slide);
+    stage.addEventListener("pointerdown", slide);
+    stage.addEventListener("pointerleave", leave);
     return () => {
       ro.disconnect();
       io.disconnect();
       cancelAnimationFrame(raf);
-      box.removeEventListener("pointermove", slide);
-      box.removeEventListener("pointerdown", slide);
-      box.removeEventListener("pointerleave", leave);
+      stage.removeEventListener("pointermove", slide);
+      stage.removeEventListener("pointerdown", slide);
+      stage.removeEventListener("pointerleave", leave);
       redo.current = () => {};
     };
   }, []);
@@ -527,22 +543,8 @@ function Future({ scene }: { scene: Scene }) {
 
 const leans = (bull: number | null) => (bull == null ? "No clear side" : bull >= 50 ? `${bull}% bullish` : `${100 - bull}% bearish`);
 
-function Small({ n, play }: { n: TomorrowName; play: Play | null }) {
-  if (!n.base || n.before.length < 2) return <svg viewBox="0 0 100 44" aria-hidden="true" />;
-  const sd = ((n.move_pct ?? 0) / 100) * n.base;
-  const lo = Math.min(...n.before, n.base - sd * 1.3);
-  const hi = Math.max(...n.before, n.base + sd * 1.3);
-  const y = (v: number) => (((hi - v) / (hi - lo || 1)) * 44).toFixed(1);
-  return (
-    <svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
-      {sd ? <path d={`M50 ${y(n.base)}L100 ${y(n.base + sd)}V${y(n.base - sd)}Z`} className={play ? (play.up ? "nhc-t-up" : "nhc-t-dn") : "nhc-t-no"} /> : null}
-      <polyline points={n.before.map((v, i) => `${((i / (n.before.length - 1)) * 50).toFixed(1)},${y(v)}`).join(" ")} />
-    </svg>
-  );
-}
-
 /** Night Hawk's job in one screen: what it picked for the next session, and how far that day could go. */
-export function PlayAhead() {
+export function PlayAhead({ radar, live }: { radar: RadarPayload | undefined; live: Set<string> }) {
   const { tonight, checking } = useTonight();
   const [chosen, setChosen] = useState<string | null>(null);
   const extra = (tonight?.plays ?? []).map(({ p }) => p.ticker).join(",");
@@ -558,8 +560,13 @@ export function PlayAhead() {
     const rank = (t: string) => (order.includes(t) ? order.indexOf(t) : 99);
     return [...(data?.names ?? [])].filter((n) => n.base).sort((a, b) => rank(a.ticker) - rank(b.ticker));
   }, [data, plays]);
-  const n = names.find((v) => v.ticker === chosen) ?? names[0] ?? null;
+  // The radar carries SPX; SPY stands in for its next day.
+  const n = names.find((v) => v.ticker === (chosen === "SPX" ? "SPY" : chosen)) ?? names[0] ?? null;
+  const spot = n?.ticker === "SPY" ? "SPX" : (n?.ticker ?? null);
+  const onRadar = radar?.tickers.find((t) => t.ticker === spot) ?? null;
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const play = (n && plays.get(n.ticker)) ?? null;
+  const anchor = useCallback((x: number, y: number) => setAt({ x, y }), []);
   const scene = useMemo<Scene | null>(() => {
     if (!n?.base || !data) return null;
     const name = (ymd: string) => (ymd === data.today ? "Today" : weekday(ymd));
@@ -570,17 +577,28 @@ export function PlayAhead() {
       prev: name(data.prev),
       day: name(data.day),
       minutes: data.minutes,
+      at,
     };
-  }, [n, play, data]);
+  }, [n, play, data, at]);
 
   // The picture needs prices. If they won't load, the play itself still shows.
-  if (!scene || !n || !data) return error ? <TonightPlays /> : <p className="nhc-pan nhc-ah-wait">Looking ahead…</p>;
+  if (!scene || !n || !data) {
+    return (
+      <section className="nhc-pan nhc-ah" aria-label="Night Hawk radar">
+        {error ? <TonightPlays /> : null}
+        <div className="nhc-ah-stage nhc-ah-alone">
+          <MagRadar tickers={radar?.tickers ?? []} live={live} latest={radar?.signals[0] ?? null} picked={null} onPick={setChosen} onAnchor={anchor} />
+        </div>
+      </section>
+    );
+  }
 
   const day = scene.day === "Today" ? "today" : scene.day;
   const graded = record?.segments?.current?.scoreable ?? 0;
   const won = graded && record?.profitable_rate_edge_pct != null ? Math.round((record.profitable_rate_edge_pct / 100) * graded) : null;
   const facts: [string, string][] = play
     ? [
+        ["Last close", usd(n.base!)],
         ["Buy", play.contract],
         ...(play.paid ? ([["Cost when picked", usd(play.paid)]] as [string, string][]) : []),
         ...(play.now && data.day === data.today ? ([["Option now", usd(play.now)]] as [string, string][]) : []),
@@ -589,16 +607,20 @@ export function PlayAhead() {
       ]
     : [
         ["Last close", usd(n.base!)],
+        ...(n.move_pct ? ([["Likely move", `±${n.move_pct}%`]] as [string, string][]) : []),
         ["Money leans", leans(n.bull_pct)],
       ];
+  const top = onRadar?.marks.reduce<(typeof onRadar.marks)[number] | null>((b, m) => (m.usd > (b?.usd ?? 0) ? m : b), null);
+  if (!play && onRadar && onRadar.pace > 0) facts.push(["Coming in", `${money(onRadar.pace)} an hour`]);
+  if (!play && top) facts.push(["Biggest trade", `${money(top.usd)} ${top.contract}`]);
   // This counts the stock, from a fill at the edge of the buy zone to the close. It says nothing about the option.
-  if (won != null) facts.push(["Went our way, 90 days", `${won} of ${graded}`]);
+  if (play && won != null) facts.push(["Went our way, 90 days", `${won} of ${graded}`]);
   const why = play
     ? play.why
     : checking
       ? "Night Hawk's plays are slow to load. This updates on its own."
       : plays.size
-      ? `Night Hawk scanned ${n.ticker} and passed.`
+      ? `Night Hawk scanned ${n.ticker} and passed.${chosen === "SPX" ? " SPY stands in for SPX here." : ""}`
       : tonight?.ymd === data.day
         ? `Nothing passed every check for ${day}.`
         : `No plays for ${day} yet. Night Hawk picks in the evening.`;
@@ -623,29 +645,23 @@ export function PlayAhead() {
         <p className="nhc-ah-why">{why}</p>
         {play?.warning ? <p className="ntp-card__warn">{play.warning}</p> : null}
       </header>
-      <div className="nhc-ah-stage">
-        <Future scene={scene} />
-      </div>
-      <nav aria-label="Names scanned">
-        {names.map((v) => {
-          const p = plays.get(v.ticker) ?? null;
-          return (
-            <button key={v.ticker} type="button" aria-pressed={v.ticker === n.ticker} onClick={() => setChosen(v.ticker)}>
-              <span>
-                <b>{v.ticker}</b>
-                <small className={p ? (p.up ? "nhc-up" : "nhc-dn") : undefined}>{p ? `Play, ${p.up ? "up" : "down"}` : checking ? "" : "No play"}</small>
-              </span>
-              <Small n={v} play={p} />
-              <span>
-                <small>{v.move_pct ? `±${v.move_pct}%` : ""}</small>
-                <small>{v.bull_pct == null ? "Mixed" : leans(v.bull_pct)}</small>
-              </span>
+      {plays.size > 1 ? (
+        <nav aria-label="Night Hawk's plays">
+          {[...plays].map(([t, p]) => (
+            <button key={t} type="button" aria-pressed={t === n.ticker} onClick={() => setChosen(t)}>
+              {t} <span className={p.up ? "nhc-up" : "nhc-dn"}>{p.up ? "up" : "down"}</span>
             </button>
-          );
-        })}
-      </nav>
+          ))}
+        </nav>
+      ) : null}
+      <div className="nhc-ah-stage">
+        <MagRadar tickers={radar?.tickers ?? []} live={live} latest={radar?.signals[0] ?? null} picked={onRadar?.ticker ?? null} onPick={setChosen} onAnchor={anchor} />
+        <div className="nhc-ah-fan">
+          <Future scene={scene} />
+        </div>
+      </div>
       <p className="nhc-ah-foot">
-        The lines show how far {day} could go, from {n.move_from === "options" ? "the move option prices are pricing in" : "how much this stock has moved lately"}. They are not a forecast. Option gains are estimates for the close. Not financial advice.
+        Tap a name on the radar to see its day. Bigger and farther out means more options money. The lines show how far {day} could go, from {n.move_from === "options" ? "the move option prices are pricing in" : "how much this stock has moved lately"}. They are not a forecast. Option gains are estimates for the close. Not financial advice.
       </p>
     </section>
   );
