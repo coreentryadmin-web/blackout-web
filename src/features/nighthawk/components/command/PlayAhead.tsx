@@ -24,6 +24,7 @@ const ink = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, M
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const money = (v: number) => (v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `$${Math.round(v / 1e3)}K`);
+const pctTo = (from: number, to: number) => `${to >= from ? "+" : "−"}${Math.abs((to / from - 1) * 100).toFixed(1)}%`;
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
 const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 const clock = (minutes: number) => {
@@ -601,6 +602,17 @@ function Future({ scene }: { scene: Scene }) {
   return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
+/** The company's own icon from our market data, in the radar's metal. Funds have none, so they get a light. */
+function Crest({ ticker, up }: { ticker: string; up: boolean | null }) {
+  const [bare, setBare] = useState<string | null>(null);
+  return (
+    <span className={`nhc-crest ${up == null ? "nhc-is-mixed" : up ? "nhc-is-bullish" : "nhc-is-bearish"}`} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions */}
+      {bare === ticker ? <i /> : <img key={ticker} src={`/api/market/nighthawk/icon?t=${ticker}`} alt="" onError={() => setBare(ticker)} />}
+    </span>
+  );
+}
+
 const leans = (bull: number | null) => (bull == null ? "No clear side" : bull >= 50 ? `${bull}% bullish` : `${100 - bull}% bearish`);
 
 /** Night Hawk's job in one screen: what it picked for the next session, and how far that day could go. */
@@ -701,11 +713,26 @@ export function PlayAhead({ radar, live }: { radar: RadarPayload | undefined; li
       <header>
         <div>
           <p>{play ? `Night Hawk's play for ${day}` : checking ? `Loading the play for ${day}` : `No play for ${day}`}</p>
-          <h2>
-            {n.ticker} {play ? <span className={play.up ? "nhc-up" : "nhc-dn"}>{play.up ? "up" : "down"}</span> : null}
-          </h2>
+          <div className="nhc-title">
+            <Crest ticker={n.ticker} up={play ? play.up : null} />
+            <h2 className={n.ticker.length > 4 ? "nhc-long" : undefined}>{n.ticker}</h2>
+            {play ? (
+              <div className={`nhc-way ${play.up ? "nhc-is-bullish" : "nhc-is-bearish"}`}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={play.up ? "M6 18 18 6M8.5 6H18v9.5" : "M6 6l12 12M18 8.5V18H8.5"} />
+                </svg>
+                <p>
+                  <b>{play.up ? "Up" : "Down"}</b>
+                  <span>
+                    {pctTo(n.base!, play.target)}<em> to target</em>
+                  </span>
+                </p>
+              </div>
+            ) : null}
+          </div>
         </div>
-        <div className="nhc-ah-facts">
+        {/* room for a play's facts, which are the longest, so a phone's page stays put too */}
+        <div className="nhc-ah-facts" style={{ ["--rows" as string]: plays.size ? 4 + (data.day === data.today && [...plays.values()].some((p) => p.now && p.paid) ? 1 : 0) : 3 }}>
           {list(main, "nhc-ah-main")}
           {list(rest, "nhc-ah-rest")}
         </div>
