@@ -114,10 +114,11 @@ export function MagRadar({
       cv.style.left = `${(Math.ceil(r.left * dpr) / dpr - r.left) / zoom}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
       const small = W < 560;
-      R = Math.min(W * (small ? 0.455 : 0.45), (H - 84) / 1.36);
+      R = Math.min(W * (small ? 0.455 : 0.45), (H - 84) / 1.45);
       S = Math.max(0.8, Math.min(1.25, R / 340));
       cx = W / 2;
-      cy = H / 2 - R * 0.08;
+      cy = H / 2 - R * 0.1;
+      rest = small ? 0.8 : 0.96;
     };
 
     // Moving in on a name: how far in, and how much the view has slid to hold it in the middle.
@@ -128,7 +129,9 @@ export function MagRadar({
     let held: Blip | null = null;
     let spin = 0.2;
     let yaw = 0.2;
-    let tilt = 0.98;
+    /** Phones look down on it more steeply, so the names have room. */
+    let rest = 0.96;
+    let tilt = 0.96;
     let aimX = 0;
     let aimY = 0;
     let lean = 0;
@@ -165,13 +168,47 @@ export function MagRadar({
     };
     const behind = (a: number) => (((ang - a) % TAU) + TAU) % TAU;
 
-    const DEEP = -0.07;
-    /** The base: a slab of black glass with a lit edge, three rings and the sweep. */
+    const DEEP = -0.075;
+    /** How much of the sweep's light is still on a point this far behind it: 1 at the hand, 0 after `far`. */
+    const wake = (a: number, far: number) => {
+      const d = behind(a) / far;
+      return d < 1 ? (1 - d) ** 2.4 : 0;
+    };
+    /** A ring of light that is hottest where the sweep has just been, and cools off behind it. */
+    const hotRing = (rr: number, h: number, parts: number, dim: number, thin: number, thick: number, from = ang, to = ang + TAU) => {
+      x.lineCap = "butt";
+      for (let i = 0; i < parts; i++) {
+        const a = from + ((to - from) * i) / parts;
+        // judged at its leading end, so nothing lights up ahead of the hand; solid color, so joins don't show
+        const w = wake(a + (to - from) / parts, 4.4);
+        const v = dim + w * (1 - dim);
+        x.strokeStyle = `rgb(${Math.round(255 * v)},${Math.round((30 + w ** 2 * 190) * v)},${Math.round((48 + w ** 2 * 175) * v)})`;
+        x.lineWidth = thin + w * (thick - thin);
+        x.beginPath();
+        polar(a, rr, h);
+        x.moveTo(ox, oy);
+        polar(a + ((to - from) / parts) * 0.5, rr, h);
+        x.lineTo(ox, oy);
+        polar(a + ((to - from) / parts) * 1.04, rr, h);
+        x.lineTo(ox, oy);
+        x.stroke();
+      }
+    };
+    // A fine weave in the glass that only shows while the sweep's light is on it.
+    const weave: { a: number; r: number }[] = [];
+    for (let j = 4; j <= 27; j++) {
+      const n = Math.round(j * 6);
+      for (let i = 0; i < n; i++) weave.push({ a: ((i + (j % 2) / 2) / n) * TAU, r: j / 29 });
+    }
+
+    /** The base: a slab of black glass with a strip of light in its side, lit by the sweep. */
     const base = () => {
       const Z = R * zoomed;
-      put(0, 0, DEEP * 2);
-      const under = x.createRadialGradient(0, 0, Z * 0.6, 0, 0, Z * 1.28);
-      under.addColorStop(0, `rgba(${HAWK},.34)`);
+      // light falling on what is under it, strongest on the side the sweep is on
+      polar(ang - 0.35, 0.45, DEEP * 2);
+      const under = x.createRadialGradient(0, 0, 0, 0, 0, Z * 1.12);
+      under.addColorStop(0, `rgba(${HAWK},.2)`);
+      under.addColorStop(0.5, `rgba(${HAWK},.075)`);
       under.addColorStop(1, `rgba(${HAWK},0)`);
       x.save();
       x.translate(ox, oy);
@@ -185,127 +222,140 @@ export function MagRadar({
       path(1, 0, front - Math.PI / 2 - 0.15, front + Math.PI / 2 + 0.15);
       path(1, DEEP, front + Math.PI / 2 + 0.15, front - Math.PI / 2 - 0.15, true);
       x.closePath();
-      polar(front, 1, 0);
-      const lip = oy;
-      polar(front, 1, DEEP);
-      const metal = x.createLinearGradient(0, lip - Z * 0.1, 0, oy);
-      metal.addColorStop(0, "#1a0a0c");
-      metal.addColorStop(0.55, "#330d13");
-      metal.addColorStop(0.72, "#0d0708");
-      metal.addColorStop(1, "#1f0a0d");
-      x.fillStyle = metal;
+      x.fillStyle = "#070506";
       x.fill();
-      // where light runs along the edge
       const run = x.createLinearGradient(cx + dx - Z, 0, cx + dx + Z, 0);
-      run.addColorStop(0.1, "rgba(255,190,192,0)");
-      run.addColorStop(0.28, "rgba(255,190,192,.26)");
-      run.addColorStop(0.4, "rgba(255,190,192,0)");
-      run.addColorStop(0.74, "rgba(255,130,135,0)");
-      run.addColorStop(0.82, "rgba(255,130,135,.14)");
-      run.addColorStop(0.9, "rgba(255,130,135,0)");
+      run.addColorStop(0.08, "rgba(255,225,228,0)");
+      run.addColorStop(0.24, "rgba(255,225,228,.16)");
+      run.addColorStop(0.36, "rgba(255,225,228,0)");
+      run.addColorStop(0.72, "rgba(255,225,228,0)");
+      run.addColorStop(0.83, "rgba(255,225,228,.09)");
+      run.addColorStop(0.92, "rgba(255,225,228,0)");
       x.fillStyle = run;
       x.fill();
-      x.lineWidth = 1.5 * S;
-      for (let i = 0; i < 90; i++) {
-        const a = (i / 90) * TAU;
-        const face = Math.sin(a + yaw);
-        if (face < 0.03) continue;
-        polar(a, 1, DEEP * 0.3);
-        x.strokeStyle = `rgba(${HAWK},${(0.15 + face * 0.45).toFixed(2)})`;
-        x.beginPath();
-        x.moveTo(ox, oy);
-        polar(a, 1, DEEP * 0.72);
-        x.lineTo(ox, oy);
-        x.stroke();
-      }
+      hotRing(1, DEEP * 0.56, 80, 0.3, 2.2 * S, 4.6 * S, front - Math.PI / 2, front + Math.PI / 2);
       path(1, DEEP, front - Math.PI / 2, front + Math.PI / 2);
-      x.strokeStyle = `rgba(${HAWK},.55)`;
-      x.lineWidth = 1.2 * S;
+      x.strokeStyle = "rgba(255,210,214,.22)";
+      x.lineWidth = 1;
       x.stroke();
 
-      // the top
+      // the top: black glass, catching a little light along the far side
       path(1, 0);
-      x.fillStyle = "#09090b";
+      x.fillStyle = "#050507";
       x.fill();
-      put(0, 0, 0);
-      const glow = x.createRadialGradient(ox, oy, 0, ox, oy, Z);
-      glow.addColorStop(0, `rgba(${HAWK},.13)`);
-      glow.addColorStop(0.75, `rgba(${HAWK},.03)`);
-      glow.addColorStop(1, `rgba(${HAWK},.1)`);
-      x.fillStyle = glow;
-      x.fill();
-      // a soft reflection across the glass
-      const shine = x.createLinearGradient(ox - Z * 0.8, oy - Z * 0.5, ox + Z * 0.5, oy + Z * 0.5);
-      shine.addColorStop(0, "rgba(255,255,255,.075)");
-      shine.addColorStop(0.4, "rgba(255,255,255,.015)");
-      shine.addColorStop(0.62, "rgba(255,255,255,.03)");
-      shine.addColorStop(0.64, "rgba(255,255,255,0)");
+      polar(front + Math.PI, 1);
+      const far = oy;
+      polar(front, 1);
+      const shine = x.createLinearGradient(0, far, 0, oy);
+      shine.addColorStop(0, "rgba(255,235,238,.115)");
+      shine.addColorStop(0.32, "rgba(255,235,238,.02)");
+      shine.addColorStop(1, "rgba(255,235,238,0)");
       x.fillStyle = shine;
-      path(1, 0);
       x.fill();
-      // fine etching: thin rings, and a graduated band near the edge
-      for (let i = 2; i < 19; i++) ring(i / 20, 0, `rgba(${HAWK},.055)`, 1);
-      for (const q of [0.34, 0.56, 0.78]) ring(q, 0, `rgba(${HAWK},.3)`, 1);
-      for (let i = 0; i < 180; i++) {
-        const a = (i / 180) * TAU;
-        const lit = Math.max(0, 1 - behind(a) / 1.1) ** 2;
-        const big = i % 15 === 0;
-        polar(a, big ? 0.925 : i % 5 === 0 ? 0.945 : 0.957);
-        x.strokeStyle = `rgba(255,${Math.round(60 + lit * 140)},${Math.round(72 + lit * 130)},${Math.min(1, (big ? 0.55 : 0.2) + lit * 0.7).toFixed(2)})`;
-        x.lineWidth = big ? 1.6 * S : 1;
-        x.beginPath();
-        x.moveTo(ox, oy);
-        polar(a, 0.972);
-        x.lineTo(ox, oy);
-        x.stroke();
-      }
-      ring(0.975, 0, `rgba(${HAWK},.35)`, 1);
 
-      // the sweep, with its light trailing off behind it
-      polar(ang, 1);
-      const hx = ox;
-      const hy = oy;
-      put(0, 0, 0);
-      const at = Math.atan2((hy - oy) / ct1, hx - ox);
-      x.save();
-      path(1, 0);
-      x.clip();
-      put(0, 0, 0);
-      x.translate(ox, oy);
-      x.scale(1, ct1);
-      const trail = x.createConicGradient(at, 0, 0);
-      trail.addColorStop(0, `rgba(${HAWK},0)`);
-      trail.addColorStop(0.7, `rgba(${HAWK},0)`);
-      trail.addColorStop(0.88, `rgba(${HAWK},.14)`);
-      trail.addColorStop(0.9995, `rgba(${HAWK},.56)`);
-      trail.addColorStop(1, `rgba(${HAWK},0)`);
-      x.fillStyle = trail;
-      x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
-      x.restore();
-      x.shadowColor = `rgb(${HAWK})`;
-      x.shadowBlur = 18 * S;
-      ring(1, 0, `rgb(${HAWK})`, 2.4 * S);
+      // the sweep
       polar(ang, 1);
       const ex = ox;
       const ey = oy;
       put(0, 0, 0);
-      const hand = x.createLinearGradient(ox, oy, ex, ey);
-      hand.addColorStop(0, `rgba(${HAWK},.2)`);
-      hand.addColorStop(1, "rgb(255,218,220)");
+      const mx = ox;
+      const my = oy;
+      const at = Math.atan2((ey - my) / ct1, ex - mx);
+      x.save();
+      path(0.985, 0);
+      x.clip();
+      x.translate(mx, my);
+      x.scale(1, ct1);
+      const trail = x.createConicGradient(at, 0, 0);
+      trail.addColorStop(0, `rgba(${HAWK},0)`);
+      trail.addColorStop(0.58, `rgba(${HAWK},0)`);
+      for (let i = 1; i <= 10; i++) trail.addColorStop(0.58 + (0.4195 * i) / 10, `rgba(${HAWK},${(0.58 * (1 - near * 0.62) * (i / 10) ** 3).toFixed(3)})`);
+      trail.addColorStop(1, `rgba(${HAWK},0)`);
+      x.fillStyle = trail;
+      x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+      x.restore();
+
+      for (const p of weave) {
+        const w = wake(p.a, 1.7);
+        if (w < 0.03) continue;
+        polar(p.a, p.r);
+        x.fillStyle = `rgba(255,${Math.round(120 + w * 110)},${Math.round(130 + w * 100)},${(w * 0.75).toFixed(2)})`;
+        const q = (0.8 + w * 0.9) * S;
+        x.fillRect(ox - q / 2, oy - q / 2, q, q);
+      }
+      for (const q of [0.34, 0.56, 0.78]) hotRing(q, 0, 72, 0.15, 1, 1.5 * S);
+      for (let i = 0; i < 180; i++) {
+        const a = (i / 180) * TAU;
+        const w = wake(a, 1.8);
+        const big = i % 15 === 0;
+        polar(a, big ? 0.925 : 0.95);
+        x.strokeStyle = `rgba(255,${Math.round(90 + w * 130)},${Math.round(100 + w * 120)},${Math.min(1, (big ? 0.5 : 0.14) + w * 0.8).toFixed(2)})`;
+        x.lineWidth = big ? 1.5 * S : 1;
+        x.beginPath();
+        x.moveTo(ox, oy);
+        polar(a, 0.97);
+        x.lineTo(ox, oy);
+        x.stroke();
+      }
+      hotRing(1, 0, 150, 0.42, 1.6 * S, 3.6 * S);
+
+      const hand = x.createLinearGradient(mx, my, ex, ey);
+      hand.addColorStop(0, `rgba(${HAWK},.15)`);
+      hand.addColorStop(0.6, "rgba(255,120,130,.9)");
+      hand.addColorStop(1, "rgb(255,244,245)");
       x.strokeStyle = hand;
-      x.lineWidth = 2.2 * S;
+      x.lineWidth = 2 * S;
       x.beginPath();
-      x.moveTo(ox, oy);
+      x.moveTo(mx, my);
       x.lineTo(ex, ey);
       x.stroke();
-      // a small light in the middle
-      put(0, 0, 0);
-      x.fillStyle = `rgb(${HAWK})`;
+      // the middle
+      x.fillStyle = "#050507";
+      x.strokeStyle = `rgba(${HAWK},.95)`;
+      x.lineWidth = 1.5 * S;
       x.beginPath();
-      x.ellipse(ox, oy, 7 * S, 7 * S * ct1, 0, 0, TAU);
+      x.ellipse(mx, my, Z * 0.045, Z * 0.045 * ct1, 0, 0, TAU);
       x.fill();
-      x.shadowBlur = 0;
+      x.stroke();
+      x.fillStyle = "#fff";
+      x.beginPath();
+      x.ellipse(mx, my, 2.8 * S, 2.8 * S * ct1, 0, 0, TAU);
+      x.fill();
       x.lineWidth = 1;
+    };
+
+    /** Real glow: the bright parts of the picture, shrunk until they blur, laid back over it. */
+    const soft = document.createElement("canvas");
+    const softer = document.createElement("canvas");
+    const sg = soft.getContext("2d");
+    const sg2 = softer.getContext("2d");
+    const bloom = () => {
+      if (!sg || !sg2) return;
+      const w = Math.max(2, Math.ceil(cv.width / 5));
+      const h = Math.max(2, Math.ceil(cv.height / 5));
+      if (soft.width !== w || soft.height !== h) {
+        soft.width = w;
+        soft.height = h;
+        softer.width = Math.ceil(w / 4);
+        softer.height = Math.ceil(h / 4);
+      }
+      sg.globalCompositeOperation = "copy";
+      sg.drawImage(cv, 0, 0, w, h);
+      // squaring the picture keeps what is bright and drops the rest
+      sg.globalCompositeOperation = "multiply";
+      sg.drawImage(soft, 0, 0);
+      sg2.globalCompositeOperation = "copy";
+      sg2.drawImage(soft, 0, 0, softer.width, softer.height);
+      x.save();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalCompositeOperation = "lighter";
+      x.imageSmoothingEnabled = true;
+      x.imageSmoothingQuality = "high";
+      x.globalAlpha = 0.55;
+      x.drawImage(soft, 0, 0, cv.width, cv.height);
+      x.globalAlpha = 0.7;
+      x.drawImage(softer, 0, 0, cv.width, cv.height);
+      x.restore();
     };
 
     const motes = Array.from({ length: 46 }, () => ({ a: Math.random() * TAU, r: Math.sqrt(Math.random()) * 0.97, h: Math.random() * 0.42, v: 0.02 + Math.random() * 0.045, s: 0.8 + Math.random() * 1.1 }));
@@ -382,7 +432,7 @@ export function MagRadar({
         spin += (off - Math.PI) * ease;
       }
       lean += (aimX * 0.22 * (1 - near) - lean) * 0.06;
-      tilt += (0.98 + aimY * 0.08 - tilt) * 0.06;
+      tilt += (rest + aimY * 0.08 - tilt) * 0.06;
       yaw = spin + lean;
       sy = Math.sin(yaw);
       cyw = Math.cos(yaw);
@@ -457,77 +507,80 @@ export function MagRadar({
       const name = Math.round((small ? 15 : 20) * S);
       const sub = Math.round((small ? 12 : 14.5) * S);
       x.textAlign = "center";
+      const labels: { b: Blip; c: string; px: number; py: number; size: number; isLive: boolean; dim: number }[] = [];
       for (const b of order) {
         const mine = b === held;
         x.globalAlpha = mine ? 1 : 1 - near * 0.82;
         const isLive = st.live.has(b.t.ticker);
-        const bull = b.t.bull_pct;
         const c = isLive ? LIVE : tone(b.t.bias);
         const pulse = reduce ? 0 : (Math.sin(b.beat) + 1) / 2;
         const hot = Math.max(b.lit, b.fire);
         polar(b.ang, b.r);
         const size = (7 + b.t.heat * 7) * S * (1 + pulse * 0.06 + hot * 0.18) * (mine ? 1 + near * 0.35 : 1);
         st.spots.push({ ticker: b.t.ticker, x: ox, y: oy - size });
-        const pool = size * (4.2 + pulse * 0.4 + hot * 1.6);
+        const Z = R * zoomed;
+        const pool = Z * (0.1 + b.t.heat * 0.05) * (1 + pulse * 0.08 + hot * 0.45);
         x.save();
         x.translate(ox, oy);
         x.scale(1, ct1);
+        x.globalCompositeOperation = "lighter";
         const g = x.createRadialGradient(0, 0, 0, 0, 0, pool);
-        g.addColorStop(0, `rgba(${c},${(0.5 + hot * 0.4).toFixed(2)})`);
+        g.addColorStop(0, `rgba(${c},${(0.42 + hot * 0.4).toFixed(2)})`);
+        g.addColorStop(0.35, `rgba(${c},${(0.13 + hot * 0.16).toFixed(2)})`);
         g.addColorStop(1, `rgba(${c},0)`);
         x.fillStyle = g;
         x.beginPath();
         x.arc(0, 0, pool, 0, TAU);
         x.fill();
-        if (isLive) {
-          x.strokeStyle = `rgb(${LIVE})`;
-          x.lineWidth = 2.4 * S;
-          x.beginPath();
-          x.arc(0, 0, size * 2.3 + pulse * 3 * S, 0, TAU);
-          x.stroke();
-        }
-        x.restore();
-        // its reflection in the glass, then the light itself floating just above
-        const fy = oy;
-        const up = fy - size * 0.75;
-        const mirror = x.createRadialGradient(ox, fy + size * 0.95, 0, ox, fy + size * 0.95, size * 1.1);
-        mirror.addColorStop(0, `rgba(${c},.5)`);
-        mirror.addColorStop(1, `rgba(${c},0)`);
-        x.fillStyle = mirror;
+        x.globalCompositeOperation = "source-over";
+        x.strokeStyle = `rgba(${c},${isLive ? 1 : 0.5 + hot * 0.5})`;
+        x.lineWidth = (isLive ? 2.4 : 1.2) * S;
         x.beginPath();
-        x.ellipse(ox, fy + size * 0.95, size * 0.95, size * 0.7, 0, 0, TAU);
-        x.fill();
-        oy = up;
-        x.shadowColor = `rgb(${c})`;
-        x.shadowBlur = (14 + hot * 18) * S;
-        const ball = x.createRadialGradient(ox - size * 0.32, oy - size * 0.38, 0, ox, oy, size);
-        ball.addColorStop(0, "#fff");
-        ball.addColorStop(0.28, `rgba(${c.split(",").map((v) => Math.round(+v + (255 - +v) * 0.45)).join(",")},1)`);
-        ball.addColorStop(0.7, `rgb(${c})`);
-        ball.addColorStop(1, `rgb(${c.split(",").map((v) => Math.round(+v * 0.45)).join(",")})`);
-        x.fillStyle = ball;
-        x.beginPath();
-        x.arc(ox, oy, size, 0, TAU);
-        x.fill();
-        x.shadowBlur = 0;
-        // a thin bounce of red from the base
-        x.strokeStyle = `rgba(255,140,145,.55)`;
-        x.lineWidth = Math.max(1, size * 0.09);
-        x.beginPath();
-        x.arc(ox, oy, size * 0.9, Math.PI * 0.2, Math.PI * 0.8);
+        x.arc(0, 0, size * 2 + (isLive ? pulse * 3 * S : 0), 0, TAU);
         x.stroke();
+        x.restore();
+        // the light itself, floating just above its ring, with a streak of it in the glass below
+        const fy = oy;
+        const streak = x.createLinearGradient(0, fy, 0, fy + size * 3.2);
+        streak.addColorStop(0, `rgba(${c},.5)`);
+        streak.addColorStop(1, `rgba(${c},0)`);
+        x.fillStyle = streak;
+        x.beginPath();
+        x.ellipse(ox, fy + size * 1.5, size * 0.42, size * 1.7, 0, 0, TAU);
+        x.fill();
+        oy = fy - size * 0.7;
+        const aura = x.createRadialGradient(ox, oy, 0, ox, oy, size * 1.9);
+        aura.addColorStop(0, `rgba(${c},1)`);
+        aura.addColorStop(0.42, `rgba(${c},.85)`);
+        aura.addColorStop(0.55, `rgba(${c},.32)`);
+        aura.addColorStop(1, `rgba(${c},0)`);
+        x.fillStyle = aura;
+        x.beginPath();
+        x.arc(ox, oy, size * 1.9, 0, TAU);
+        x.fill();
+        x.fillStyle = "#fff";
+        x.beginPath();
+        x.arc(ox, oy, size * 0.48, 0, TAU);
+        x.fill();
+        labels.push({ b, c, px: ox, py: oy, size, isLive, dim: x.globalAlpha });
+      }
+      x.globalAlpha = 1;
+      bloom();
 
+      for (const { b, c, px, py, size, isLive, dim } of labels) {
+        x.globalAlpha = dim;
+        const bull = b.t.bull_pct;
         const words = isLive ? "Play live" : bull == null ? "Quiet" : b.t.bias === "bull" ? `${bull}% ${small ? "bull" : "bullish"}` : b.t.bias === "bear" ? `${100 - bull}% ${small ? "bear" : "bearish"}` : "Mixed";
-        const y = oy - size - sub - 9 * S;
+        const y = py - size - sub - 9 * S;
         x.shadowColor = "#050506";
         x.shadowBlur = 8 * S;
         for (let twice = 0; twice < 2; twice++) {
           x.font = `800 ${name}px ${sans}`;
           x.fillStyle = "#fff";
-          x.fillText(b.t.ticker, ox, y);
+          x.fillText(b.t.ticker, px, y);
           x.font = `600 ${sub}px ${sans}`;
           x.fillStyle = `rgb(${c})`;
-          x.fillText(words, ox, y + sub + 3 * S);
+          x.fillText(words, px, y + sub + 3 * S);
         }
         x.shadowBlur = 0;
       }

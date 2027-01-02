@@ -60,7 +60,7 @@
 .ntp-card__warn{margin:0 0 10px;padding:8px 11px;border-radius:9px;border:1px solid rgba(255,184,77,.45);background:rgba(255,184,77,.12);color:#ffe2b8;font-size:13px;line-height:1.5}
 
 /* the radar */
-.nhc .nhc-rwrap{aspect-ratio:auto;max-height:none;min-height:0;height:auto;background:#08080a;overflow:hidden}
+.nhc .nhc-rwrap{aspect-ratio:auto;max-height:none;min-height:0;height:auto;background:#030304;overflow:hidden}
 .nhc .nhc-scope{position:relative;height:clamp(460px,40vw,640px)}
 .nhc .nhc-radar{inset:auto;top:0;left:0;cursor:pointer}
 .nhc .nhc-picks{position:absolute;top:10px;left:10px;display:flex;gap:6px;opacity:0;pointer-events:none}
@@ -90,5 +90,5 @@
 @media (min-width:6000px){.nhc{zoom:2.35}}
 @media (max-width:1900px){.nhc .nhc-radarbox{grid-template-columns:minmax(0,1fr)}.nhc .nhc-sigs{border-left:0;border-top:1px solid var(--line)}.nhc .nhc-feed{max-height:300px}}
 @media (min-width:1101px) and (max-width:1900px){.nhc .nhc-mag{grid-template-columns:1fr 1fr}.nhc .nhc-feed{display:grid;grid-template-columns:1fr 1fr;max-height:216px;align-content:start}}
-@media (max-width:760px){.nhc .nhc-scope{height:330px}.nhc .nhc-feed{max-height:260px}.nhc .nhc-ph .nhc-pill,.nhc .nhc-ph b{white-space:nowrap}}
+@media (max-width:760px){.nhc .nhc-scope{height:372px}.nhc .nhc-feed{max-height:260px}.nhc .nhc-ph .nhc-pill,.nhc .nhc-ph b{white-space:nowrap}}
 @media (max-width:760px){.nhc .nhc-name{position:relative;left:auto;top:auto;width:auto;margin:12px}.nhc .nhc-name dl{grid-template-columns:1fr 1fr}.nhc .nhc-radarbox{min-width:0}}
