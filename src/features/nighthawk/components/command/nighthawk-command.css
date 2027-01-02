@@ -85,9 +85,6 @@
 .nhc .nhc-sig .nhc-flat{background:#cbd5e1;color:#14161a}
 /* very wide screens: fill them, and keep them readable */
 @media (min-width:2000px){.nhc .nhc-scope{height:700px}.nhc .nhc-feed{max-height:650px}}
-@media (min-width:3000px){.nhc{zoom:1.25}}
-@media (min-width:4000px){.nhc{zoom:1.5}}
-@media (min-width:6000px){.nhc{zoom:2.35}}
 @media (max-width:760px){.nhc .nhc-scope{height:372px}.nhc .nhc-feed{max-height:260px}.nhc .nhc-ph .nhc-pill,.nhc .nhc-ph b{white-space:nowrap}}
 @media (max-width:760px){.nhc .nhc-name{position:relative;left:auto;top:auto;width:auto;margin:12px}.nhc .nhc-name dl{grid-template-columns:1fr 1fr}.nhc .nhc-radarbox{min-width:0}}
 .nhc .nhc-legend{font-family:inherit;letter-spacing:0;text-transform:none;font-size:12.5px;color:#9aa0ac}
@@ -202,7 +199,8 @@
 
 /* a bigger radar, up into the room above it */
 @media (min-width:761px){.nhc .nhc-ah-stage{height:clamp(450px,37vw,660px);margin-top:-6px}.nhc .nhc-ah-stage .nhc-scope{width:min(50%,1080px);height:100%}}
-@media (min-width:2000px){.nhc .nhc-ah-stage{height:730px;margin-top:-34px}}
+@media (min-width:2000px){/* short enough that the gauges under it show without scrolling */
+.nhc .nhc-ah-stage{height:clamp(540px,calc(100vh - 650px),730px);margin-top:-34px}}
 
 /* the day in one line */
 .nhc .nhc-line{display:flex;flex-wrap:wrap;gap:6px 34px;margin:0 0 20px;padding:0 6px;font-size:15px}.nhc .nhc-line div{display:flex;gap:8px}.nhc .nhc-line dt{color:var(--mut)}.nhc .nhc-line dd{margin:0;font-weight:600}

@@ -156,7 +156,7 @@ function Future({ scene }: { scene: Scene }) {
         layers[i].height = Math.max(1, Math.round((H * D) / k));
       }
       small = W < 720;
-      S = W > 3400 ? 1.55 : W > 2100 ? 1.25 : 1;
+      S = W > 2100 ? 1.25 : 1;
       const base = n.base;
       const sd = ((n.move_pct ?? 0) / 100) * base;
       from = small ? null : live.current.at;
