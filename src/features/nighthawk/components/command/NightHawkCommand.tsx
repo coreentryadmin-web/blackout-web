@@ -9,11 +9,7 @@ import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
 import { MagRadar } from "./MagRadar";
-import { LockReadout } from "./LockReadout";
-import { fetchNightHawkEdition } from "@/lib/api";
-import { editionRefreshMs } from "@/features/nighthawk/lib/edition-status";
 import { marketClock } from "@/features/nighthawk/lib/market-clock";
-import type { NightHawkEdition } from "@/features/nighthawk/lib/types";
 import "./nighthawk-command.css";
 
 const getJson = <T,>(url: string) => fetch(url, { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()) as Promise<T>;
@@ -274,8 +270,6 @@ export function NightHawkCommand() {
     refreshInterval: (d) => (d?.session?.heat?.state === "CLOSED" ? 60_000 : 10_000),
   });
   const { data: radar } = useSWR<RadarPayload>("/api/market/nighthawk/radar", getJson, { refreshInterval: 10_000 });
-  const { data: edition } = useSWR<NightHawkEdition>("nighthawk-edition", () => fetchNightHawkEdition(), { refreshInterval: editionRefreshMs });
-  const [chosen, setChosen] = useState<string | null>(null);
   const sessionLive = Boolean(board && board.available !== false && board.session?.heat?.state !== "CLOSED");
   const live = useZeroDteLiveMarks(sessionLive);
   const [picked, setTab] = useState<Tab | null>(null);
@@ -312,12 +306,6 @@ export function NightHawkCommand() {
   const avg = closed.length ? closed.reduce((s, r) => s + (rowPnl(r) ?? 0), 0) / closed.length : null;
   const best = rows.reduce<PlayRow | null>((b, r) => ((rowPnl(r) ?? -Infinity) > (b ? rowPnl(b) ?? -Infinity : -Infinity) ? r : b), null);
   const liveTickers = new Set(rows.filter((r) => LIVE.has(r.status)).map((r) => (r.ticker === "SPXW" ? "SPX" : r.ticker)));
-  // Locked until you choose: a live play, then the evening's play, then whoever the money is hitting hardest.
-  const names = radar?.tickers ?? [];
-  const evening = (edition?.available ? (edition.plays ?? []) : []).filter((p) => !p.pulled);
-  const busiest = names.reduce<RadarTicker | null>((b, t) => (t.heat > (b?.heat ?? 0) ? t : b), null);
-  const lockOn = names.find((t) => t.ticker === chosen) ?? names.find((t) => liveTickers.has(t.ticker)) ?? names.find((t) => evening.some((p) => p.ticker === t.ticker)) ?? busiest;
-  const editionDay = edition?.served_for ?? edition?.edition_for ?? null;
   const spx = radar?.tickers.find((t) => t.ticker === "SPX");
   const heat = board?.session?.heat?.state ?? null;
 
@@ -416,21 +404,14 @@ export function NightHawkCommand() {
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
             <b>MAG 7 RADAR</b>
-            <span>· farther out means more money. Tap a name to lock on.</span>
+            <span>· live flow sweep</span>
             <div className="nhc-r">
               <span className="nhc-pill nhc-on">MAG 7 + SPX</span>
             </div>
           </div>
           <div className="nhc-radarbox">
             <div className="nhc-rwrap">
-              <MagRadar tickers={names} live={liveTickers} latest={radar?.signals[0] ?? null} locked={lockOn?.ticker ?? null} onLock={setChosen} />
-              {lockOn ? (
-                <LockReadout
-                  t={lockOn}
-                  play={evening.find((p) => p.ticker === lockOn.ticker) ?? null}
-                  day={editionDay ? new Date(`${editionDay}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : ""}
-                />
-              ) : null}
+              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} />
               <div className="nhc-legend nhc-mono">
                 <span>
                   <i style={{ background: "#34d399" }} />
