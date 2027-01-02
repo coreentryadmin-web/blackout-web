@@ -47,10 +47,12 @@ function AlertRow({ a }: { a: RunnerAlertView }) {
         <i style={{ width: `${(prog * 100).toFixed(1)}%` }} />
         <span className="nhc-mono">
           Peak {money(a.peak_price)}
-          {a.peak_multiple != null ? ` · ${a.peak_multiple.toFixed(1)}x` : ""}
         </span>
       </div>
-      <em className="nhc-rh-st nhc-mono">{s.label}</em>
+      <div className="nhc-rh-x">
+        <b>{a.peak_multiple != null ? `${a.peak_multiple.toFixed(1)}x` : "—"}</b>
+        <span className="nhc-rh-st">{s.label}</span>
+      </div>
     </div>
   );
 }

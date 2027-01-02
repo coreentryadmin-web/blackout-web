@@ -134,7 +134,8 @@ function Future({ scene }: { scene: Scene }) {
     let X1 = 0;
     let Y = (v: number) => v;
     let threads: Thread[] = [];
-    let grow = still ? 1 : 0;
+    // the first time, the radar wakes before its day opens
+    let grow = still ? 1 : -0.8;
     let t = 0;
     let hand: number | null = null;
     let raf = 0;
@@ -451,12 +452,15 @@ function Future({ scene }: { scene: Scene }) {
       }
 
       // what has really happened so far
-      const last = n.day.at(-1);
+      // it draws itself on as the day opens
+      const reached = X0 + (X1 - X0) * open;
+      const past = open >= 1 ? n.day : n.day.filter(([m]) => at(when(m)) <= reached);
+      const last = past.at(-1);
       if (last) {
         for (const [w, c] of [[9, "rgba(12,12,15,.7)"], [2.6, "#fff"]] as [number, string][]) {
           x.beginPath();
           x.moveTo(X0, y0);
-          for (const [m, price] of n.day) x.lineTo(at(when(m)), Y(price));
+          for (const [m, price] of past) x.lineTo(at(when(m)), Y(price));
           x.strokeStyle = c;
           x.lineWidth = w;
           x.lineJoin = "round";
@@ -540,7 +544,7 @@ function Future({ scene }: { scene: Scene }) {
 
     redo.current = (fresh) => {
       // wait for the base to turn before the day opens
-      if (fresh && !still) grow = live.current.at ? -0.4 : 0;
+      if (fresh && !still && t > 0) grow = live.current.at ? -0.4 : 0;
       build();
       draw();
     };
@@ -552,7 +556,8 @@ function Future({ scene }: { scene: Scene }) {
       const dt = Math.min(0.05, (ms - was) / 1000);
       was = ms;
       t += dt;
-      grow = Math.min(1, grow + dt / 1.8);
+      // hold for the radar's names, but not for long
+      if (small || live.current.at || t > 4) grow = Math.min(1, grow + dt / 1.8);
       draw();
       raf = seen ? requestAnimationFrame(loop) : 0;
     };
