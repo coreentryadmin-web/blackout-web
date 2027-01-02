@@ -15,7 +15,7 @@ type Blip = { t: RadarTicker; ang: number; r: number; lit: number; fire: number;
 const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `$${Math.round(n / 1e3)}K`);
 type Ripple = { ang: number; r: number; k: number; c: string };
 
-const reach = (heat: number) => 0.52 + heat * 0.36;
+const reach = (heat: number) => 0.46 + heat * 0.3;
 const tone = (b: RadarTicker["bias"]) => (b === "bull" ? UP : b === "bear" ? DN : NEUTRAL);
 
 /**
@@ -168,7 +168,9 @@ export function MagRadar({
     };
     const behind = (a: number) => (((ang - a) % TAU) + TAU) % TAU;
 
-    const DEEP = -0.075;
+    const DEEP = -0.12;
+    /** Where the metal edge stops and the glass starts. */
+    const LIP = 0.925;
     /** How much of the sweep's light is still on a point this far behind it: 1 at the hand, 0 after `far`. */
     const wake = (a: number, far: number) => {
       const d = behind(a) / far;
@@ -180,7 +182,7 @@ export function MagRadar({
       for (let i = 0; i < parts; i++) {
         const a = from + ((to - from) * i) / parts;
         // judged at its leading end, so nothing lights up ahead of the hand; solid color, so joins don't show
-        const w = wake(a + (to - from) / parts, 3.6);
+        const w = wake(a + (to - from) / parts - 0.001, 3.6);
         // from a quiet grey to red, only a little lighter at the hand
         const grey = 255 * dim;
         const m = Math.min(1, w * 1.7);
@@ -196,118 +198,231 @@ export function MagRadar({
         x.stroke();
       }
     };
-    /** The base: a slab of black glass with a strip of light in its side, lit by the sweep. */
+    /** Paint laid flat on the base, in units where the base's middle is 0,0 and its edge is about R away. */
+    const flat = (mx: number, my: number, go: () => void) => {
+      x.save();
+      x.translate(mx, my);
+      x.scale(1, ct1);
+      go();
+      x.restore();
+    };
+    const band = (outer: number, inner: number) => {
+      path(outer, 0);
+      x.closePath();
+      for (let i = 140; i >= 0; i--) {
+        polar((i / 140) * TAU, inner);
+        if (i === 140) x.moveTo(ox, oy);
+        else x.lineTo(ox, oy);
+      }
+      x.closePath();
+    };
+    /** The base: brushed dark metal round a black glass face, lit from the upper left and by the sweep. */
     const base = () => {
       const Z = R;
-      // light falling on what is under it, strongest on the side the sweep is on
-      polar(ang - 0.35, 0.45, DEEP * 2);
-      const under = x.createRadialGradient(0, 0, 0, 0, 0, Z * 1.12);
-      under.addColorStop(0, `rgba(${HAWK},.1)`);
-      under.addColorStop(0.5, `rgba(${HAWK},.035)`);
-      under.addColorStop(1, `rgba(${HAWK},0)`);
-      x.save();
-      x.translate(ox, oy);
-      x.scale(1, ct1);
-      x.fillStyle = under;
-      x.fillRect(-Z * 1.3, -Z * 1.3, Z * 2.6, Z * 2.6);
-      x.restore();
-
-      // the side facing us
-      const front = Math.PI / 2 - yaw;
-      path(1, 0, front - Math.PI / 2 - 0.15, front + Math.PI / 2 + 0.15);
-      path(1, DEEP, front + Math.PI / 2 + 0.15, front - Math.PI / 2 - 0.15, true);
-      x.closePath();
-      x.fillStyle = "#0c0c0f";
-      x.fill();
-      const run = x.createLinearGradient(cx - Z, 0, cx + Z, 0);
-      run.addColorStop(0.08, "rgba(255,225,228,0)");
-      run.addColorStop(0.24, "rgba(255,225,228,.16)");
-      run.addColorStop(0.36, "rgba(255,225,228,0)");
-      run.addColorStop(0.72, "rgba(255,225,228,0)");
-      run.addColorStop(0.83, "rgba(255,225,228,.09)");
-      run.addColorStop(0.92, "rgba(255,225,228,0)");
-      x.fillStyle = run;
-      x.fill();
-      hotRing(1, DEEP * 0.5, 80, 0.13, 1, 1.6 * S, front - Math.PI / 2, front + Math.PI / 2);
-      path(1, DEEP, front - Math.PI / 2, front + Math.PI / 2);
-      x.strokeStyle = "rgba(255,255,255,.16)";
-      x.lineWidth = 1;
-      x.stroke();
-
-      // the top: black glass, catching a little light along the far side
-      path(1, 0);
-      x.fillStyle = "#08080b";
-      x.fill();
-      polar(front + Math.PI, 1);
-      const far = oy;
-      polar(front, 1);
-      const shine = x.createLinearGradient(0, far, 0, oy);
-      shine.addColorStop(0, "rgba(255,235,238,.115)");
-      shine.addColorStop(0.32, "rgba(255,235,238,.02)");
-      shine.addColorStop(1, "rgba(255,235,238,0)");
-      x.fillStyle = shine;
-      x.fill();
-
-      // the sweep
-      polar(ang, 1);
-      const ex = ox;
-      const ey = oy;
       put(0, 0, 0);
       const mx = ox;
       const my = oy;
+      polar(ang, LIP);
+      const ex = ox;
+      const ey = oy;
       const at = Math.atan2((ey - my) / ct1, ex - mx);
-      x.save();
-      path(0.985, 0);
-      x.clip();
-      x.translate(mx, my);
-      x.scale(1, ct1);
-      const trail = x.createConicGradient(at, 0, 0);
-      trail.addColorStop(0, `rgba(${HAWK},0)`);
-      trail.addColorStop(0.58, `rgba(${HAWK},0)`);
-      for (let i = 1; i <= 10; i++) trail.addColorStop(0.58 + (0.4195 * i) / 10, `rgba(${HAWK},${(0.4 * (i / 10) ** 2.4).toFixed(3)})`);
-      trail.addColorStop(1, `rgba(${HAWK},0)`);
-      x.fillStyle = trail;
-      x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
-      x.restore();
 
-      for (const q of [0.34, 0.56, 0.78]) hotRing(q, 0, 72, 0.115, 1, 1.1 * S);
-      for (let i = 0; i < 180; i++) {
-        const a = (i / 180) * TAU + drift;
-        const w = wake(a, 1.8);
-        const big = i % 15 === 0;
-        polar(a, big ? 0.925 : 0.95);
-        x.strokeStyle = `rgba(255,${Math.round(255 - w * 110)},${Math.round(255 - w * 100)},${Math.min(1, (big ? 0.42 : 0.13) + w * 0.5).toFixed(2)})`;
+      // what it stands on: its own shadow, and a little of the sweep's light
+      put(0, 0, DEEP * 1.6);
+      flat(ox, oy, () => {
+        const g = x.createRadialGradient(0, 0, Z * 0.8, 0, 0, Z * 1.13);
+        g.addColorStop(0, "rgba(0,0,0,.85)");
+        g.addColorStop(0.6, "rgba(0,0,0,.4)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        x.fillStyle = g;
+        x.fillRect(-Z * 1.4, -Z * 1.4, Z * 2.8, Z * 2.8);
+        const px = Math.cos(at - 0.3) * Z * 0.55;
+        const py = Math.sin(at - 0.3) * Z * 0.55;
+        const u = x.createRadialGradient(px, py, 0, px, py, Z * 0.6);
+        u.addColorStop(0, `rgba(${HAWK},.13)`);
+        u.addColorStop(1, `rgba(${HAWK},0)`);
+        x.fillStyle = u;
+        x.fillRect(-Z * 1.5, -Z * 1.5, Z * 3, Z * 3);
+      });
+
+      // the side: turned metal, with one thin strip of light let into it
+      const front = Math.PI / 2 - yaw;
+      path(1, 0, front - Math.PI / 2 - 0.2, front + Math.PI / 2 + 0.2);
+      path(1, DEEP, front + Math.PI / 2 + 0.2, front - Math.PI / 2 - 0.2, true);
+      x.closePath();
+      const wall = x.createLinearGradient(cx - Z * 1.05, 0, cx + Z * 1.05, 0);
+      for (const [q, c] of [[0, "#0b0b0d"], [0.1, "#2b2c32"], [0.2, "#5b5d66"], [0.3, "#26272c"], [0.5, "#111114"], [0.7, "#17181b"], [0.82, "#33353b"], [0.92, "#15161a"], [1, "#08080a"]] as [number, string][]) wall.addColorStop(q, c);
+      x.fillStyle = wall;
+      x.fill();
+      polar(front, 1, 0);
+      const t0 = oy;
+      polar(front, 1, DEEP);
+      const fall = x.createLinearGradient(0, t0 - Z * 0.1, 0, oy);
+      fall.addColorStop(0, "rgba(0,0,0,0)");
+      fall.addColorStop(1, "rgba(0,0,0,.62)");
+      x.fillStyle = fall;
+      x.fill();
+      path(1, DEEP * 0.56, front - Math.PI / 2, front + Math.PI / 2);
+      x.strokeStyle = "#020203";
+      x.lineWidth = 4 * S;
+      x.stroke();
+      hotRing(1, DEEP * 0.56, 90, 0.07, 1.2 * S, 1.8 * S, front - Math.PI / 2, front + Math.PI / 2);
+
+      // the metal edge
+      x.beginPath();
+      band(1, LIP);
+      x.save();
+      x.clip("evenodd");
+      flat(mx, my, () => {
+        const m = x.createConicGradient(0, 0, 0);
+        for (const [q, c] of [[0, "#2a2b30"], [0.06, "#3c3d44"], [0.13, "#1d1e22"], [0.24, "#121215"], [0.34, "#26272c"], [0.4, "#4a4c54"], [0.46, "#26272b"], [0.55, "#3b3c43"], [0.625, "#9fa2ad"], [0.66, "#c9ccd6"], [0.7, "#767983"], [0.78, "#2c2d33"], [0.88, "#1a1b1e"], [1, "#2a2b30"]] as [number, string][]) m.addColorStop(q, c);
+        x.fillStyle = m;
+        x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+        // red catching on it behind the hand
+        const h = x.createConicGradient(at, 0, 0);
+        h.addColorStop(0, `rgba(${HAWK},0)`);
+        h.addColorStop(0.7, `rgba(${HAWK},0)`);
+        h.addColorStop(0.9, `rgba(${HAWK},.2)`);
+        h.addColorStop(0.995, `rgba(255,70,86,.72)`);
+        h.addColorStop(1, `rgba(${HAWK},0)`);
+        x.globalCompositeOperation = "overlay";
+        x.fillStyle = h;
+        x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+        x.globalCompositeOperation = "lighter";
+        x.globalAlpha = 0.35;
+        x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+      });
+      // light from the day opening out of it
+      const mine = st.picked && W >= 560 ? st.blips.find((b) => b.t.ticker === st.picked) : null;
+      if (mine) {
+        const g = x.createRadialGradient(cx + Z * 0.98, cy, 0, cx + Z * 0.98, cy, Z * 0.34);
+        g.addColorStop(0, `rgba(${tone(mine.t.bias)},.42)`);
+        g.addColorStop(1, `rgba(${tone(mine.t.bias)},0)`);
+        x.globalCompositeOperation = "lighter";
+        x.fillStyle = g;
+        x.fillRect(cx, cy - Z, Z * 1.5, Z * 2);
+      }
+      x.restore();
+      // engraved marks: a dark cut with light on its lip
+      for (let i = 0; i < 120; i++) {
+        const a = (i / 120) * TAU + drift;
+        const big = i % 10 === 0;
+        const w = wake(a, 1.4);
+        for (const [da, c] of [[0, big ? `rgba(255,${Math.round(255 - w * 90)},${Math.round(255 - w * 80)},.95)` : "rgba(0,0,0,.6)"], [0.005, big ? "rgba(0,0,0,.45)" : "rgba(255,255,255,.13)"]] as [number, string][]) {
+          x.strokeStyle = c;
+          x.lineWidth = (big && !da ? 1.7 : 1) * S;
+          x.beginPath();
+          polar(a + da, big ? 0.945 : 0.955);
+          x.moveTo(ox, oy);
+          polar(a + da, 0.98);
+          x.lineTo(ox, oy);
+          x.stroke();
+        }
+      }
+      // both lips of the metal, bright toward the light
+      for (const [q, hi, lo] of [[1, 0.85, 0.16], [LIP, 0.3, 0.1]] as [number, number, number][]) {
+        path(q, 0);
+        const g = x.createLinearGradient(cx - Z * 0.8, cy - Z * 0.6, cx + Z * 0.5, cy + Z * 0.6);
+        g.addColorStop(0, `rgba(255,255,255,${hi})`);
+        g.addColorStop(0.5, `rgba(255,255,255,${lo})`);
+        g.addColorStop(1, `rgba(255,255,255,${lo * 1.5})`);
+        x.strokeStyle = g;
         x.lineWidth = 1;
-        x.beginPath();
-        x.moveTo(ox, oy);
-        polar(a, 0.97);
-        x.lineTo(ox, oy);
         x.stroke();
       }
-      hotRing(1, 0, 150, 0.34, 1.4 * S, 2.2 * S);
 
+      // the glass, set down inside it
+      path(LIP - 0.006, 0);
+      x.save();
+      x.clip();
+      flat(mx, my, () => {
+        const g = x.createRadialGradient(0, 0, 0, 0, 0, Z);
+        g.addColorStop(0, "#121217");
+        g.addColorStop(0.55, "#0a0a0d");
+        g.addColorStop(1, "#040406");
+        x.fillStyle = g;
+        x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+        const trail = x.createConicGradient(at, 0, 0);
+        trail.addColorStop(0, `rgba(${HAWK},0)`);
+        trail.addColorStop(0.5, `rgba(${HAWK},0)`);
+        for (let i = 1; i <= 14; i++) trail.addColorStop(0.5 + (0.499 * i) / 14, `rgba(${HAWK},${(0.48 * (i / 14) ** 4).toFixed(3)})`);
+        trail.addColorStop(1, `rgba(${HAWK},0)`);
+        x.fillStyle = trail;
+        x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+        // dark toward the middle, so the light reads as light and not as a slice
+        const mid = x.createRadialGradient(0, 0, 0, 0, 0, Z);
+        mid.addColorStop(0, "rgba(6,6,8,.96)");
+        mid.addColorStop(0.35, "rgba(6,6,8,.72)");
+        mid.addColorStop(0.75, "rgba(6,6,8,.2)");
+        mid.addColorStop(1, "rgba(6,6,8,0)");
+        x.fillStyle = mid;
+        x.fillRect(-Z * 1.5, -Z * 2, Z * 3, Z * 4);
+      });
+      // the metal's shadow on the glass
+      for (const [w, a] of [[46, 0.1], [30, 0.14], [16, 0.2], [7, 0.3]]) {
+        path(LIP, 0);
+        x.strokeStyle = `rgba(0,0,0,${a})`;
+        x.lineWidth = w * S;
+        x.stroke();
+      }
+      x.restore();
+      for (const q of [0.28, 0.5, 0.72]) hotRing(q, 0, 90, 0.105, 1, 1);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU + drift;
+        polar(a, 0.28);
+        x.beginPath();
+        x.moveTo(ox, oy);
+        polar(a, LIP - 0.02);
+        x.lineTo(ox, oy);
+        x.strokeStyle = "rgba(255,255,255,.035)";
+        x.lineWidth = 1;
+        x.stroke();
+      }
+
+      // the hand: a blade of light that fades toward the middle
       const hand = x.createLinearGradient(mx, my, ex, ey);
-      hand.addColorStop(0, `rgba(${HAWK},.15)`);
-      hand.addColorStop(1, "rgb(255,168,176)");
+      hand.addColorStop(0, `rgba(${HAWK},0)`);
+      hand.addColorStop(0.35, `rgba(${HAWK},.35)`);
+      hand.addColorStop(1, "rgb(255,190,196)");
       x.strokeStyle = hand;
-      x.lineWidth = 1.5 * S;
+      x.lineWidth = 1.4 * S;
       x.beginPath();
       x.moveTo(mx, my);
       x.lineTo(ex, ey);
       x.stroke();
-      // the middle
-      x.fillStyle = "#050507";
-      x.strokeStyle = `rgba(${HAWK},.95)`;
-      x.lineWidth = 1.5 * S;
-      x.beginPath();
-      x.ellipse(mx, my, Z * 0.026, Z * 0.026 * ct1, 0, 0, TAU);
-      x.fill();
-      x.stroke();
-      x.fillStyle = "#fff";
-      x.beginPath();
-      x.ellipse(mx, my, 2 * S, 2 * S * ct1, 0, 0, TAU);
-      x.fill();
-      x.lineWidth = 1;
+      // the hub, in the same metal
+      flat(mx, my, () => {
+        const q = Z * 0.034;
+        const g = x.createLinearGradient(-q, -q, q, q);
+        g.addColorStop(0, "#d5d8e0");
+        g.addColorStop(0.45, "#4a4c54");
+        g.addColorStop(1, "#17181b");
+        x.fillStyle = g;
+        x.beginPath();
+        x.arc(0, 0, q, 0, TAU);
+        x.fill();
+        x.fillStyle = "#060608";
+        x.beginPath();
+        x.arc(0, 0, q * 0.66, 0, TAU);
+        x.fill();
+        x.fillStyle = `rgb(255,92,106)`;
+        x.beginPath();
+        x.arc(0, 0, q * 0.26, 0, TAU);
+        x.fill();
+      });
+    };
+    /** Light lying across the glass, over everything set into it. */
+    const glare = () => {
+      path(LIP - 0.008, 0);
+      x.save();
+      x.clip();
+      const g = x.createLinearGradient(cx - R * 0.7, cy - R * 0.6, cx + R * 0.1, cy + R * 0.25);
+      g.addColorStop(0, "rgba(255,255,255,.1)");
+      g.addColorStop(0.4, "rgba(255,255,255,.028)");
+      g.addColorStop(0.44, "rgba(255,255,255,0)");
+      x.fillStyle = g;
+      x.fillRect(cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
+      x.restore();
     };
 
     /** Real glow: the bright parts of the picture, shrunk until they blur, laid back over it. */
@@ -362,7 +477,7 @@ export function MagRadar({
         spin += (off - Math.PI) * (reduce ? 1 : 1 - Math.exp(-dt * 3.2));
         // its light floats a little above the glass
         const ax = W < 560 ? cx : cx + reach(want.t.heat) * R;
-        const ay = W < 560 ? cy : cy - (6 + want.t.heat * 5) * S * 0.7;
+        const ay = W < 560 ? cy : cy - (6 + want.t.heat * 5) * S * 0.84;
         if (Math.abs(ax - toldX) + Math.abs(ay - toldY) > 0.5) {
           toldX = ax;
           toldY = ay;
@@ -380,6 +495,7 @@ export function MagRadar({
       x.clearRect(0, 0, W, H);
       if (R <= 20) return;
       base();
+      glare();
 
       for (const b of st.blips) {
         b.r += (reach(b.t.heat) - b.r) * (1 - Math.exp(-dt * 2));
@@ -432,34 +548,50 @@ export function MagRadar({
         polar(b.ang, b.r);
         const size = (6 + b.t.heat * 5) * S * (1 + hot * 0.1) * (mine ? 1.25 : 1);
         st.spots.push({ ticker: b.t.ticker, x: ox, y: oy - size });
-        const pool = R * (0.085 + b.t.heat * 0.04) * (1 + hot * 0.25);
+        const pool = R * (0.1 + b.t.heat * 0.05) * (1 + hot * 0.25);
         x.save();
         x.translate(ox, oy);
         x.scale(1, ct1);
         x.globalCompositeOperation = "lighter";
         const g = x.createRadialGradient(0, 0, 0, 0, 0, pool);
-        g.addColorStop(0, `rgba(${c},${(0.22 + hot * 0.2).toFixed(2)})`);
-        g.addColorStop(0.35, `rgba(${c},${(0.07 + hot * 0.07).toFixed(2)})`);
+        g.addColorStop(0, `rgba(${c},${(0.34 + hot * 0.24).toFixed(2)})`);
+        g.addColorStop(0.3, `rgba(${c},${(0.11 + hot * 0.1).toFixed(2)})`);
         g.addColorStop(1, `rgba(${c},0)`);
         x.fillStyle = g;
         x.beginPath();
         x.arc(0, 0, pool, 0, TAU);
         x.fill();
         x.globalCompositeOperation = "source-over";
-        x.strokeStyle = `rgba(${c},${isLive ? 1 : 0.55 + hot * 0.35})`;
-        x.lineWidth = (isLive ? 1.8 : 1.1) * S;
-        x.beginPath();
-        x.arc(0, 0, size * 2 + (isLive ? pulse * 3 * S : 0), 0, TAU);
-        x.stroke();
+        // only a live play or the picked name wears a ring
+        if (isLive || mine) {
+          x.strokeStyle = `rgba(${c},.9)`;
+          x.lineWidth = 1.3 * S;
+          x.beginPath();
+          x.arc(0, 0, size * 1.9 + (isLive ? pulse * 3 * S : 0), 0, TAU);
+          x.stroke();
+        }
         x.restore();
-        // the marker: a clean disc with a thin white edge
-        x.fillStyle = `rgb(${c})`;
+        // the name itself: a lit bead standing on the glass, with its own reflection
+        const q = size * 0.84;
+        const lift = q * 0.6;
+        const [cr, cg, cb] = c.split(",").map(Number);
+        const mirror = x.createLinearGradient(0, oy + q * 0.3, 0, oy + q * 1.9);
+        mirror.addColorStop(0, `rgba(${c},.34)`);
+        mirror.addColorStop(1, `rgba(${c},0)`);
+        x.fillStyle = mirror;
         x.beginPath();
-        x.arc(ox, oy, size * 0.82, 0, TAU);
+        x.ellipse(ox, oy + q * 1.05, q * 0.86, q * 0.9, 0, 0, TAU);
         x.fill();
-        x.strokeStyle = "rgba(255,255,255,.92)";
-        x.lineWidth = 1.5 * S;
-        x.stroke();
+        const by = oy - lift;
+        const ball = x.createRadialGradient(ox - q * 0.34, by - q * 0.4, q * 0.05, ox, by, q);
+        ball.addColorStop(0, "#fff");
+        ball.addColorStop(0.28, `rgb(${Math.round(cr + (255 - cr) * 0.5)},${Math.round(cg + (255 - cg) * 0.5)},${Math.round(cb + (255 - cb) * 0.5)})`);
+        ball.addColorStop(0.66, `rgb(${c})`);
+        ball.addColorStop(1, `rgb(${Math.round(cr * 0.42)},${Math.round(cg * 0.42)},${Math.round(cb * 0.42)})`);
+        x.fillStyle = ball;
+        x.beginPath();
+        x.arc(ox, by, q, 0, TAU);
+        x.fill();
         labels.push({ b, c, px: ox, py: oy, size, isLive, dim: x.globalAlpha });
       }
       x.globalAlpha = 1;
@@ -473,15 +605,15 @@ export function MagRadar({
         const aside = !small && b.t.ticker === st.picked;
         x.textAlign = aside ? "right" : "center";
         const tx = aside ? px - size - 14 * S : px;
-        const y = aside ? py - 1 * S : py - size - sub - 11 * S;
+        const y = aside ? py - 4 * S : py - size * 1.7 - sub - 9 * S;
         x.shadowColor = "#050506";
         x.shadowBlur = 8 * S;
         for (let twice = 0; twice < 2; twice++) {
-          x.font = `650 ${name}px ${sans}`;
+          x.font = `600 ${name}px ${sans}`;
           x.fillStyle = "#fff";
           x.fillText(b.t.ticker, tx, y);
           x.font = `500 ${sub}px ${sans}`;
-          x.fillStyle = `rgb(${c})`;
+          x.fillStyle = isLive ? `rgb(${c})` : "rgba(226,230,240,.72)";
           x.fillText(words, tx, y + sub + 3 * S);
         }
         x.shadowBlur = 0;
