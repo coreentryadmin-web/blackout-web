@@ -368,7 +368,7 @@ function Future({ scene }: { scene: Scene }) {
       if (!small) {
         for (const m of minutes > 300 ? [0, 150, 270, minutes] : [0, 90, minutes]) {
           const px = at(when(m));
-          if (px - X0 > 130 * S) say(clock(m), font(500, f), "#737985", px, foot, m === minutes ? "right" : "center");
+          if (px - X0 > 130 * S) say(clock(m), font(500, f), "#949aa6", px, foot, m === minutes ? "right" : "center");
         }
       }
 
@@ -666,14 +666,14 @@ export function PlayAhead({ radar, live }: { radar: RadarPayload | undefined; li
     ? [
         ["Last close", usd(n.base!)],
         ...(now && play.paid ? ([["Cost when picked", usd(play.paid)]] as [string, string][]) : []),
-        ["Buy between", play.low === play.high ? usd(play.low) : `${usd(play.low)} - ${usd(play.high)}`],
+        ["Buy between", play.low === play.high ? usd(play.low) : `${usd(play.low)} to ${usd(play.high)}`],
         ["Grade", play.grade],
         // This counts the stock, from a fill at the edge of the buy zone to the close. It says nothing about the option.
-        ...(won != null ? ([["Went our way, 90 days", `${won} of ${graded}`]] as [string, string][]) : []),
+        ...(won != null ? ([["Plays that went our way", `${won} of ${graded} in 90 days`]] as [string, string][]) : []),
       ]
     : [
         ["Money leans", leans(n.bull_pct)],
-        ...(onRadar && onRadar.pace > 0 ? ([["Coming in", `${money(onRadar.pace)} an hour`]] as [string, string][]) : []),
+        ...(onRadar && onRadar.pace > 0 ? ([["Options money", `${money(onRadar.pace)} an hour`]] as [string, string][]) : []),
         ...(top ? ([["Biggest trade", `${money(top.usd)} ${top.contract}`]] as [string, string][]) : []),
       ];
   const list = (items: [string, string][], name: string) => (
@@ -741,7 +741,7 @@ export function PlayAhead({ radar, live }: { radar: RadarPayload | undefined; li
         </div>
       </div>
       <p className="nhc-ah-foot">
-        Tap a name on the radar to see its day. Bigger and farther out means more options money. The lines show how far {day} could go, from {n.move_from === "options" ? "the move option prices are pricing in" : "how much this stock has moved lately"}. They are not a forecast. Option gains are estimates for the close. Not financial advice.
+        Tap any name to see its day. The lines show how far {day} could go, based on {n.move_from === "options" ? "option prices" : "how much this stock has moved lately"}. They are not a forecast, and option gains are estimates. Not financial advice.
       </p>
     </section>
   );

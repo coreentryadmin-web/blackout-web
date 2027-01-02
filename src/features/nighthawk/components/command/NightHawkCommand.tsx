@@ -17,10 +17,16 @@ type Tab = "all" | "open" | "watch" | "closed" | "passed";
 const LIVE = new Set(["OPEN", "HOLD", "TRIM"]);
 
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : `$${Math.round(n / 1e3)}K`);
-const pct = (n: number | null | undefined, d = 0) => (n == null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(d)}%`);
+const pct = (n: number | null | undefined, d = 0) => (n == null || !Number.isFinite(n) ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}%`);
 const num = (n: number | null | undefined, d = 2) => (n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const etTime = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "—";
+  iso ? new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) : "—";
+/** "20:33:00" as people say it: "8:33:00 PM". */
+const twelve = (time: string) => {
+  const [h, ...rest] = time.split(":");
+  return rest.length ? `${((Number(h) + 11) % 12) + 1}:${rest.join(":")} ${Number(h) < 12 ? "AM" : "PM"}` : time;
+};
+const dayOf = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function rowPnl(r: PlayRow): number | null {
   if (r.status === "CLOSED") return r.exit_pnl_pct ?? r.live_pnl_pct ?? r.plan_pnl_pct ?? null;
@@ -155,11 +161,11 @@ function PlayRowView({ r, sel, onSel, why }: { r: PlayRow; sel: boolean; onSel: 
       <Grade r={r} />
       <div className="nhc-ct">
         <b>{contractOf(r)}</b>
-        <span className="nhc-mono">0DTE · {r.first_flagged_at ? `flagged ${etTime(r.first_flagged_at)}` : "watching"}</span>
+        <span className="nhc-mono">0DTE, {r.first_flagged_at ? `flagged ${etTime(r.first_flagged_at)}` : "watching"}</span>
         {why ? <span className="nhc-why">{why}</span> : null}
       </div>
       <div className="nhc-px2 nhc-mono">
-        <small>Entry to now</small>
+        <small>Entry, now</small>
         <b>
           {num(r.entry_premium)} → {num(r.last_mark)}
         </b>
@@ -224,7 +230,7 @@ function Detail({ r, why }: { r: PlayRow | null; why: string | null }) {
         <div>
           <h2 className="nhc-disp">{contractOf(r)}</h2>
           <p className="nhc-mono">
-            0DTE · {r.direction === "long" ? "calls" : "puts"} · entry {num(r.entry_premium)} · mark {num(r.last_mark)}
+            0DTE {r.direction === "long" ? "calls" : "puts"}, entry {num(r.entry_premium)}, now {num(r.last_mark)}
           </p>
         </div>
         <div className="nhc-pnl">
@@ -346,7 +352,7 @@ export function NightHawkCommand() {
         <div className="nhc-clock">
           <div className="nhc-ck">
             <small className="nhc-mono">New York</small>
-            <b className="nhc-mono">{clock.time}</b>
+            <b className="nhc-mono">{twelve(clock.time)}</b>
           </div>
           <div className="nhc-ck">
             <small className="nhc-mono">{clock.label}</small>
@@ -358,9 +364,8 @@ export function NightHawkCommand() {
               <i style={{ width: `${clock.sessionPct}%` }} />
             </div>
             <div className="nhc-ticks nhc-mono">
-              <span>9:30</span>
-              <span>12:45</span>
-              <span>16:00</span>
+              <span>9:30 AM</span>
+                            <span>4:00 PM</span>
             </div>
           </div>
         </div>
@@ -418,8 +423,8 @@ export function NightHawkCommand() {
                     {s.side}
                   </b>
                   <span>
-                    {s.zero_dte ? "0DTE" : s.expiry.slice(5).replace("-", "/")}
-                    {s.prints > 1 ? `, ${s.prints} hits` : ""}
+                    {s.zero_dte ? "0DTE" : `Expires ${dayOf(s.expiry)}`}
+                    {s.prints > 1 ? `, ${s.prints} trades` : ""}
                     {liveTickers.has(s.ticker) ? <em>, play live</em> : null}
                   </span>
                 </div>
