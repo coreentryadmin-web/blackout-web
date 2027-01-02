@@ -17,7 +17,9 @@ type Rgb = [number, number, number];
 const UP: Rgb = [61, 220, 151];
 const DN: Rgb = [245, 114, 138];
 const ICE: Rgb = [196, 208, 232];
-const DIM: Rgb = [104, 122, 160];
+const DIM: Rgb = [96, 108, 140];
+/** The same color farther from the middle: deeper, so the spread has depth. */
+const deep = (c: Rgb, k: number): Rgb => [c[0] * (1 - 0.72 * k), c[1] * (1 - 0.48 * k), c[2] * (1 - 0.4 * k)];
 const ink = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -174,7 +176,7 @@ function Future({ scene }: { scene: Scene }) {
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const count = sd > 0 ? (small ? 190 : 420) : 0;
       threads = Array.from({ length: count }, (_, i) => {
-        const z = quantile((i + 0.5) / count);
+        const z = quantile(0.01 + (0.98 * (i + 0.5)) / count);
         const wave = [0, 1, 2].map(() => (rnd() + rnd() + rnd() - 1.5) * 0.22);
         const pts: [number, number][] = [];
         for (let k = 0; k <= 64; k++) {
@@ -182,7 +184,7 @@ function Future({ scene }: { scene: Scene }) {
           pts.push([X0 + (X1 - X0) * u, Y(base + sd * (z * spread(u) + wave.reduce((s, g, m) => s + (g * Math.sin((m + 1) * Math.PI * u)) / (m + 1), 0)))]);
         }
         const ours = p ? z > 0 === p.up : true;
-        return { pts, c: p && ours ? (p.up ? UP : DN) : DIM, ours, speed: rnd(), at: rnd() };
+        return { pts, c: deep(p && ours ? (p.up ? UP : DN) : DIM, Math.min(1, Math.abs(z) / 2.3)), ours, speed: rnd(), at: rnd() };
       });
 
       const g = layers[0].getContext("2d");
@@ -194,17 +196,42 @@ function Future({ scene }: { scene: Scene }) {
       g.globalAlpha = 1;
       g.clearRect(0, 0, W, H);
       g.globalCompositeOperation = "lighter";
+      // the same light packed into less height would glare, so a narrow day is drawn softer
+      const ease = Math.max(0.5, Math.min(1, Math.abs(Y(base + sd * 2.3) - Y(base - sd * 2.3)) / (430 * S)));
+      // a body of light first, then the lines drawn fine over it
+      if (sd > 0) {
+        for (const side of [1, -1]) {
+          const ours = !p || side > 0 === p.up;
+          const c = p && ours ? (p.up ? UP : DN) : DIM;
+          const wash = g.createLinearGradient(X0, 0, X1, 0);
+          wash.addColorStop(0, ink(c, 0));
+          wash.addColorStop(0.12, ink(c, (ours ? 0.03 : 0.017) * ease));
+          wash.addColorStop(0.75, ink(c, (ours ? 0.024 : 0.014) * ease));
+          wash.addColorStop(1, ink(c, 0));
+          g.fillStyle = wash;
+          for (let q = 1; q <= 14; q++) {
+            const z = (side * 2.1 * q) / 14;
+            g.beginPath();
+            g.moveTo(X0, Y(base));
+            for (let k = 0; k <= 48; k++) g.lineTo(X0 + (X1 - X0) * (k / 48) ** 1.5, Y(base + sd * z * spread((k / 48) ** 1.5)));
+            g.lineTo(X1, Y(base));
+            g.fill();
+          }
+        }
+      }
       threads.forEach((q, i) => {
-        const z = Math.abs(quantile((i + 0.5) / count));
-        const s = (0.1 + Math.min(1, z * 0.8) * 0.34) * (0.55 + q.speed * 0.8) * (!p ? 0.6 : q.ours ? 0.66 : 0.42);
+        const z = Math.abs(quantile(0.01 + (0.98 * (i + 0.5)) / count));
+        // a few lines carry the light; the rest are barely there
+        const lead = q.speed > 0.86 ? 2.1 : 1;
+        const s = (0.1 + Math.min(1, z * 0.8) * 0.24) * (0.4 + q.speed * 0.7) * lead * (!p ? 0.6 : q.ours ? 0.72 : 0.5) * ease;
         const c = g.createLinearGradient(X0, 0, X1, 0);
-        c.addColorStop(0, ink(q.c, 0.05));
-        c.addColorStop(0.06, ink(q.c, s * 0.35));
+        c.addColorStop(0, ink(q.c, 0.04));
+        c.addColorStop(0.06, ink(q.c, s * 0.4));
         c.addColorStop(0.3, ink(q.c, s));
-        c.addColorStop(0.8, ink(q.c, s));
+        c.addColorStop(0.7, ink(q.c, s * 0.8));
         c.addColorStop(1, ink(q.c, 0));
         g.strokeStyle = c;
-        g.lineWidth = 1;
+        g.lineWidth = lead > 1 ? 1 : 0.7;
         g.beginPath();
         q.pts.forEach((o, k) => (k ? g.lineTo(o[0], o[1]) : g.moveTo(o[0], o[1])));
         g.stroke();
@@ -251,7 +278,7 @@ function Future({ scene }: { scene: Scene }) {
       x.drawImage(layers[0], 0, 0, W, H);
       if (!still) {
         for (const q of threads) {
-          if (q.speed > (q.ours ? 0.34 : 0.1)) continue;
+          if (q.speed > (q.ours ? 0.16 : 0.05)) continue;
           const u = (t * (0.1 + q.speed * 0.25) + q.at) % 1;
           const i = Math.floor(u * 64);
           if (i < 9) continue;
@@ -259,9 +286,9 @@ function Future({ scene }: { scene: Scene }) {
           const b = q.pts[i];
           const g = x.createLinearGradient(a[0], 0, b[0], 0);
           g.addColorStop(0, ink(q.c, 0));
-          g.addColorStop(1, ink([255, 255, 255], 0.5 * Math.min(1, (1 - u) * 5)));
+          g.addColorStop(1, ink([255, 255, 255], (q.ours ? 0.55 : 0.28) * Math.min(1, (1 - u) * 5)));
           x.strokeStyle = g;
-          x.lineWidth = 1.4;
+          x.lineWidth = 1.2;
           x.beginPath();
           x.moveTo(a[0], a[1]);
           for (let j = i - 3; j <= i; j++) x.lineTo(q.pts[j][0], q.pts[j][1]);
@@ -292,16 +319,32 @@ function Future({ scene }: { scene: Scene }) {
       // where the day is likely to end: thicker where more threads land
       if (!small && sd > 0) {
         const a = Math.max(0, (grow - 0.7) / 0.3);
-        for (let k = -58; k < 58; k++) {
-          const z = k / 20;
-          const w = 62 * S * a * Math.exp((-z * z) / 2);
-          const c = p && z >= 0 === p.up ? (p.up ? UP : DN) : DIM;
-          const top = Y(base + (z + 0.05) * sd);
-          const g = x.createLinearGradient(X1, 0, X1 + w + 1, 0);
-          g.addColorStop(0, ink(c, 0.1));
-          g.addColorStop(1, ink(c, 0.34));
+        for (const side of [1, -1]) {
+          const ours = !p || side > 0 === p.up;
+          const c = p && ours ? (p.up ? UP : DN) : DIM;
+          const wide = 66 * S * a;
+          const edge = new Path2D();
+          for (let k = 0; k <= 56; k++) {
+            const z = (side * k) / 20;
+            const px = X1 + wide * Math.exp((-z * z) / 2);
+            const py = Y(base + z * sd);
+            if (k) edge.lineTo(px, py);
+            else edge.moveTo(px, py);
+          }
+          const body = new Path2D(edge);
+          body.lineTo(X1, Y(base + side * 2.8 * sd));
+          body.lineTo(X1, y0);
+          const g = x.createLinearGradient(X1, 0, X1 + wide + 1, 0);
+          g.addColorStop(0, ink(c, 0));
+          g.addColorStop(1, ink(c, ours ? 0.3 : 0.2));
           x.fillStyle = g;
-          x.fillRect(X1 + 2, top, w, Y(base + z * sd) - top - 1);
+          x.fill(body);
+          const l = x.createLinearGradient(0, y0, 0, Y(base + side * 2.8 * sd));
+          l.addColorStop(0, ink(c, 0.95 * a));
+          l.addColorStop(1, ink(c, 0));
+          x.strokeStyle = l;
+          x.lineWidth = 1.3;
+          if (a > 0) x.stroke(edge);
         }
       }
 
@@ -329,7 +372,7 @@ function Future({ scene }: { scene: Scene }) {
       }
 
       const lx = X1 + (small ? 10 : 86 * S);
-      const big = (small ? 14 : 22) * S;
+      const big = (small ? 14 : 27) * S;
       const note = (small ? 11.5 : 13) * S;
       if (p) {
         x.globalAlpha = late;
@@ -337,22 +380,31 @@ function Future({ scene }: { scene: Scene }) {
         const ys = Y(p.stop);
         const y1 = Y(p.high);
         const y2 = Y(p.low);
-        const z = x.createLinearGradient(X0, 0, X1, 0);
-        z.addColorStop(0, ink([255, 255, 255], from ? 0 : 0.12));
-        z.addColorStop(from ? 0.22 : 0.001, ink([255, 255, 255], from ? 0.09 : 0.12));
-        z.addColorStop(1, ink([255, 255, 255], 0.04));
-        x.fillStyle = z;
-        x.fillRect(X0, y1, X1 - X0, Math.max(2, y2 - y1));
-        x.setLineDash([2, 6]);
-        x.lineWidth = 1.5;
-        for (const [yy, c] of [[yt, UP], [ys, DN]] as [number, Rgb][]) {
-          x.strokeStyle = ink(c, 0.75);
+        // where to buy, marked on the edge beside its name
+        if (!small) {
+          x.strokeStyle = "rgba(255,255,255,.55)";
+          x.lineWidth = 1.5;
+          const bx = lx - 12 * S;
           x.beginPath();
-          x.moveTo(from ? at(0.3) : X0, yy);
-          x.lineTo(X1 + (small ? 0 : 72 * S), yy);
+          x.moveTo(bx - 4, y1);
+          x.lineTo(bx, y1);
+          x.lineTo(bx, y2);
+          x.lineTo(bx - 4, y2);
           x.stroke();
         }
-        x.setLineDash([]);
+        x.lineWidth = 1;
+        for (const [yy, c] of [[yt, UP], [ys, DN]] as [number, Rgb][]) {
+          const end = X1 + (small ? 0 : 68 * S);
+          const from0 = from ? at(0.25) : X0;
+          const l = x.createLinearGradient(from0, 0, end, 0);
+          l.addColorStop(0, ink(c, 0));
+          l.addColorStop(1, ink(c, 0.7));
+          x.strokeStyle = l;
+          x.beginPath();
+          x.moveTo(from0, yy);
+          x.lineTo(end, yy);
+          x.stroke();
+        }
         // the play's path, with dark either side so the threads never swallow it
         const way = (u: number): [number, number] => {
           const w = 1 - u;
@@ -360,7 +412,7 @@ function Future({ scene }: { scene: Scene }) {
         };
         x.lineCap = "round";
         const faint = n.day.length > 0;
-        for (const [w, c] of [[13, "rgba(12,12,15,.62)"], [faint ? 2.4 : 3.6, faint ? "rgba(255,255,255,.55)" : "#fff"]] as [number, string][]) {
+        for (const [w, c] of [[16, "rgba(9,9,11,.3)"], [9, "rgba(9,9,11,.45)"], [faint ? 1.8 : 2.8, faint ? "rgba(255,255,255,.5)" : "#fff"]] as [number, string][]) {
           x.beginPath();
           for (let i = 0; i <= 50 * late; i++) {
             const q = way(i / 50);
@@ -373,18 +425,21 @@ function Future({ scene }: { scene: Scene }) {
         }
         x.lineCap = "butt";
         const q = way(late);
-        x.fillStyle = ink(p.up ? UP : DN, 0.3);
+        const halo = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], 20 * S);
+        halo.addColorStop(0, ink(p.up ? UP : DN, 0.6 + Math.sin(t * 2) * 0.12));
+        halo.addColorStop(1, ink(p.up ? UP : DN, 0));
+        x.fillStyle = halo;
         x.beginPath();
-        x.arc(q[0], q[1], 13 + Math.sin(t * 3) * 3, 0, 7);
+        x.arc(q[0], q[1], 20 * S, 0, 7);
         x.fill();
         x.fillStyle = "#fff";
         x.beginPath();
-        x.arc(q[0], q[1], 5.5, 0, 7);
+        x.arc(q[0], q[1], 5, 0, 7);
         x.fill();
-        for (const [name, price, yy, c, gain] of [["Target", p.target, yt, "rgb(130,245,190)", gains[0]], ["Stop", p.stop, ys, "rgb(250,150,168)", gains[1]]] as [string, number, number, string, number | null][]) {
+        for (const [name, price, yy, c, gain] of [["Target", p.target, yt, "#fff", gains[0]], ["Stop", p.stop, ys, "#fff", gains[1]]] as [string, number, number, string, number | null][]) {
           say(name, font(500, note), "#a9afba", lx, yy - big * 0.85);
-          say(usd(price), font(620, big), c, lx, yy + big * 0.34);
-          if (gain != null) say(small ? signed(gain) : `Option ${signed(gain)}`, font(600, note * 1.08), c, lx, yy + big * 1.3);
+          say(usd(price), font(560, big), c, lx, yy + big * 0.34);
+          if (gain != null) say(small ? signed(gain) : `Option ${signed(gain)}`, font(600, note * 1.08), ink(yy === yt ? UP : DN, 1), lx, yy + big * 1.2);
         }
         if (!small) say("Buy zone", font(500, note), "#a9afba", lx, (y1 + y2) / 2 + 5);
         x.globalAlpha = 1;
@@ -428,13 +483,10 @@ function Future({ scene }: { scene: Scene }) {
       }
 
       // moving through the day
-      const auto = last || still ? 2 : (t * 0.055) % 1.3;
-      const u = hand ?? auto;
+      const u = hand ?? 2;
       if (grow > 0.95 && u <= 1 && sd > 0) {
-        const a = hand == null ? Math.max(0, Math.min(1, u * 12, (1.06 - u) * 10)) : 1;
-        const half = sd * spread(u);
+                const half = sd * spread(u);
         const px = at(u);
-        x.globalAlpha = a;
         const g = x.createLinearGradient(0, 0, 0, H * 0.9);
         g.addColorStop(0, ink(ICE, 0));
         g.addColorStop(0.5, ink(ICE, 0.55));
@@ -460,10 +512,13 @@ function Future({ scene }: { scene: Scene }) {
         const w = x.measureText(two).width + 28;
         const left = Math.max(X0 + 8, Math.min(X1 - w - 4, px - w / 2));
         const top = H * 0.76;
-        x.fillStyle = "rgba(20,25,36,.95)";
+        x.fillStyle = "rgba(16,16,19,.94)";
         x.beginPath();
-        x.roundRect(left, top, w, s * 3.7, 10);
+        x.roundRect(left, top, w, s * 3.7, 8);
         x.fill();
+        x.strokeStyle = "rgba(255,255,255,.14)";
+        x.lineWidth = 1;
+        x.stroke();
         say(one, font(500, s * 0.86), "#9aa5ba", left + 14, top + s * 1.45);
         say(two, font(620, s), "#fff", left + 14, top + s * 2.85);
         x.globalAlpha = 1;

@@ -170,14 +170,14 @@
 .nhc .nhc-rh-foot,.nhc .nhc-note{font-size:12.5px;color:#737985;padding:10px 20px 18px}
 
 /* the play, and how far its day could go */
-.nhc .nhc-ah{margin-bottom:20px;padding:22px 0 14px}
+.nhc .nhc-ah{margin-bottom:20px;padding:26px 0 16px;border:1px solid rgba(255,255,255,.07);background:radial-gradient(90% 70% at 22% 0,#17171b,rgba(17,17,20,0) 70%),linear-gradient(#101013,#0a0a0c);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 30px 60px -30px #000}
 .nhc .nhc-ah-wait{min-height:520px;display:grid;place-items:center;margin-bottom:20px;color:var(--mut)}
 .nhc .nhc-ah header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 44px;padding:0 26px}
 .nhc .nhc-ah header p{font-size:15px;color:#a9afba}
-.nhc .nhc-ah h2{font-size:56px;font-weight:620;letter-spacing:-.045em;line-height:1.05}
+.nhc .nhc-ah h2{font-size:56px;font-weight:560;letter-spacing:-.045em;line-height:1.05}
 .nhc .nhc-ah-facts{display:grid;gap:10px;justify-items:end;margin-left:auto}
 .nhc .nhc-ah dl{display:flex;flex-wrap:wrap;margin:0}.nhc .nhc-ah dd{margin:0;white-space:nowrap}
-.nhc .nhc-ah-main{gap:8px 40px}.nhc .nhc-ah-main dt{font-size:14px;color:#a9afba}.nhc .nhc-ah-main dd{font-size:34px;font-weight:620;letter-spacing:-.035em;line-height:1.15}
+.nhc .nhc-ah-main{gap:8px 40px}.nhc .nhc-ah-main dt{font-size:14px;color:#a9afba}.nhc .nhc-ah-main dd{font-size:34px;font-weight:560;letter-spacing:-.035em;line-height:1.15}
 .nhc .nhc-ah-rest{gap:4px 24px;font-size:14px}.nhc .nhc-ah-rest div{display:flex;gap:7px}.nhc .nhc-ah-rest dt{color:var(--mut)}.nhc .nhc-ah-rest dd{font-weight:600}
 .nhc .nhc-ah-say{flex:0 0 100%;display:grid}.nhc .nhc-ah-say>div{grid-area:1/1;display:grid;gap:10px;align-content:start}.nhc .nhc-ah-say>[aria-hidden]{visibility:hidden}
 .nhc .nhc-ah .ntp-card__warn{margin:0;padding:0 0 0 12px;border:0;border-left:2px solid #ffc23d;border-radius:0;background:none;color:#e9d9b4;font-size:14px}
@@ -198,3 +198,4 @@
 .nhc .nhc-feed{display:flex;max-height:322px;overflow-y:auto;scrollbar-width:none}
 @media (max-width:1100px){.nhc .nhc-main{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:2000px){.nhc .nhc-cols>.nhc-main{grid-template-columns:minmax(0,1fr)}.nhc .nhc-ah-stage{height:640px}}
+.nhc .nhc-pan{border:1px solid rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 60px -30px #000}.nhc .nhc-pan:not(.nhc-ah){background:linear-gradient(#111114,#0a0a0c)}
