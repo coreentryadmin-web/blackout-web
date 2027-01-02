@@ -116,7 +116,7 @@ export function MagRadar({
       cv.style.left = `${(Math.ceil(r.left * dpr) / dpr - r.left) / zoom}px`;
       x.setTransform(D, 0, 0, D, 0, 0);
       const small = W < 560;
-      R = Math.min(W * (small ? 0.455 : 0.45), (H - 84) / 1.45);
+      R = Math.min(W * (small ? 0.455 : 0.46), (H - 70) / 1.4);
       S = Math.max(0.8, Math.min(1.25, R / 340));
       cx = W / 2;
       cy = H / 2 - R * 0.1;
@@ -459,6 +459,10 @@ export function MagRadar({
       x.restore();
     };
 
+    /** Seconds since the names arrived: the base comes up out of the dark and one fast sweep lights them. */
+    let woke = reduce ? 9 : 0;
+    const WAKE = 1.5;
+    if (!reduce) cv.style.opacity = "0";
     let before = performance.now();
     const frame = () => {
       const now = performance.now();
@@ -467,7 +471,12 @@ export function MagRadar({
       if (!reduce) {
         // one slow turn of the base every two minutes; the sweep goes round every six seconds
         if (!st.picked) spin = (spin + (dt * TAU) / 120) % TAU;
-        ang = (ang + dt * 1.05) % TAU;
+        if (st.blips.length) woke += dt;
+        if (woke < WAKE + 0.2) cv.style.opacity = Math.min(1, woke / 0.7).toFixed(3);
+        if (woke < WAKE) {
+          const k = woke / WAKE;
+          ang = -Math.PI * 0.5 - yaw + (1 - (1 - k) ** 2.2) * TAU;
+        } else ang = (ang + dt * 1.05) % TAU;
       }
       const want = st.blips.find((b) => b.t.ticker === st.picked) ?? null;
       if (want) {
@@ -478,7 +487,8 @@ export function MagRadar({
         // its light floats a little above the glass
         const ax = W < 560 ? cx : cx + reach(want.t.heat) * R;
         const ay = W < 560 ? cy : cy - (6 + want.t.heat * 5) * S * 0.84;
-        if (Math.abs(ax - toldX) + Math.abs(ay - toldY) > 0.5) {
+        // say nothing until the radar has its real size, or the day would open from the wrong place
+        if (R > 20 && Math.abs(ax - toldX) + Math.abs(ay - toldY) > 0.5) {
           toldX = ax;
           toldY = ay;
           anchorRef.current(ax, ay);
@@ -540,6 +550,13 @@ export function MagRadar({
       x.textAlign = "center";
       const labels: { b: Blip; c: string; px: number; py: number; size: number; isLive: boolean; dim: number }[] = [];
       for (const b of order) {
+        // not lit until the first sweep has gone by it
+        if (woke < WAKE) {
+          const start = -Math.PI * 0.5 - yaw;
+          const gone = ang - start - ((((b.ang - start) % TAU) + TAU) % TAU);
+          if (gone < 0) continue;
+          x.globalAlpha = Math.min(1, gone * 2.5);
+        } else x.globalAlpha = 1;
         const mine = b.t.ticker === st.picked;
         const isLive = st.live.has(b.t.ticker);
         const c = isLive ? LIVE : tone(b.t.bias);

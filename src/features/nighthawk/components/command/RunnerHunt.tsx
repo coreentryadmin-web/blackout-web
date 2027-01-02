@@ -33,12 +33,12 @@ function AlertRow({ a }: { a: RunnerAlertView }) {
       <div className="nhc-rh-ct">
         <b>{label}</b>
         <span>
-          {etTime(a.alerted_at)} · {k(a.flow_premium)} flow · {a.prints} prints
-          {a.otm_pct != null ? ` · ${a.otm_pct.toFixed(1)}% OTM` : ""}
+          {k(a.flow_premium)} traded, flagged {etTime(a.alerted_at)}
+          {a.otm_pct != null ? `, ${a.otm_pct.toFixed(1)}% OTM` : ""}
         </span>
       </div>
       <div className="nhc-rh-px nhc-mono">
-        <small>Entry to now</small>
+        <small>Flagged, now</small>
         <b>
           {money(a.entry_price)} → {money(a.last_price)}
         </b>
@@ -46,11 +46,13 @@ function AlertRow({ a }: { a: RunnerAlertView }) {
       <div className="nhc-rh-prog" aria-label={`Peak ${money(a.peak_price)}, ${a.peak_multiple ?? 1}x of entry`}>
         <i style={{ width: `${(prog * 100).toFixed(1)}%` }} />
         <span className="nhc-mono">
-          Peak {money(a.peak_price)}
-          {a.peak_multiple != null ? ` · ${a.peak_multiple.toFixed(1)}x` : ""}
+          High {money(a.peak_price)}
         </span>
       </div>
-      <em className="nhc-rh-st nhc-mono">{s.label}</em>
+      <div className="nhc-rh-x">
+        <b>{a.peak_multiple != null ? `${a.peak_multiple.toFixed(1)}x` : "—"}</b>
+        <span className="nhc-rh-st">{s.label}</span>
+      </div>
     </div>
   );
 }
@@ -69,7 +71,7 @@ export default function RunnerHunt() {
     <div className="nhc-pan nhc-rh" id="runner-hunt">
       <div className="nhc-ph nhc-mono">
         <b>Runner hunt</b>
-        <span>$1–$3 0DTE contracts heavy flow is hitting, tracked to their peak</span>
+        <span>$1 to $3 0DTE contracts with heavy trading, and how far each one ran</span>
         <div className="nhc-r">
           <span className={`nhc-pill${data?.live ? " nhc-on" : ""}`}>{data?.live ? "Hunting" : "Market closed"}</span>
         </div>
@@ -80,8 +82,8 @@ export default function RunnerHunt() {
           <b>{today.length}</b>
         </div>
         <div>
-          <small className="nhc-mono">Hit $10 in {rec?.days ?? 60} days</small>
-          <b>{rec ? `${rec.hit10}/${rec.graded}` : "—"}</b>
+          <small className="nhc-mono">Reached $10, {rec?.days ?? 60} days</small>
+          <b>{rec ? `${rec.hit10} of ${rec.graded}` : "—"}</b>
           <span>{pct(rate)}</span>
         </div>
         <div>
@@ -90,11 +92,11 @@ export default function RunnerHunt() {
           <span>{pct(rec?.tripled_rate)}</span>
         </div>
         <div>
-          <small className="nhc-mono">Against the market</small>
+          <small className="nhc-mono">Versus all contracts</small>
           <b className={beat == null ? "" : beat >= 0 ? "nhc-up" : "nhc-dn"}>
-            {beat == null ? "Building" : `${beat >= 0 ? "+" : ""}${Math.round(beat * 100)} pts`}
+            {beat == null ? "Building" : `${beat >= 0 ? "+" : "−"}${Math.abs(Math.round(beat * 100))} points`}
           </b>
-          <span>{Math.round(base * 100)}% of all $1–$3 SPX 0DTE hit $10</span>
+          <span>{Math.round(base * 100)}% of all $1 to $3 SPX 0DTE reach $10</span>
         </div>
       </div>
       <div className="nhc-rh-list">

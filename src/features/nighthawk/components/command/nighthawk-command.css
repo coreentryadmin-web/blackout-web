@@ -85,9 +85,6 @@
 .nhc .nhc-sig .nhc-flat{background:#cbd5e1;color:#14161a}
 /* very wide screens: fill them, and keep them readable */
 @media (min-width:2000px){.nhc .nhc-scope{height:700px}.nhc .nhc-feed{max-height:650px}}
-@media (min-width:3000px){.nhc{zoom:1.25}}
-@media (min-width:4000px){.nhc{zoom:1.5}}
-@media (min-width:6000px){.nhc{zoom:2.35}}
 @media (max-width:760px){.nhc .nhc-scope{height:372px}.nhc .nhc-feed{max-height:260px}.nhc .nhc-ph .nhc-pill,.nhc .nhc-ph b{white-space:nowrap}}
 @media (max-width:760px){.nhc .nhc-name{position:relative;left:auto;top:auto;width:auto;margin:12px}.nhc .nhc-name dl{grid-template-columns:1fr 1fr}.nhc .nhc-radarbox{min-width:0}}
 .nhc .nhc-legend{font-family:inherit;letter-spacing:0;text-transform:none;font-size:12.5px;color:#9aa0ac}
@@ -199,3 +196,60 @@
 @media (max-width:1100px){.nhc .nhc-main{grid-template-columns:minmax(0,1fr)}}
 @media (min-width:2000px){.nhc .nhc-cols>.nhc-main{grid-template-columns:minmax(0,1fr)}.nhc .nhc-ah-stage{height:640px}}
 .nhc .nhc-pan{border:1px solid rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 60px -30px #000}.nhc .nhc-pan:not(.nhc-ah){background:linear-gradient(#111114,#0a0a0c)}
+
+/* a bigger radar, up into the room above it */
+@media (min-width:761px){.nhc .nhc-ah-stage{height:clamp(450px,37vw,660px);margin-top:-6px}.nhc .nhc-ah-stage .nhc-scope{width:min(50%,1080px);height:100%}}
+@media (min-width:2000px){/* short enough that the gauges under it show without scrolling */
+.nhc .nhc-ah-stage{height:clamp(540px,calc(100vh - 690px),730px);margin-top:-34px}}
+
+/* the day in one line */
+.nhc .nhc-line{display:flex;flex-wrap:wrap;gap:6px 34px;margin:0 0 20px;padding:0 6px;font-size:15px}.nhc .nhc-line div{display:flex;gap:8px}.nhc .nhc-line dt{color:var(--mut)}.nhc .nhc-line dd{margin:0;font-weight:600}
+
+/* each name as an instrument */
+.nhc{--steel:conic-gradient(from 90deg,#2a2b30,#3c3d44 6%,#1d1e22 13%,#121215 24%,#26272c 34%,#4a4c54 40%,#26272b 46%,#3b3c43 55%,#9fa2ad 62.5%,#c9ccd6 66%,#767983 70%,#2c2d33 78%,#1a1b1e 88%,#2a2b30)}
+.nhc .nhc-is-bullish{--tone:#34d399}.nhc .nhc-is-bearish{--tone:#f5728a}.nhc .nhc-is-mixed{--tone:#cbd5e1}.nhc .nhc-is-quiet{--tone:#5b606c}.nhc .nhc-is-live{--tone:#ffc23d}
+.nhc .nhc-dials{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.nhc .nhc-dial{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 18px;align-items:center;min-height:196px;padding:18px 18px 14px;overflow:hidden;border:1px solid rgba(255,255,255,.07);border-radius:18px;background:radial-gradient(75% 90% at 18% 20%,color-mix(in srgb,var(--tone,#333) 9%,transparent),transparent 70%),linear-gradient(#121215,#0a0a0c);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 24px 50px -30px #000}
+.nhc .nhc-gauge{position:relative;display:grid;place-content:center;justify-items:center;width:112px;height:112px;border-radius:50%;background:var(--steel);box-shadow:0 10px 22px -8px #000,inset 0 0 0 1px rgba(255,255,255,.16)}
+.nhc .nhc-gauge::before{content:"";position:absolute;inset:6px;border-radius:50%;background:linear-gradient(135deg,rgba(255,255,255,.1),transparent 42%),radial-gradient(#131318,#050507 72%);box-shadow:inset 0 4px 10px #000,0 0 0 1px rgba(0,0,0,.7)}
+.nhc .nhc-gauge svg{position:absolute;inset:0}.nhc .nhc-gauge line{stroke:rgba(255,255,255,.13);stroke-width:1.6;stroke-linecap:round}.nhc .nhc-gauge .nhc-lit{stroke:var(--tone);filter:drop-shadow(0 0 2px var(--tone))}
+.nhc .nhc-gauge b,.nhc .nhc-gauge span{position:relative}.nhc .nhc-gauge b{font-size:31px;font-weight:560;letter-spacing:-.045em;line-height:1}.nhc .nhc-gauge span{margin-top:3px;font-size:12px;color:#b4b9c4}
+.nhc .nhc-dial-t{min-width:0}.nhc .nhc-dial h3{margin:0;font-size:16px;font-weight:600;color:#b4b9c4}.nhc .nhc-dial-t b{display:block;font-size:28px;font-weight:560;letter-spacing:-.04em;line-height:1.2;font-variant-numeric:tabular-nums}.nhc .nhc-dial-t span{font-size:15px;font-weight:600}
+.nhc .nhc-trace{grid-column:1/-1;position:relative;height:54px;margin:12px 6px 0 0}.nhc .nhc-trace svg{display:block;width:100%;height:100%;overflow:visible}.nhc .nhc-trace i{position:absolute;right:-4px;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,currentColor 60%);box-shadow:0 0 12px 2px currentColor}
+.nhc .nhc-dial p{grid-column:1/-1;margin-top:8px;font-size:13px;color:var(--mut)}.nhc .nhc-is-live p{color:#ffc23d}
+
+/* trades on the left, plays and runners on the right */
+.nhc .nhc-low{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:14px}.nhc .nhc-low .nhc-boardwrap{margin-top:0;margin-bottom:14px}.nhc .nhc-low .nhc-rh{margin-top:0}
+/* as tall as what is beside it, and it scrolls */
+.nhc .nhc-tape{max-height:540px;-webkit-mask-image:linear-gradient(#000 calc(100% - 60px),transparent);mask-image:linear-gradient(#000 calc(100% - 60px),transparent);padding:0 20px 14px;overflow-y:auto;scrollbar-width:none}
+.nhc .nhc-tape>div{display:grid;grid-template-columns:10px minmax(0,1fr) auto 92px;gap:0 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.nhc .nhc-tape i{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff,var(--tone) 55%,color-mix(in srgb,var(--tone) 45%,#000));box-shadow:0 0 12px color-mix(in srgb,var(--tone) 60%,transparent)}
+.nhc .nhc-tape b{display:block;font-size:16px;font-weight:600}.nhc .nhc-tape span,.nhc .nhc-tape time{font-size:13px;color:var(--mut)}.nhc .nhc-tape time{text-align:right}.nhc .nhc-tape em{font-style:normal;color:#ffc23d}
+.nhc .nhc-tape strong{font-size:20px;font-weight:560;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.nhc .nhc-rh .nhc-rh-row{grid-template-columns:minmax(0,1.5fr) auto minmax(0,1.2fr) 84px;gap:26px}
+.nhc .nhc-rh-x{text-align:right}.nhc .nhc-rh-x b{display:block;font-size:22px;font-weight:560;letter-spacing:-.03em;line-height:1.15}.nhc .nhc-rh-3x .nhc-rh-x b,.nhc .nhc-rh-hit .nhc-rh-x b{color:var(--up)}
+.nhc .nhc-rh-prog i{box-shadow:0 0 10px rgba(219,19,41,.6)}.nhc .nhc-rh-prog i::after{content:"";position:absolute;right:-4px;top:-3px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff,#ff4a5c 60%);box-shadow:0 0 10px #ff4a5c}
+.nhc .nhc-rh-3x .nhc-rh-prog i,.nhc .nhc-rh-hit .nhc-rh-prog i{background:var(--up);box-shadow:0 0 10px rgba(52,211,153,.5)}.nhc .nhc-rh-3x .nhc-rh-prog i::after,.nhc .nhc-rh-hit .nhc-rh-prog i::after{background:radial-gradient(circle at 34% 28%,#fff,#34d399 60%);box-shadow:0 0 10px #34d399}
+@media (min-width:2400px){.nhc .nhc-dials{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (max-width:1100px){.nhc .nhc-low{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.nhc .nhc-dials{grid-template-columns:1fr 1fr;gap:10px}.nhc .nhc-dial{grid-template-columns:1fr;justify-items:center;gap:10px;padding:14px 12px 12px;text-align:center}.nhc .nhc-trace{width:calc(100% - 6px);margin-top:0}.nhc .nhc-dial p{margin-top:0}.nhc .nhc-dial-t b{font-size:24px}.nhc .nhc-tape{padding:0 16px 12px}.nhc .nhc-tape>div{grid-template-columns:10px minmax(0,1fr) auto}.nhc .nhc-tape time{display:none}.nhc .nhc-line{gap:4px 20px}.nhc .nhc-rh .nhc-rh-row{grid-template-columns:minmax(0,1fr) auto;gap:10px 16px}.nhc .nhc-rh .nhc-rh-px,.nhc .nhc-rh .nhc-rh-prog{grid-column:1/-1}.nhc .nhc-rh .nhc-rh-x{grid-column:2;grid-row:1}}
+@media (min-width:1101px){.nhc .nhc-trades{min-height:520px}.nhc .nhc-trades .nhc-tape{position:absolute;inset:54px 0 0;max-height:none}}
+@media (min-width:761px) and (max-width:1279px){.nhc .nhc-dial{gap:0 12px;padding:16px 14px 12px}.nhc .nhc-gauge{width:92px;height:92px}.nhc .nhc-gauge b{font-size:25px}.nhc .nhc-gauge span{font-size:11px}.nhc .nhc-dial-t b{font-size:22px}}
+@media (min-width:761px) and (max-width:1040px){.nhc .nhc-dials{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ── type: one scale, lighter at large sizes, nothing under 13px, digits that line up ── */
+.nhc{--mut:#a2a8b5;font-variant-numeric:tabular-nums;font-feature-settings:"calt","case";text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+.nhc .nhc-brand h1{font-weight:600}.nhc .nhc-ck small{font-size:13px}.nhc .nhc-ck b{font-size:19px;font-weight:560}.nhc .nhc-sess .nhc-ticks{font-size:13px}
+.nhc .nhc-ah header p{font-size:16px;line-height:1.5;color:#c2c7d1;text-wrap:pretty}.nhc .nhc-ah header>div>p:first-child{color:var(--mut)}
+.nhc .nhc-ah h2{letter-spacing:-.05em}.nhc .nhc-ah .ntp-card__warn{font-size:15px;color:#f0d9a2}
+.nhc .nhc-ah-main dt{font-size:14px;color:var(--mut)}.nhc .nhc-ah-main dd{font-size:36px}.nhc .nhc-ah-rest{font-size:15px}.nhc .nhc-ah-rest dd{font-weight:560;color:#fff}
+.nhc .nhc-ah-foot,.nhc .nhc-rh-foot{max-width:190ch;font-size:13px;line-height:1.5;color:#8a909d}
+.nhc .nhc-ph b{font-size:18px}.nhc .nhc-ph span{font-size:14px}.nhc .nhc-pill,.nhc .nhc-pill.nhc-on{font-size:14px}
+.nhc .nhc-dial h3{font-size:17px;color:#fff}.nhc .nhc-dial-t b{font-weight:540}.nhc .nhc-dial p{font-size:14px}.nhc .nhc-gauge span{font-size:13px;color:#c2c7d1}
+.nhc .nhc-tape b,.nhc .nhc-rh-ct b,.nhc .nhc-ct b{font-size:17px;letter-spacing:-.01em}.nhc .nhc-tape span,.nhc .nhc-tape time,.nhc .nhc-rh-ct span,.nhc .nhc-ct span,.nhc .nhc-rh-px small,.nhc .nhc-px2 small,.nhc .nhc-lv,.nhc .nhc-pnl span,.nhc .nhc-rh .nhc-rh-st,.nhc .nhc-rh-prog span,.nhc .nhc-chk small{font-size:14px}.nhc .nhc-why{color:#c2c7d1}
+.nhc .nhc-tape strong{font-size:21px;font-weight:540}.nhc .nhc-rh-px b,.nhc .nhc-px2 b{font-size:16px;font-weight:560}.nhc .nhc-rh-stats small,.nhc .nhc-rh-stats span{font-size:14px}.nhc .nhc-rh-stats b{font-weight:540}
+.nhc .nhc-tab{font-size:15px}.nhc .nhc-line{font-size:16px}.nhc .nhc-line dd{font-weight:560}
+@media (min-width:2000px){.nhc .nhc-ah h2{font-size:80px;line-height:1}.nhc .nhc-ah header p{font-size:18px}.nhc .nhc-ah .ntp-card__warn{font-size:17px}.nhc .nhc-ah-main dt{font-size:16px}.nhc .nhc-ah-main dd{font-size:44px}.nhc .nhc-ah-rest{font-size:17px;gap:4px 30px}.nhc .nhc-ah-foot,.nhc .nhc-rh-foot{font-size:14px}.nhc .nhc-ah nav button{font-size:16px}}
+@media (min-width:3000px){.nhc .nhc-dial{gap:0 22px;padding:20px 22px 16px}.nhc .nhc-gauge{width:128px;height:128px}.nhc .nhc-gauge b{font-size:37px}.nhc .nhc-gauge span{font-size:14px}.nhc .nhc-dial h3{font-size:19px}.nhc .nhc-dial-t b{font-size:36px}.nhc .nhc-dial-t span{font-size:18px}.nhc .nhc-dial p{font-size:15px}.nhc .nhc-tape b,.nhc .nhc-rh-ct b,.nhc .nhc-ct b{font-size:19px}.nhc .nhc-tape span,.nhc .nhc-tape time,.nhc .nhc-rh-ct span,.nhc .nhc-ct span,.nhc .nhc-rh .nhc-rh-st,.nhc .nhc-rh-prog span,.nhc .nhc-rh-px small,.nhc .nhc-px2 small,.nhc .nhc-lv,.nhc .nhc-pnl span,.nhc .nhc-rh-stats small,.nhc .nhc-rh-stats span,.nhc .nhc-ph span{font-size:15px}.nhc .nhc-tape strong{font-size:25px}.nhc .nhc-rh-stats b{font-size:32px}.nhc .nhc-rh-x b{font-size:26px}.nhc .nhc-rh-px b,.nhc .nhc-px2 b{font-size:18px}}
+@media (max-width:760px){.nhc .nhc-ah h2{font-size:48px}.nhc .nhc-ah-main dd{font-size:28px}}
+@media (min-width:761px) and (max-width:1279px){.nhc .nhc-gauge span{font-size:12px}}
