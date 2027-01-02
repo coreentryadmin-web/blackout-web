@@ -9,6 +9,10 @@ import { passReasons } from "@/lib/nighthawk/pass-reasons";
 import type { RadarPayload, RadarTicker } from "@/lib/nighthawk/radar-build";
 import RunnerHunt from "./RunnerHunt";
 import { MagRadar } from "./MagRadar";
+import { NameDetail } from "./NameDetail";
+import { fetchNightHawkEdition } from "@/lib/api";
+import { editionRefreshMs } from "@/features/nighthawk/lib/edition-status";
+import type { NightHawkEdition } from "@/features/nighthawk/lib/types";
 import { marketClock } from "@/features/nighthawk/lib/market-clock";
 import "./nighthawk-command.css";
 
@@ -306,6 +310,10 @@ export function NightHawkCommand() {
   const avg = closed.length ? closed.reduce((s, r) => s + (rowPnl(r) ?? 0), 0) / closed.length : null;
   const best = rows.reduce<PlayRow | null>((b, r) => ((rowPnl(r) ?? -Infinity) > (b ? rowPnl(b) ?? -Infinity : -Infinity) ? r : b), null);
   const liveTickers = new Set(rows.filter((r) => LIVE.has(r.status)).map((r) => (r.ticker === "SPXW" ? "SPX" : r.ticker)));
+  const [tapped, setTapped] = useState<string | null>(null);
+  const { data: edition } = useSWR<NightHawkEdition>("nighthawk-edition", () => fetchNightHawkEdition(), { refreshInterval: editionRefreshMs });
+  const inside = radar?.tickers.find((t) => t.ticker === tapped) ?? null;
+  const editionDay = edition?.served_for ?? edition?.edition_for ?? null;
   const spx = radar?.tickers.find((t) => t.ticker === "SPX");
   const heat = board?.session?.heat?.state ?? null;
 
@@ -404,14 +412,22 @@ export function NightHawkCommand() {
         <div className="nhc-pan">
           <div className="nhc-ph nhc-mono">
             <b>MAG 7 RADAR</b>
-            <span>· bigger means more money</span>
+            <span>· tap a name</span>
             <div className="nhc-r">
               <span className="nhc-pill nhc-on">MAG 7 + SPX</span>
             </div>
           </div>
           <div className="nhc-radarbox">
             <div className="nhc-rwrap">
-              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} />
+              <MagRadar tickers={radar?.tickers ?? []} live={liveTickers} latest={radar?.signals[0] ?? null} picked={inside?.ticker ?? null} onPick={setTapped} />
+              {inside ? (
+                <NameDetail
+                  t={inside}
+                  play={(edition?.available ? edition.plays : [])?.find((p) => p.ticker === inside.ticker && !p.pulled) ?? null}
+                  day={editionDay ? new Date(`${editionDay}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : ""}
+                  onClose={() => setTapped(null)}
+                />
+              ) : null}
               <div className="nhc-legend nhc-mono">
                 <span>
                   <i style={{ background: "#34d399" }} />
